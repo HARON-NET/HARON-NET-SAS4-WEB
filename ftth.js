@@ -108,6 +108,9 @@ function resolveSas4LoginCandidates(rawInput) {
     const origin = sch + "://" + authority;
     if (queryPart || (lowerPath.endsWith(".php") && !lowerPath.endsWith("index.php"))) {
       add(origin + cleanPath + queryPart, origin + "/admin/api/index.php/api");
+      add(origin + "/admin/api/index.php/api/login", origin + "/admin/api/index.php/api");
+      add(origin + "/api/index.php/api/login", origin + "/api/index.php/api");
+      add(origin + "/admin/api/login", origin + "/admin/api");
     } else if (lowerPath.endsWith("/login") && (lowerPath.includes("/api/") || lowerPath.includes("index.php"))) {
       add(origin + cleanPath, origin + cleanPath.slice(0, -6));
     } else if (lowerPath.endsWith("/index.php/api")) {

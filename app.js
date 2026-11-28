@@ -25,9 +25,23 @@ function fmtUptime(sec) {
 }
 
 function copyText(txt, btn) {
-  navigator.clipboard.writeText(txt).then(() => {
-    if (btn) { const old = btn.textContent; btn.textContent = "تم النسخ ✓"; setTimeout(() => btn.textContent = old, 1200); }
-  });
+  const s = String(txt || "");
+  const done = () => {
+    if (btn) { const old = btn.textContent; btn.textContent = "تم النسخ ✓"; setTimeout(() => { btn.textContent = old; }, 1200); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(s).then(done).catch(() => {
+      const ta = document.createElement("textarea");
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (_) {}
+      document.body.removeChild(ta);
+    });
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = s; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (_) {}
+    document.body.removeChild(ta);
+  }
 }
 
 function md5(b) {
@@ -77,18 +91,28 @@ async function encSas(obj) {
 function setStatus(m, c) { const b = document.getElementById("statusBox"); if (b) { b.style.color = c || "#94A3B8"; b.textContent = m; } }
 
 async function apiCall(method, target, obj = null, auth = true) {
-  const proxy = gs("sas4_proxy", "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev").trim().replace(/\/+$/, "");
-  const h = { "Accept": "application/json, text/plain, */*", "X-Target-Url": target.trim() };
+  let proxy = (gs("sas4_proxy", "") || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(proxy)) proxy = "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev";
+  const h = { "Accept": "application/json, text/plain, */*", "X-Target-Url": String(target || "").trim() };
   if (auth && gs("sas4_token")) h["Authorization"] = "Bearer " + gs("sas4_token");
   let body;
   if (method === "POST" || method === "PUT") {
     h["Content-Type"] = "application/json; charset=utf-8";
     body = obj ? JSON.stringify({ payload: await encSas(obj) }) : "{}";
   }
-  const res = await fetch(proxy + "/proxy", { method, headers: h, body });
-  const text = await res.text();
-  let json = null; try { json = JSON.parse(text); } catch (e) {}
-  return { ok: res.ok, status: res.status, text, json };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(proxy + "/proxy", { method, headers: h, body, signal: ctrl.signal, cache: "no-store" });
+    clearTimeout(timer);
+    const text = await res.text();
+    let json = null; try { json = JSON.parse(text); } catch (e) {}
+    return { ok: res.ok, status: res.status, text, json };
+  } catch (e) {
+    clearTimeout(timer);
+    const msg = e.name === "AbortError" ? "انتهت مهلة الاتصال بالسيرفر (Timeout)" : (e.message || "تعذر الاتصال بالخادم");
+    return { ok: false, status: 0, text: msg, json: null };
+  }
 }
 
 async function doLogin(silent = false) {
@@ -136,12 +160,14 @@ async function doLogin(silent = false) {
     : [[lurl, "https://s3.nbtel.iq/admin/api/index.php/api"]];
 
   let lastErr = "فشل الاتصال ببوابة الدخول";
-  try {
-    for (const [epLogin, epBase] of candidates) {
+  for (const [epLogin, epBase] of candidates) {
+    try {
       const r = await apiCall("POST", epLogin, { username: user, password: pass, language: "ar" }, false);
       const tok = r.json && (r.json.token || r.json.access_token);
       if (tok && (Number(r.json.status) === 200 || r.ok)) {
         if (btn) btn.disabled = false;
+        profilesCache = [];
+        octetSnaps = {};
         ss("sas4_token", tok);
         const base = (r.json.successful_server && r.json.successful_server.api_url)
           ? r.json.successful_server.api_url.replace(/\/+$/, "")
@@ -158,29 +184,37 @@ async function doLogin(silent = false) {
         }
         return true;
       }
-      if (r.status === 404 || r.status === 405 || (r.json && (Number(r.json.status) === 404 || Number(r.json.status) === 405))) {
-        lastErr = "المسار غير موجود (" + r.status + ")";
+      if (r.status === 0 || r.status === 404 || r.status === 405 || r.status >= 500 || (r.json && (Number(r.json.status) === 404 || Number(r.json.status) === 405))) {
+        lastErr = r.status ? ("خطأ سيرفر (" + r.status + ")") : (r.text || "تعذر الاتصال");
         continue;
       }
       const msg = (r.json && (r.json.message || r.json.error)) || "";
       if (msg) { lastErr = msg; break; }
       if (r.status === 401 || r.status === 403) { lastErr = "اسم المستخدم أو كلمة المرور غير صحيحة"; break; }
       lastErr = r.text.slice(0, 120) || ("HTTP " + r.status);
+    } catch (e) {
+      lastErr = e.message || lastErr;
     }
-    if (btn) btn.disabled = false;
-    if (!silent) setStatus("فشل الدخول: " + lastErr, "#FCA5A5");
-    return false;
-  } catch (e) {
-    if (btn) btn.disabled = false;
-    if (!silent) setStatus("تعذر الاتصال: " + e.message, "#FCA5A5");
-    return false;
   }
+  if (btn) btn.disabled = false;
+  if (!silent) setStatus("فشل الدخول: " + lastErr, "#FCA5A5");
+  return false;
 }
 
+let _sasReloginPromise = null;
 async function sasReq(m, p, o = null) {
   const u = gs("sas4_api_base", "https://s3.nbtel.iq/admin/api/index.php/api") + "/" + p.replace(/^\/+/, "");
   let r = await apiCall(m, u, o, true);
-  if (r.status === 401 && await doLogin(true)) r = await apiCall(m, u, o, true);
+  if (r.status === 401) {
+    if (!_sasReloginPromise) {
+      _sasReloginPromise = doLogin(true).finally(() => { _sasReloginPromise = null; });
+    }
+    const ok = await _sasReloginPromise;
+    if (ok) {
+      const u2 = gs("sas4_api_base", "https://s3.nbtel.iq/admin/api/index.php/api") + "/" + p.replace(/^\/+/, "");
+      r = await apiCall(m, u2, o, true);
+    }
+  }
   return r;
 }
 
@@ -223,6 +257,7 @@ async function fetchOnlineMap() {
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthFetchOnlineMap();
   const ro = await sasReq("POST", "index/online", { page: 1, count: 500, sortBy: null, direction: "asc", search: "", columns: ["id","username","framedipaddress","callingstationid","acctsessiontime","acctinputoctets","acctoutputoctets"] });
   const om = {}, now = Date.now() / 1000;
+  if (!ro.ok || !ro.json || !Array.isArray(ro.json.data)) return { _failed: true };
   if (ro.ok && ro.json && Array.isArray(ro.json.data)) {
     ro.json.data.forEach(x => {
       const id = x.user_details && Number(x.user_details.id);
@@ -304,7 +339,10 @@ function startLiveLoop() {
       });
       renderList();
       if (typeof activeDetailUid !== "undefined" && activeDetailUid && typeof renderDetailBody === "function") {
-        renderDetailBody();
+        const _tab = (typeof activeDetailTab !== "undefined") ? activeDetailTab : "info";
+        const _ae = document.activeElement;
+        const _editing = _ae && (_ae.tagName === "INPUT" || _ae.tagName === "SELECT" || _ae.tagName === "TEXTAREA");
+        if (_tab === "info" && !_editing) renderDetailBody();
       }
     } catch (_) {
     } finally {
@@ -546,7 +584,8 @@ function logout() {
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
   ["sas4_token", "ftth_refresh_token", "ftth_refresh_user", "ftth_account_id"].forEach(k => localStorage.removeItem(k));
   window.ftthSelectedZone = ""; window._ftthLastError = ""; window._ftthMetricsError = "";
-  allSubs = [];
+  allSubs = []; profilesCache = []; octetSnaps = {};
+  ["mBalance","mPoints","mTotal","mOnline","mActive","mOffline","mExpired","mExpiring"].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = "—"; });
   if (typeof closeFtthSheet === "function") closeFtthSheet(true);
   ["detailModal", "settingsModal"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
   const dv = document.getElementById("subDetailView"); if (dv) dv.style.display = "none";
