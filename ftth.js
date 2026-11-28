@@ -261,7 +261,7 @@ function resolveFtthAccountId() {
     localStorage.removeItem("ftth_account_id");
     return "";
   }
-  return saved;
+  return saved || window._ftthDiscoveredPartnerId || "";
 }
 
 function isFtthJwtExpiring(jwt, bufferSec = 120) {
@@ -546,11 +546,12 @@ function renderFtthChrome() {
       </div>`
     : "";
 
-  const errHtml = window._ftthLastError
+  const _ftthAnyErr = window._ftthLastError || window._ftthMetricsError;
+  const errHtml = _ftthAnyErr
     ? `<div style="background:#450A0A;border:1px solid #EF444466;border-radius:12px;padding:10px;margin-bottom:8px;font-size:12px;color:#FCA5A5">
-        <div style="font-weight:800;margin-bottom:6px">⚠ ${escHtml(window._ftthLastError)}</div>
+        <div style="font-weight:800;margin-bottom:6px">⚠ ${escHtml(_ftthAnyErr)}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button type="button" class="btn btn-sm btn-amber" onclick="window._ftthLastError='';refreshAll()">إعادة المحاولة</button>
+          <button type="button" class="btn btn-sm btn-amber" onclick="window._ftthLastError='';window._ftthMetricsError='';refreshAll()">إعادة المحاولة</button>
           <button type="button" class="btn btn-sm btn-ghost" onclick="logout();location.reload()">تسجيل الدخول مجدداً</button>
         </div>
       </div>`
@@ -593,91 +594,148 @@ function setFtthZoneFilter(zName) {
   if (typeof renderList === "function") renderList();
 }
 
-async function ftthLoadMetrics() {
-  updatePortalBrandBadge();
-  window._ftthLastError = "";
-  const tok = await ftthEnsureToken(false);
-  if (!tok) { renderFtthChrome(); return; }
+window._ftthMetricsError = "";
+window._ftthDiscoveredPartnerId = "";
 
-  const accId = resolveFtthAccountId();
-  // المرحلة 1: الطلبات الأساسية فقط (سريعة جداً ولا تضغط على السيرفر)
-  const [rDash, rWal, rCust] = await Promise.all([
-    ftthApiGet("partners/dashboard/summary?hierarchyLevel=1"),
-    accId ? ftthApiGet("partners/" + accId + "/wallets/balance") : Promise.resolve({ ok: false, status: 0 }),
-    ftthApiGet("customers?pageSize=1&pageNumber=1")
-  ]);
+function ftthSyncMetricsFromSubs(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const elTot = document.getElementById("mTotal");
+  const curTot = elTot ? elTot.textContent.trim() : "";
+  if (curTot && curTot !== "—" && curTot !== "-" && curTot !== "0") return;
+  let online = 0, active = 0, expired = 0, expiring = 0;
+  list.forEach(s => {
+    if (s.isOnline) online++;
+    if (s.isActive) {
+      active++;
+      if (Number(s.days || 0) <= 3) expiring++;
+    } else if (s.profile !== "بدون اشتراك") {
+      expired++;
+    }
+  });
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = String(v); };
+  setTxt("mTotal", list.length);
+  setTxt("mOnline", online);
+  setTxt("mActive", active);
+  setTxt("mOffline", Math.max(0, active - online));
+  setTxt("mExpired", expired);
+  setTxt("mExpiring", expiring);
+}
 
-  if (!rDash.ok && !rWal.ok && !rCust.ok) {
-    const fail = rDash.status ? rDash : (rCust.status ? rCust : rWal);
-    window._ftthLastError = `فشل جلب بيانات FTTH (HTTP ${fail.status || 0}): ${ftthExtractErr(fail, "تحقق من الجلسة أو أعد تسجيل الدخول")}`;
-    renderFtthChrome();
-    return;
+async function ftthSafeGet(path) {
+  try {
+    let r = await ftthApiGet(path);
+    if (!r.ok && (r.status === 0 || r.status >= 500)) {
+      await new Promise(res => setTimeout(res, 600));
+      r = await ftthApiGet(path);
+    }
+    return r;
+  } catch (e) {
+    return { ok: false, status: 0, text: e.message || "خطأ محلي", json: null };
   }
+}
 
-  const dRoot = (rDash.ok && rDash.json && (rDash.json.model || rDash.json)) || {};
-  const subsObj = dRoot.subscriptions || {};
-  const custObj = dRoot.customers || {};
-  const realTotal = (rCust.ok && rCust.json && rCust.json.totalCount) ? Number(rCust.json.totalCount) : 0;
-  const total = Math.max(Number(subsObj.totalCount || custObj.totalCount || 0), realTotal);
-  const active = Number(subsObj.totalActive || custObj.totalActive || 0);
-  const online = Number(subsObj.totalOnline || 0);
-  const expired = Number(subsObj.totalExpired || custObj.totalInactive || 0);
-  const expiring = Number(subsObj.totalExpiring || custObj.totalExpiring || 0);
-
-  const wm = (rWal.ok && rWal.json && (rWal.json.model || rWal.json)) || {};
-  const bal = Number(wm.balance || 0);
-  const comm = Number(wm.commission || 0);
-  const cur = wm.currency || "IQD";
-
-  ftthLastExtra.partnerId = accId;
-  ftthLastExtra.balance = bal;
-  ftthLastExtra.commission = comm;
-  ftthLastExtra.totalCredit = Number(wm.totalCredit || 0);
-  ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
-  ftthLastExtra.currency = cur;
-
-  document.getElementById("mBalance").textContent = fmtIqdNum(bal, cur);
-  document.getElementById("mPoints").textContent = comm.toLocaleString("en-US") + " عمولة";
-  document.getElementById("mTotal").textContent = total;
-  document.getElementById("mOnline").textContent = online;
-  document.getElementById("mActive").textContent = active;
-  document.getElementById("mOffline").textContent = Math.max(0, active - online);
-  document.getElementById("mExpired").textContent = expired;
-  document.getElementById("mExpiring").textContent = expiring;
-  renderFtthChrome();
-
-  // المرحلة 2: البيانات الإضافية (اسم الوكيل، الإيرادات، المهام، الطلبات، الإشعارات، المناطق) في الخلفية
-  const [fromGmt, toGmt] = ftthMonthRangeGmt();
-  Promise.all([
-    accId ? ftthApiGet("partners/" + accId) : Promise.resolve({ ok: false }),
-    ftthApiGet(`transactions/revenue/statistics?createdAt.from=${encodeURIComponent(fromGmt)}&createdAt.to=${encodeURIComponent(toGmt)}`),
-    ftthApiGet("tasks/summary?hierarchyLevel=1"),
-    ftthApiGet("requests/summary?hierarchyLevel=1"),
-    ftthApiGet("notifications?onlyUnreadNotifications=true&pageSize=1&pageNumber=1"),
-    ftthApiGet("locations/zones")
-  ]).then(([rPart, rRev, rTasks, rReqs, rNotif, rZones]) => {
-    const tm = (rTasks.ok && rTasks.json && rTasks.json.model) ? rTasks.json.model : {};
-    let openReqs = 0;
-    if (rReqs.ok && rReqs.json && Array.isArray(rReqs.json.items)) {
-      rReqs.json.items.forEach(x => { openReqs += Number(x.totalOpen || 0); });
+async function ftthLoadMetrics() {
+  try {
+    updatePortalBrandBadge();
+    window._ftthMetricsError = "";
+    const tok = await ftthEnsureToken(false);
+    if (!tok) {
+      window._ftthMetricsError = window._ftthLastError || "انتهت جلسة FTTH — أعد تسجيل الدخول";
+      renderFtthChrome();
+      return;
     }
-    const zones = [];
-    if (rZones.ok && rZones.json && Array.isArray(rZones.json.items)) {
-      rZones.json.items.forEach(x => {
-        const s = x && x.self;
-        if (s && s.id) zones.push({ id: String(s.id).trim(), name: String(s.displayValue || s.id).trim() });
-      });
+
+    const accId = (typeof resolveFtthAccountId === "function" ? resolveFtthAccountId(tok) : "")
+      || window._ftthDiscoveredPartnerId || "";
+
+    const [rDash, rWal, rCust] = await Promise.all([
+      ftthSafeGet("partners/dashboard/summary?hierarchyLevel=1"),
+      accId ? ftthSafeGet("partners/" + encodeURIComponent(accId) + "/wallets/balance") : Promise.resolve({ ok: false, status: 0 }),
+      ftthSafeGet("customers?pageSize=1&pageNumber=1")
+    ]);
+
+    if (rDash.ok || rCust.ok) {
+      const dRoot = (rDash.ok && rDash.json && (rDash.json.model || rDash.json)) || {};
+      const subsObj = dRoot.subscriptions || {};
+      const custObj = dRoot.customers || {};
+      const realTotal = (rCust.ok && rCust.json && rCust.json.totalCount) ? Number(rCust.json.totalCount) : 0;
+      const total = Math.max(Number(subsObj.totalCount || custObj.totalCount || 0), realTotal);
+      const active = Number(subsObj.totalActive || custObj.totalActive || 0);
+      const online = Number(subsObj.totalOnline || 0);
+      const expired = Number(subsObj.totalExpired || custObj.totalInactive || 0);
+      const expiring = Number(subsObj.totalExpiring || custObj.totalExpiring || 0);
+
+      const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = String(v); };
+      setTxt("mTotal", total);
+      setTxt("mOnline", online);
+      setTxt("mActive", active);
+      setTxt("mOffline", Math.max(0, active - online));
+      setTxt("mExpired", expired);
+      setTxt("mExpiring", expiring);
+    } else {
+      const fail = rDash.status ? rDash : rCust;
+      window._ftthMetricsError = `تعذر جلب إحصائيات اللوحة (HTTP ${fail.status || 0}): ${ftthExtractErr(fail, "أعد المحاولة")}`;
+      if (Array.isArray(allSubs) && allSubs.length) ftthSyncMetricsFromSubs(allSubs);
     }
-    if (rPart.ok && rPart.json && rPart.json.model && rPart.json.model.name) ftthLastExtra.partnerName = rPart.json.model.name;
-    if (rRev.ok && rRev.json && rRev.json.model && rRev.json.model.totalRevenue) ftthLastExtra.monthlyRevenue = Number(rRev.json.model.totalRevenue.value || 0);
-    ftthLastExtra.openTasks = Number(tm.totalOpen || 0);
-    ftthLastExtra.completedTasks = Number(tm.totalCompleted || 0);
-    ftthLastExtra.dueToday = Number(tm.totalDueToday || 0);
-    ftthLastExtra.openRequests = openReqs;
-    ftthLastExtra.unreadNotif = Number((rNotif.ok && rNotif.json && rNotif.json.totalCount) || 0);
-    if (zones.length) ftthLastExtra.zones = zones;
+
+    if (rWal.ok && rWal.json) {
+      const wm = rWal.json.model || rWal.json || {};
+      const bal = Number(wm.balance || 0);
+      const comm = Number(wm.commission || 0);
+      const cur = wm.currency || "IQD";
+      ftthLastExtra.partnerId = accId;
+      ftthLastExtra.balance = bal;
+      ftthLastExtra.commission = comm;
+      ftthLastExtra.totalCredit = Number(wm.totalCredit || 0);
+      ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
+      ftthLastExtra.currency = cur;
+      const bEl = document.getElementById("mBalance");
+      const pEl = document.getElementById("mPoints");
+      if (bEl) bEl.textContent = fmtIqdNum(bal, cur);
+      if (pEl) pEl.textContent = comm.toLocaleString("en-US") + " عمولة";
+    } else if (!accId) {
+      const bEl = document.getElementById("mBalance");
+      if (bEl && bEl.textContent.trim() === "—") bEl.textContent = "—";
+    }
+
     renderFtthChrome();
-  }).catch(() => {});
+
+    // المرحلة 2: البيانات الإضافية (اسم الوكيل، الإيرادات، المهام، الطلبات، الإشعارات، المناطق)
+    const [fromGmt, toGmt] = ftthMonthRangeGmt();
+    Promise.all([
+      accId ? ftthSafeGet("partners/" + encodeURIComponent(accId)) : Promise.resolve({ ok: false }),
+      ftthSafeGet(`transactions/revenue/statistics?createdAt.from=${encodeURIComponent(fromGmt)}&createdAt.to=${encodeURIComponent(toGmt)}`),
+      ftthSafeGet("tasks/summary?hierarchyLevel=1"),
+      ftthSafeGet("requests/summary?hierarchyLevel=1"),
+      ftthSafeGet("notifications?onlyUnreadNotifications=true&pageSize=1&pageNumber=1"),
+      ftthSafeGet("locations/zones")
+    ]).then(([rPart, rRev, rTasks, rReqs, rNotif, rZones]) => {
+      const tm = (rTasks.ok && rTasks.json && rTasks.json.model) ? rTasks.json.model : {};
+      let openReqs = 0;
+      if (rReqs.ok && rReqs.json && Array.isArray(rReqs.json.items)) {
+        rReqs.json.items.forEach(x => { openReqs += Number(x.totalOpen || 0); });
+      }
+      const zones = [];
+      if (rZones.ok && rZones.json && Array.isArray(rZones.json.items)) {
+        rZones.json.items.forEach(x => {
+          const s = x && x.self;
+          if (s && s.id) zones.push({ id: String(s.id).trim(), name: String(s.displayValue || s.id).trim() });
+        });
+      }
+      if (rPart.ok && rPart.json && rPart.json.model && rPart.json.model.name) ftthLastExtra.partnerName = rPart.json.model.name;
+      if (rRev.ok && rRev.json && rRev.json.model && rRev.json.model.totalRevenue) ftthLastExtra.monthlyRevenue = Number(rRev.json.model.totalRevenue.value || 0);
+      ftthLastExtra.openTasks = Number(tm.totalOpen || 0);
+      ftthLastExtra.completedTasks = Number(tm.totalCompleted || 0);
+      ftthLastExtra.dueToday = Number(tm.totalDueToday || 0);
+      ftthLastExtra.openRequests = openReqs;
+      ftthLastExtra.unreadNotif = Number((rNotif.ok && rNotif.json && rNotif.json.totalCount) || 0);
+      if (zones.length) ftthLastExtra.zones = zones;
+      renderFtthChrome();
+    }).catch(() => {});
+  } catch (e) {
+    window._ftthMetricsError = "خطأ في ftthLoadMetrics: " + (e && e.message ? e.message : String(e));
+    renderFtthChrome();
+  }
 }
 
 function ftthExtractItems(j) {
@@ -788,6 +846,7 @@ async function ftthLoadSubs(silent = false) {
     if (!custId || seen.has(uniq)) return;
     seen.add(uniq); seenCust.add(custId);
     if (subId) ftthSubIdMap[custId] = subId;
+    if (!window._ftthDiscoveredPartnerId && o.partner && o.partner.id) window._ftthDiscoveredPartnerId = String(o.partner.id).trim();
 
     const devObj = o.deviceDetails || {};
     const username = String(o.username || devObj.username || custId).trim();
@@ -823,6 +882,7 @@ async function ftthLoadSubs(silent = false) {
 
   if (out.length > 0) window._ftthLastError = "";
   allSubs = out;
+  ftthSyncMetricsFromSubs(out);
   renderFtthChrome();
   renderList();
 
