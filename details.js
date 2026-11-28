@@ -81,6 +81,7 @@ function saveDevCfg(uid) {
 }
 
 window.openDetails = async function(uid) {
+  if (typeof isFtthMode === "function" && isFtthMode() && typeof ftthOpenDetails === "function") return ftthOpenDetails(uid);
   if (!(history.state && history.state.subDetail)) {
     history.pushState({ subDetail: uid }, "");
   }

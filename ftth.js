@@ -234,8 +234,36 @@ function decodeJwtPayload(jwt) {
 }
 function extractFtthAccountId(jwt) {
   const p = decodeJwtPayload(jwt) || {};
-  return String(p.account_id || p.accountId || p.partner_id || p.partnerId || p.sub || "").trim();
+  const exactKeys = ["AccountId", "accountId", "account_id", "PartnerId", "partnerId", "partner_id", "contractor_id", "contractorId"];
+  for (const k of exactKeys) {
+    const v = p[k];
+    if (v !== undefined && v !== null && String(v).trim() && String(v).trim() !== "null") {
+      return String(v).trim();
+    }
+  }
+  for (const [k, v] of Object.entries(p)) {
+    if (/^(account|partner|contractor)[_-]?id$/i.test(k) && v !== undefined && v !== null && String(v).trim() && String(v).trim() !== "null") {
+      return String(v).trim();
+    }
+  }
+  return "";
 }
+function resolveFtthAccountId() {
+  const jwt = tok || gs("sas4_token", "");
+  const fromJwt = extractFtthAccountId(jwt);
+  if (fromJwt) {
+    localStorage.setItem("ftth_account_id", fromJwt);
+    return fromJwt;
+  }
+  const p = decodeJwtPayload(jwt) || {};
+  const saved = (localStorage.getItem("ftth_account_id") || "").trim();
+  if (saved && saved === String(p.sub || "").trim()) {
+    localStorage.removeItem("ftth_account_id");
+    return "";
+  }
+  return saved;
+}
+
 function isFtthJwtExpiring(jwt, bufferSec = 120) {
   const p = decodeJwtPayload(jwt);
   if (!p || !p.exp) return false;
@@ -571,7 +599,7 @@ async function ftthLoadMetrics() {
   const tok = await ftthEnsureToken(false);
   if (!tok) { renderFtthChrome(); return; }
 
-  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(tok);
+  const accId = resolveFtthAccountId();
   // المرحلة 1: الطلبات الأساسية فقط (سريعة جداً ولا تضغط على السيرفر)
   const [rDash, rWal, rCust] = await Promise.all([
     ftthApiGet("partners/dashboard/summary?hierarchyLevel=1"),
@@ -2175,16 +2203,19 @@ async function openFtthRequestsModal() {
 async function openFtthWalletModal() {
   openFtthSheet("محفظة الوكيل والحركات المالية", "جاري التحديث من بوابة FTTH...", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب رصيد المحفظة والحركات المالية...</div>`);
   const tok = await ftthEnsureToken(false);
-  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(tok);
+  const accId = resolveFtthAccountId();
   const txPath = accId
     ? `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&hierarchyLevel=1&walletOwnerType=Partner&partnerId=${encodeURIComponent(accId)}`
     : `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&hierarchyLevel=1&walletOwnerType=Partner`;
 
-  const [rWal, rTx] = await Promise.all([
+  let [rWal, rTx] = await Promise.all([
     accId ? ftthApiGet("partners/" + encodeURIComponent(accId) + "/wallets/balance") : Promise.resolve({ ok: false }),
     ftthApiGet(txPath)
   ]);
 
+  if (!rTx.ok && accId) {
+    rTx = await ftthApiGet("transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&hierarchyLevel=1&walletOwnerType=Partner");
+  }
   if (rWal.ok && rWal.json && rWal.json.model) {
     const wm = rWal.json.model;
     ftthLastExtra.balance = Number(wm.balance || 0);
