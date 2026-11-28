@@ -996,6 +996,70 @@ async function ftthSubQuickAction(subId, action) {
   }
 }
 
+function ftthSplitBytes(bytes) {
+  const n = Math.max(0, Number(bytes || 0));
+  if (n >= 1073741824) return [(n / 1073741824).toFixed(2), "GB"];
+  if (n >= 1048576) return [(n / 1048576).toFixed(1), "MB"];
+  if (n >= 1024) return [(n / 1024).toFixed(0), "KB"];
+  return [String(Math.round(n)), "B"];
+}
+
+function ftthFmtDur(sec) {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  if (!s) return "—";
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const parts = [];
+  if (d) parts.push(d + "ي");
+  if (h) parts.push(h + "س");
+  parts.push(m + "د");
+  return parts.join(" ");
+}
+
+async function ftthFetchSubscriberLiveSession(customerId, username, forceRefresh = false) {
+  const rSub = await ftthApiGet("customers/subscriptions?customerId=" + encodeURIComponent(customerId));
+  const subItem = (rSub.ok && rSub.json && Array.isArray(rSub.json.items) && rSub.json.items[0]) || null;
+  const activeSess = subItem && subItem.activeSession ? subItem.activeSession : null;
+  const isOnline = !!((subItem && subItem.hasActiveSession) || activeSess);
+  const devUser = String(
+    (subItem && subItem.deviceDetails && subItem.deviceDetails.username) ||
+    (subItem && subItem.username) ||
+    username || ""
+  ).trim();
+
+  if (!isOnline) {
+    return {
+      isOnline: false, uptimeSec: 0, downloadedBytes: 0, uploadedBytes: 0,
+      ipAddress: (subItem && subItem.ipAddress) || "",
+      macAddress: (subItem && subItem.macAddress) || "",
+      startedAt: "—", username: devUser
+    };
+  }
+
+  let cached = (_ftthLastOnlineMap && _ftthLastOnlineMap[customerId]) || null;
+  if (forceRefresh || !cached || (!cached.dnBytes && !cached.upBytes)) {
+    const om = await ftthFetchOnlineMap();
+    cached = (om && om[customerId]) || cached;
+  }
+
+  const uptimeSec = Number((activeSess && activeSess.sessionTimeInSeconds) || (cached && cached.uptime) || 0);
+  const ipAddress = (activeSess && activeSess.ipAddress) || (cached && cached.ip) || (subItem && subItem.ipAddress) || "";
+  const macAddress = (activeSess && activeSess.macAddress) || (cached && cached.mac) || (subItem && subItem.macAddress) || "";
+  const startedRaw = (activeSess && activeSess.startedAt) ? normalizeIsoDate(activeSess.startedAt) : ((cached && cached.startedAt) || "—");
+
+  return {
+    isOnline: true,
+    uptimeSec,
+    downloadedBytes: Number((cached && cached.dnBytes) || 0),
+    uploadedBytes: Number((cached && cached.upBytes) || 0),
+    ipAddress,
+    macAddress,
+    startedAt: startedRaw || "—",
+    username: devUser
+  };
+}
+
 async function renderFtthDeviceTab(forceReload = false) {
   const st = _ftthDetState;
   const box = document.getElementById("ftthDetBody");
@@ -1004,110 +1068,248 @@ async function renderFtthDeviceTab(forceReload = false) {
     box.innerHTML = `<div class="box" style="color:#FBBF24;text-align:center">لا يوجد اشتراك مرتبط بجهاز ONT لهذا المشترك حالياً.</div>`;
     return;
   }
+
   if (!st.dev || forceReload) {
-    box.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8">جاري فحص إشارة الـ ONT وبيانات الجهاز...</div>`;
-    const [rDev, rSig, rVend] = await Promise.all([
+    box.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل بيانات جهاز الـ ONT وإشارة الفايبر...</div>`;
+    const effUser0 = String(st.s.username || "").trim();
+    const [rDev, rSig0, sess, rVend] = await Promise.all([
       ftthApiGet(`subscriptions/${encodeURIComponent(st.subId)}/device`),
-      ftthApiGet(`subscriptions/device/ont?username=${encodeURIComponent(st.s.username)}`),
+      effUser0 ? ftthApiGet(`subscriptions/device/ont?username=${encodeURIComponent(effUser0)}`) : Promise.resolve({ ok: false }),
+      ftthFetchSubscriberLiveSession(st.uid, effUser0, !!forceReload),
       ftthApiGet("network-elements/ont-vendors")
     ]);
-    st.dev = (rDev.ok && rDev.json && rDev.json.model) || {};
-    st.sig = (rSig.ok && rSig.json && rSig.json.model) ? rSig.json.model : { _err: ftthExtractErr(rSig, "لا توجد جلسة نشطة أو تعذر قراءة الإشارة") };
+
+    const tech = (rDev.ok && rDev.json && rDev.json.model) ? rDev.json.model : null;
+    st.dev = tech || {};
+    st.devOk = !!tech;
+    st.devErr = tech ? "" : ftthExtractErr(rDev, "تعذر جلب بيانات جهاز الـ ONU");
+    st.sess = sess;
     st.vendors = (rVend.ok && rVend.json && rVend.json.model && Array.isArray(rVend.json.model.ontVendors)) ? rVend.json.model.ontVendors : [];
+
+    let rSig = rSig0;
+    const techUser = String((tech && (tech.username || tech.deviceUsername)) || sess.username || "").trim();
+    if ((!rSig.ok || !rSig.json || !rSig.json.model) && techUser && techUser !== effUser0) {
+      rSig = await ftthApiGet(`subscriptions/device/ont?username=${encodeURIComponent(techUser)}`);
+    }
+    st.sig = (rSig.ok && rSig.json && rSig.json.model)
+      ? rSig.json.model
+      : { _err: ftthExtractErr(rSig, "تعذر القراءة") };
+
+    // جلب FDTs تلقائياً لمنطقة المشترك إن لم يكن التعديل مقفلاً
+    const zId = st.s.ftthZoneId || ftthZoneIdMap[st.uid] || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "";
+    st.effZoneId = zId;
+    if (zId && !st.dev.isNetworkElementsEditingLocked) {
+      const rFdt = await ftthApiGet(`network-elements/fdts?zoneId=${encodeURIComponent(zId)}`);
+      st.fdts = (rFdt.ok && rFdt.json && ((rFdt.json.model && rFdt.json.model.fdts) || rFdt.json.items)) || [];
+      const curFdtId = (st.dev.fdt && st.dev.fdt.id) || "";
+      if (curFdtId) {
+        const rFat = await ftthApiGet(`network-elements/fats?fdtId=${encodeURIComponent(curFdtId)}`);
+        st.fats = (rFat.ok && rFat.json && ((rFat.json.model && rFat.json.model.fats) || rFat.json.items)) || [];
+      } else {
+        st.fats = [];
+      }
+    } else {
+      st.fdts = st.fdts || [];
+      st.fats = st.fats || [];
+    }
   }
 
-  const d = st.dev || {}, sig = st.sig || {}, s = st.s;
-  const sigStatus = (sig.status && sig.status.displayValue) || (sig._err ? "غير متصل" : "Unknown");
+  const t = st.dev || {};
+  const sig = st.sig || {};
+  const sess = st.sess || { isOnline: st.s.isOnline, uptimeSec: st.s.uptime, downloadedBytes: 0, uploadedBytes: 0, ipAddress: st.s.ip, macAddress: st.s.mac, startedAt: "—" };
+
+  // تحليل إشارة الفايبر (Optical ONT)
+  const rawSt = (sig.status && sig.status.displayValue) || (typeof sig.status === "string" ? sig.status : "");
+  const isUp = /up|online|active|connected/i.test(rawSt);
   const hasRx = sig.rxPower !== undefined && sig.rxPower !== null && !isNaN(Number(sig.rxPower));
   const rxVal = hasRx ? Number(sig.rxPower) : null;
-  let sigCol = "#94A3B8", sigQual = sig._err || "غير متوفر";
+  let sigCol = "#94A3B8", sigTint = "#111827", sigQual = sig._err || "تعذر القراءة";
+  let sigBadgeTxt = rawSt ? (isUp ? `● متصل (${rawSt})` : `● غير متصل (${rawSt})`) : "● غير متاح";
+  let sigBadgeCol = rawSt ? (isUp ? "#4ADE80" : "#F87171") : "#94A3B8";
   if (rxVal !== null) {
-    if (rxVal >= -24) { sigCol = "#4ADE80"; sigQual = "إشارة ممتازة"; }
-    else if (rxVal >= -27) { sigCol = "#FBBF24"; sigQual = "إشارة مقبولة"; }
-    else { sigCol = "#F87171"; sigQual = "إشارة ضعيفة جداً"; }
+    if (rxVal >= -24) { sigCol = "#4ADE80"; sigTint = "#052E1E"; sigQual = "إشارة فايبر ممتازة"; }
+    else if (rxVal >= -27) { sigCol = "#FBBF24"; sigTint = "#2D1F07"; sigQual = "إشارة مقبولة — تحتاج مراقبة"; }
+    else { sigCol = "#F87171"; sigTint = "#350A0A"; sigQual = "إشارة ضعيفة جداً — تحقق من الكيبل"; }
   }
 
-  const vendName = (d.ontVendor && d.ontVendor.displayValue) || "—";
-  const vendId = (d.ontVendor && d.ontVendor.id) || "";
-  const fdtName = (d.fdt && d.fdt.displayValue) || "—";
-  const fatName = (d.fat && d.fat.displayValue) || "—";
-  const ontSerial = d.ontSerial || "";
-  const lockedMac = d.lockedMac || (d.macLock && d.macLock.mac) || "";
-  const curMac = d.macAddress || s.mac || "";
-  const zoneId = st.s.ftthZoneId || ftthZoneIdMap[st.uid] || "";
+  const [dnNum, dnUnit] = ftthSplitBytes(sess.downloadedBytes);
+  const [upNum, upUnit] = ftthSplitBytes(sess.uploadedBytes);
+  const [totNum, totUnit] = ftthSplitBytes((sess.downloadedBytes || 0) + (sess.uploadedBytes || 0));
+
+  const devUser = t.username || t.deviceUsername || sess.username || st.s.username || "—";
+  const vendName = (t.ontVendor && t.ontVendor.displayValue) || "—";
+  const vendId = (t.ontVendor && t.ontVendor.id) || "";
+  const ontSerial = t.ontSerial || "";
+  const effIp = sess.ipAddress || t.ipAddress || st.s.ip || "—";
+  const effMac = sess.macAddress || t.macAddress || st.s.mac || "—";
+  const effZone = (t.zone && t.zone.displayValue) || ftthZoneMap[st.uid] || st.s.nas || "—";
+  const fdtName = (t.fdt && t.fdt.displayValue) || "—";
+  const fdtId = (t.fdt && t.fdt.id) || "";
+  const fatName = (t.fat && t.fat.displayValue) || "—";
+  const fatId = (t.fat && t.fat.id) || "";
+  const lockedMac = t.lockedMac || (t.macLock && t.macLock.mac) || "";
+  const macLockedNow = !!lockedMac;
 
   const vendOpts = (st.vendors || []).map(v => {
     const id = v.id || (v.self && v.self.id) || "";
     const nm = v.displayValue || (v.self && v.self.displayValue) || id;
     return `<option value="${escHtml(id)}" ${id === vendId ? "selected" : ""}>${escHtml(nm)}</option>`;
   }).join("");
+  const fdtOpts = (st.fdts || []).map(x => {
+    const id = x.id || (x.self && x.self.id) || "";
+    const nm = x.displayValue || (x.self && x.self.displayValue) || id;
+    return `<option value="${escHtml(id)}" ${id === fdtId ? "selected" : ""}>${escHtml(nm)}</option>`;
+  }).join("");
+  const fatOpts = (st.fats || []).map(x => {
+    const id = x.id || (x.self && x.self.id) || "";
+    const nm = x.displayValue || (x.self && x.self.displayValue) || id;
+    return `<option value="${escHtml(id)}" ${id === fatId ? "selected" : ""}>${escHtml(nm)}</option>`;
+  }).join("");
+
+  const copyAttr = val => (val && val !== "—") ? `onclick="ftthSafeCopy('${escHtml(val)}', this)" style="cursor:pointer"` : "";
 
   box.innerHTML = `
-    <div class="box" style="border-color:${sigCol}66;background:linear-gradient(135deg,#0F172A,#111827)">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:800;color:#F8FAFC">📡 إشارة جهاز ONT المباشرة</span>
-        <button type="button" class="btn btn-sm btn-ghost" onclick="renderFtthDeviceTab(true)">↻ تحديث الإشارة</button>
+    <!-- 1. بطاقة إشارة الفايبر الحية (Optical ONT) -->
+    <div class="bento-sig-hero" style="background:linear-gradient(160deg,${sigTint},#0B1220 75%);border-color:${sigCol}66">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="font-size:12.5px;font-weight:800;color:#E2E8F0">إشارة الفايبر الحية (Optical ONT)</span>
+        <span class="bento-badge" style="color:${sigBadgeCol};border-color:${sigBadgeCol}55;background:${sigBadgeCol}18" dir="ltr">${escHtml(sigBadgeTxt)}</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center">
-        <div style="background:#0B1220;border-radius:10px;padding:10px">
-          <div style="font-size:11px;color:#94A3B8">قوة الإشارة (Rx)</div>
-          <div style="font-size:20px;font-weight:900;color:${sigCol}" dir="ltr">${rxVal !== null ? rxVal.toFixed(2) + " dBm" : "—"}</div>
-          <div style="font-size:11px;color:${sigCol}">${escHtml(sigQual)}</div>
-        </div>
-        <div style="background:#0B1220;border-radius:10px;padding:10px">
-          <div style="font-size:11px;color:#94A3B8">حالة الخط (ONT)</div>
-          <div style="font-size:16px;font-weight:800;color:#F8FAFC;margin-top:4px" dir="ltr">${escHtml(sigStatus)}</div>
-          <div style="font-size:11px;color:#94A3B8;margin-top:4px">${s.isOnline ? "جلسة PPPoE نشطة" : "غير متصل"}</div>
-        </div>
+      <div style="text-align:center;padding:6px 0 12px">
+        <div style="font-size:32px;font-weight:900;color:${sigCol};letter-spacing:-0.5px" dir="ltr">${rxVal !== null ? rxVal.toFixed(2) + ' <span style="font-size:15px;font-weight:700">dBm</span>' : "—"}</div>
+        <div style="font-size:12px;color:${sigCol};margin-top:3px;font-weight:700">${escHtml(sigQual)}</div>
       </div>
-    </div>
-
-    <div class="box">
-      <div class="ftth-sec-hd">🖥 بيانات الجهاز والشبكة</div>
-      <div class="ftth-kv"><span>مزوّد ONT</span><b dir="ltr">${escHtml(vendName)}</b></div>
-      <div class="ftth-kv"><span>سيريال ONT</span><b dir="ltr" style="color:#38BDF8;cursor:pointer" onclick="ftthSafeCopy('${escHtml(ontSerial)}', this)">${escHtml(ontSerial || "—")}</b></div>
-      <div class="ftth-kv"><span>FDT / FAT</span><b dir="ltr">${escHtml(fdtName)} • ${escHtml(fatName)}</b></div>
-      <div class="ftth-kv"><span>MAC الحالي</span><b dir="ltr">${escHtml(curMac || "—")}</b></div>
-      <div class="ftth-kv"><span>MAC المقفل</span><b dir="ltr" style="color:#FBBF24">${escHtml(lockedMac || "غير مقفل")}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF855;color:#38BDF8" onclick="ftthRefreshSignalAndSession()">↻ تحديث الإشارة</button>
+        <button type="button" class="btn btn-sm btn-red" onclick="ftthDisconnectFromDeviceTab()">⏻ قطع الجلسة</button>
+      </div>
     </div>
 
     <div id="ftthDevOpMsg" class="status" style="display:none;margin-bottom:10px"></div>
 
+    <!-- 2. بطاقات الجلسة والاستهلاك (Bento Grid) -->
+    <div class="bento-grid-2">
+      <div class="bento-card">
+        <div class="bento-lbl">حالة الجلسة</div>
+        <div class="bento-val" style="color:${sess.isOnline ? "#4ADE80" : "#F87171"};font-size:15px">${sess.isOnline ? "● متصل الآن" : "● غير متصل"}</div>
+        <div style="font-size:10.5px;color:#64748B;margin-top:3px" dir="ltr">${sess.isOnline && sess.startedAt !== "—" ? "بدأت: " + escHtml(sess.startedAt) : "لا توجد جلسة نشطة"}</div>
+      </div>
+      <div class="bento-card">
+        <div class="bento-lbl">مدة الاتصال</div>
+        <div class="bento-val" style="font-size:18px;color:#F8FAFC">${sess.isOnline ? ftthFmtDur(sess.uptimeSec) : "—"}</div>
+      </div>
+    </div>
+
+    <div class="bento-grid-2">
+      <div class="bento-card">
+        <div class="bento-lbl">↓ التنزيل</div>
+        <div class="bento-val" style="color:#38BDF8" dir="ltr">${dnNum} <span class="bento-unit">${dnUnit}</span></div>
+      </div>
+      <div class="bento-card">
+        <div class="bento-lbl">↑ الرفع</div>
+        <div class="bento-val" style="color:#A78BFA" dir="ltr">${upNum} <span class="bento-unit">${upUnit}</span></div>
+      </div>
+    </div>
+
+    <div class="bento-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+      <div class="bento-lbl" style="margin:0">إجمالي استهلاك الجلسة</div>
+      <div class="bento-val" style="color:#FBBF24;font-size:18px" dir="ltr">${totNum} <span class="bento-unit">${totUnit}</span></div>
+    </div>
+
+    <!-- 3. بيانات جهاز الـ ONU والشبكة -->
     <div class="box">
-      <div class="ftth-sec-hd">🔒 قفل / فتح الماك (MAC Lock)</div>
-      <input id="ftthMacInp" type="text" dir="ltr" value="${escHtml(lockedMac || curMac)}" placeholder="e0:97:96:3c:4a:0d">
+      <div class="bento-form-hd">
+        <span>بيانات جهاز الـ ONU والشبكة</span>
+        ${!st.devOk ? `<button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:4px 8px" onclick="renderFtthDeviceTab(true)">↻ إعادة المحاولة</button>` : ""}
+      </div>
+      ${!st.devOk ? `<div style="font-size:12px;color:#FCA5A5;margin-bottom:8px">${escHtml(st.devErr)}</div>` : ""}
+
+      <div class="bento-grid-2">
+        <div class="bento-card" ${copyAttr(devUser)}>
+          <div class="bento-lbl">اسم مستخدم الجهاز</div>
+          <div class="bento-val" style="color:#38BDF8;font-size:13px" dir="ltr">${escHtml(devUser)}</div>
+        </div>
+        <div class="bento-card">
+          <div class="bento-lbl">مزوّد الجهاز</div>
+          <div class="bento-val" style="color:#F8FAFC;font-size:13px" dir="ltr">${escHtml(vendName)}</div>
+        </div>
+      </div>
+
+      <div class="bento-card" style="margin-bottom:8px" ${copyAttr(ontSerial)}>
+        <div class="bento-lbl">سيريال ONT / ONU (اضغط للنسخ)</div>
+        <div class="bento-val" style="color:#38BDF8;font-size:14px;font-family:monospace" dir="ltr">${escHtml(ontSerial || "—")}</div>
+      </div>
+
+      <div class="bento-grid-2">
+        <div class="bento-card" ${copyAttr(effIp)}>
+          <div class="bento-lbl">عنوان IP الحالي</div>
+          <div class="bento-val" style="color:#38BDF8;font-size:13px" dir="ltr">${escHtml(effIp)}</div>
+        </div>
+        <div class="bento-card" ${copyAttr(effMac)}>
+          <div class="bento-lbl">عنوان MAC النشط</div>
+          <div class="bento-val" style="color:#38BDF8;font-size:12px" dir="ltr">${escHtml(effMac)}</div>
+        </div>
+      </div>
+
+      <div class="bento-tri">
+        <div class="bento-tri-col"><span>المنطقة</span><b>${escHtml(effZone)}</b></div>
+        <div class="bento-tri-div"></div>
+        <div class="bento-tri-col"><span>الكابينة</span><b dir="ltr">${escHtml(fdtName)}</b></div>
+        <div class="bento-tri-div"></div>
+        <div class="bento-tri-col"><span>البوكس</span><b dir="ltr">${escHtml(fatName)}</b></div>
+      </div>
+    </div>
+
+    <!-- 4. قفل عنوان MAC -->
+    <div class="box">
+      <div class="bento-form-hd">
+        <span>قفل عنوان MAC</span>
+        <span id="ftthMacBadge" class="bento-badge" style="color:${macLockedNow ? "#FBBF24" : "#4ADE80"};border-color:${macLockedNow ? "#FBBF2455" : "#4ADE8055"};background:${macLockedNow ? "#FBBF2418" : "#4ADE8018"}" dir="ltr">${macLockedNow ? "مقفل · " + escHtml(lockedMac) : "مفتوح · يقبل أي راوتر"}</span>
+      </div>
+      <input id="ftthMacInp" type="text" dir="ltr" value="${escHtml(lockedMac || (effMac !== "—" ? effMac : ""))}" placeholder="e0:97:96:3c:4a:0d">
+      ${effMac !== "—" ? `<button type="button" class="btn btn-sm btn-ghost" style="margin-bottom:8px;font-size:11.5px;color:#38BDF8" onclick="document.getElementById('ftthMacInp').value='${escHtml(effMac)}'">استخدام MAC النشط (${escHtml(effMac)})</button>` : ""}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button type="button" class="btn btn-sm btn-green" onclick="ftthDoMacLock(true)">قفل على هذا MAC</button>
-        <button type="button" class="btn btn-sm btn-amber" onclick="ftthDoMacLock(false)">فتح قفل MAC</button>
+        <button type="button" class="btn btn-sm btn-green" onclick="ftthDoMacLock(true)">🔒 قفل على الـ MAC</button>
+        <button type="button" class="btn btn-sm btn-amber" onclick="ftthDoMacLock(false)">🔓 فك القفل</button>
       </div>
     </div>
 
+    <!-- 5. كلمة مرور الجهاز -->
     <div class="box">
-      <div class="ftth-sec-hd">🔑 تغيير كلمة مرور الجهاز (PPPoE)</div>
-      <input id="ftthDevPassInp" type="text" dir="ltr" placeholder="أدخل كلمة المرور الجديدة">
-      <button type="button" class="btn btn-sm" onclick="ftthDoUpdateDevPass()">حفظ كلمة المرور الجديدة</button>
-    </div>
-
-    <div class="box">
-      <div class="ftth-sec-hd">📟 تغيير سيريال ONT</div>
-      <input id="ftthSerialInp" type="text" dir="ltr" value="${escHtml(ontSerial)}" placeholder="HWTC3C4A0C31">
-      <button type="button" class="btn btn-sm btn-amber" onclick="ftthDoUpdateSerial()">تحديث سيريال ONT</button>
-    </div>
-
-    ${!d.isNetworkElementsEditingLocked ? `
-    <div class="box">
-      <div class="ftth-sec-hd">🌐 تعديل عناصر الشبكة (Vendor / FDT / FAT)</div>
-      <label>مزوّد ONT</label>
-      <select id="ftthEditVend"><option value="">— اختر المزود —</option>${vendOpts}</select>
-      <label>الكابينة (FDT)</label>
+      <div class="bento-form-hd"><span>كلمة مرور الجهاز</span></div>
       <div style="display:flex;gap:6px;margin-bottom:8px">
-        <select id="ftthEditFdt" style="margin:0" onchange="ftthLoadFatsForEdit(this.value)"><option value="">اضغط جلب FDT...</option></select>
-        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;white-space:nowrap" onclick="ftthLoadFdtsForEdit('${escHtml(zoneId)}')">جلب FDT</button>
+        <input id="ftthDevPassInp" type="password" dir="ltr" style="margin:0" placeholder="أدخل كلمة المرور الجديدة">
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:0 12px" onclick="const el=document.getElementById('ftthDevPassInp');el.type=el.type==='password'?'text':'password'">👁</button>
       </div>
-      <label>صندوق التوزيع (FAT)</label>
-      <select id="ftthEditFat"><option value="">— اختر FDT أولاً —</option></select>
-      <button type="button" class="btn btn-sm" onclick="ftthDoUpdateNetElems()">حفظ عناصر الشبكة</button>
-    </div>` : ""}
+      <button type="button" class="btn btn-sm" onclick="ftthDoUpdateDevPass()">حفظ كلمة مرور الجهاز</button>
+    </div>
+
+    <!-- 6. تعديل سيريال ONT وعناصر الشبكة -->
+    <div class="box">
+      <div class="bento-form-hd"><span>تعديل سيريال ONT وعناصر الشبكة</span></div>
+      <label>رمز ONT التسلسلي (Serial)</label>
+      <input id="ftthSerialInp" type="text" dir="ltr" value="${escHtml(ontSerial)}" placeholder="HWTC3C4A0C31">
+      <button type="button" class="btn btn-sm btn-amber" style="margin-bottom:12px" onclick="ftthDoUpdateSerial()">حفظ رمز ONT التسلسلي</button>
+
+      ${t.isNetworkElementsEditingLocked
+        ? `<div style="font-size:12px;color:#FBBF24;background:#2D1F07;border:1px solid #F59E0B55;border-radius:10px;padding:9px">🔒 تعديل عناصر الشبكة (Vendor / FDT / FAT) مقفل لهذا الاشتراك.</div>`
+        : `
+          <div style="border-top:1px solid #1E293B;padding-top:10px">
+            <label>مزوّد ONT (Vendor)</label>
+            <select id="ftthEditVend"><option value="">— اختر المزوّد —</option>${vendOpts}</select>
+            <label>الكابينة (FDT)</label>
+            <select id="ftthEditFdt" onchange="ftthLoadFatsForEdit(this.value)">
+              <option value="">— اختر الكابينة (${(st.fdts || []).length}) —</option>${fdtOpts}
+            </select>
+            <label>البوكس (FAT) — بحث سريع</label>
+            <input id="ftthEditFatSearch" type="search" placeholder="ابحث عن رقم FAT (مثال: 23)" oninput="ftthFilterEditFats(this.value)">
+            <select id="ftthEditFat">
+              <option value="">— اختر البوكس (${(st.fats || []).length}) —</option>${fatOpts}
+            </select>
+            <button type="button" class="btn btn-sm" onclick="ftthDoUpdateNetElems()">حفظ عناصر الشبكة (Vendor / FDT / FAT)</button>
+          </div>
+        `}
+    </div>
   `;
 }
 
@@ -1118,69 +1320,112 @@ function setFtthDevMsg(txt, ok = true) {
   el.style.color = ok ? "#4ADE80" : "#FCA5A5";
   el.textContent = txt;
 }
+
+async function ftthRefreshSignalAndSession() {
+  setFtthDevMsg("↻ جاري تحديث إشارة الفايبر والجلسة الحية...", true);
+  await renderFtthDeviceTab(true);
+  setFtthDevMsg("✓ تم تحديث إشارة الفايبر وبيانات الجلسة", true);
+}
+
+async function ftthDisconnectFromDeviceTab() {
+  const st = _ftthDetState;
+  if (!st || !st.subId) return;
+  if (!confirm("تأكيد قطع جلسة الإنترنت النشطة للمشترك؟")) return;
+  setFtthDevMsg("⏳ جاري قطع الجلسة...", true);
+  const r = await ftthApiPostEmpty(`subscriptions/${encodeURIComponent(st.subId)}/disconnect`);
+  if (r.ok) {
+    setFtthDevMsg("✓ تم قطع جلسة المشترك بنجاح", true);
+    renderFtthDeviceTab(true);
+    loadSubs(true);
+  } else {
+    const raw = ftthExtractErr(r, "فشل قطع الجلسة");
+    const nice = /no active internet session/i.test(raw) ? "لا توجد جلسة إنترنت نشطة حالياً لقطعها" : raw;
+    setFtthDevMsg(nice, false);
+  }
+}
+
 async function ftthDoMacLock(lock) {
   const subId = _ftthDetState && _ftthDetState.subId;
   const mac = (document.getElementById("ftthMacInp")?.value || "").trim();
   if (lock && !mac) { setFtthDevMsg("أدخل عنوان MAC أولاً", false); return; }
-  setFtthDevMsg(lock ? "جاري قفل MAC..." : "جاري فتح قفل MAC...", true);
+  setFtthDevMsg(lock ? "جاري قفل MAC..." : "جاري فك قفل MAC...", true);
   const body = { macLock: { mac: lock ? mac : "", macOperationType: lock ? FTTH_CFG.macLockOp : FTTH_CFG.macUnlockOp } };
   const r = await ftthApiPutJson(`subscriptions/${encodeURIComponent(subId)}/device`, body);
-  if (r.ok) { setFtthDevMsg(lock ? "✓ تم قفل الـ MAC بنجاح" : "✓ تم فتح قفل الـ MAC بنجاح", true); renderFtthDeviceTab(true); }
-  else setFtthDevMsg(ftthExtractErr(r, "فشل تعديل قفل MAC"), false);
+  if (r.ok) {
+    setFtthDevMsg(lock ? `✓ تم قفل الـ MAC على (${mac})` : "✓ تم فك قفل الـ MAC بنجاح", true);
+    renderFtthDeviceTab(true);
+  } else {
+    setFtthDevMsg(ftthExtractErr(r, "فشل تعديل قفل MAC"), false);
+  }
 }
+
 async function ftthDoUpdateDevPass() {
   const subId = _ftthDetState && _ftthDetState.subId;
   const pw = (document.getElementById("ftthDevPassInp")?.value || "").trim();
   if (!pw) { setFtthDevMsg("أدخل كلمة المرور الجديدة", false); return; }
   if (!confirm("تأكيد تغيير كلمة مرور الجهاز؟")) return;
-  setFtthDevMsg("جاري تحديث كلمة المرور...", true);
+  setFtthDevMsg("جاري حفظ كلمة المرور...", true);
   const r = await ftthApiPutJson(`subscriptions/${encodeURIComponent(subId)}/device`, { devicePassword: pw });
-  if (r.ok) setFtthDevMsg("✓ تم تحديث كلمة مرور الجهاز بنجاح", true);
+  if (r.ok) setFtthDevMsg("✓ تم حفظ كلمة مرور الجهاز بنجاح", true);
   else setFtthDevMsg(ftthExtractErr(r, "فشل تحديث كلمة المرور"), false);
 }
+
 async function ftthDoUpdateSerial() {
-  const subId = _ftthDetState && _ftthDetState.subId;
+  const st = _ftthDetState;
+  const subId = st && st.subId;
+  const oldSer = (st && st.dev && st.dev.ontSerial) || "—";
   const ser = (document.getElementById("ftthSerialInp")?.value || "").trim().toUpperCase();
   if (!ser) { setFtthDevMsg("أدخل سيريال ONT صحيح", false); return; }
-  if (!confirm(`تأكيد تغيير سيريال ONT إلى (${ser})؟`)) return;
-  setFtthDevMsg("جاري تحديث السيريال...", true);
+  if (!confirm(`تغيير السيريال من (${oldSer}) إلى (${ser})؟`)) return;
+  setFtthDevMsg("جاري حفظ السيريال...", true);
   const r = await ftthApiPutJson(`subscriptions/${encodeURIComponent(subId)}/device`, { ontSerial: ser });
-  if (r.ok) { setFtthDevMsg("✓ تم تحديث السيريال بنجاح", true); renderFtthDeviceTab(true); }
+  if (r.ok) { setFtthDevMsg("✓ تم حفظ سيريال ONT بنجاح", true); renderFtthDeviceTab(true); }
   else setFtthDevMsg(ftthExtractErr(r, "فشل تحديث السيريال"), false);
 }
-async function ftthLoadFdtsForEdit(zoneId) {
-  let zid = zoneId || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "";
-  if (!zid) { setFtthDevMsg("لم يتم تحديد Zone لهذا المشترك", false); return; }
-  const r = await ftthApiGet(`network-elements/fdts?zoneId=${encodeURIComponent(zid)}`);
-  const arr = (r.ok && r.json && ((r.json.model && r.json.model.fdts) || r.json.items)) || [];
-  const sel = document.getElementById("ftthEditFdt");
-  if (!sel) return;
-  sel.innerHTML = `<option value="">— اختر FDT (${arr.length}) —</option>` +
-    arr.map(x => `<option value="${escHtml(x.id || (x.self && x.self.id))}">${escHtml(x.displayValue || (x.self && x.self.displayValue) || x.id)}</option>`).join("");
-}
+
 async function ftthLoadFatsForEdit(fdtId) {
   const sel = document.getElementById("ftthEditFat");
-  if (!sel || !fdtId) return;
-  sel.innerHTML = `<option value="">جاري جلب FATs...</option>`;
+  if (!sel) return;
+  if (!fdtId) { _ftthDetState.fats = []; sel.innerHTML = `<option value="">— اختر FDT أولاً —</option>`; return; }
+  sel.innerHTML = `<option value="">⏳ جاري جلب FATs...</option>`;
   const r = await ftthApiGet(`network-elements/fats?fdtId=${encodeURIComponent(fdtId)}`);
-  const arr = (r.ok && r.json && ((r.json.model && r.json.model.fats) || r.json.items)) || [];
-  sel.innerHTML = `<option value="">— اختر FAT (${arr.length}) —</option>` +
-    arr.map(x => `<option value="${escHtml(x.id || (x.self && x.self.id))}">${escHtml(x.displayValue || (x.self && x.self.displayValue) || x.id)}</option>`).join("");
+  _ftthDetState.fats = (r.ok && r.json && ((r.json.model && r.json.model.fats) || r.json.items)) || [];
+  ftthFilterEditFats(document.getElementById("ftthEditFatSearch")?.value || "");
 }
+
+function ftthFilterEditFats(q) {
+  const sel = document.getElementById("ftthEditFat");
+  if (!sel || !_ftthDetState) return;
+  const ql = String(q || "").trim().toLowerCase();
+  const list = (_ftthDetState.fats || []).filter(x => {
+    const nm = String(x.displayValue || (x.self && x.self.displayValue) || x.id || "").toLowerCase();
+    return !ql || nm.includes(ql);
+  });
+  sel.innerHTML = list.length
+    ? `<option value="">— اختر FAT (${list.length}) —</option>` + list.map(x => {
+        const id = x.id || (x.self && x.self.id) || "";
+        const nm = x.displayValue || (x.self && x.self.displayValue) || id;
+        return `<option value="${escHtml(id)}">${escHtml(nm)}</option>`;
+      }).join("")
+    : `<option value="">لا توجد نتائج مطابقة</option>`;
+}
+
 async function ftthDoUpdateNetElems() {
-  const subId = _ftthDetState && _ftthDetState.subId;
+  const st = _ftthDetState;
+  const subId = st && st.subId;
+  const t = (st && st.dev) || {};
   const body = {};
   const v = document.getElementById("ftthEditVend")?.value;
   const fdt = document.getElementById("ftthEditFdt")?.value;
   const fat = document.getElementById("ftthEditFat")?.value;
-  if (v) body.ontVendor = v;
-  if (fdt) body.fdt = fdt;
-  if (fat) body.fat = fat;
-  if (!Object.keys(body).length) { setFtthDevMsg("اختر عنصراً واحداً على الأقل للتعديل", false); return; }
+  if (v && v !== ((t.ontVendor && t.ontVendor.id) || "")) body.ontVendor = v;
+  if (fdt && fdt !== ((t.fdt && t.fdt.id) || "")) body.fdt = fdt;
+  if (fat && fat !== ((t.fat && t.fat.id) || "")) body.fat = fat;
+  if (!Object.keys(body).length) { setFtthDevMsg("غيّر عنصراً واحداً على الأقل (Vendor / FDT / FAT) قبل الحفظ", false); return; }
   setFtthDevMsg("جاري حفظ عناصر الشبكة...", true);
   const r = await ftthApiPutJson(`subscriptions/${encodeURIComponent(subId)}/device`, body);
-  if (r.ok) { setFtthDevMsg("✓ تم تحديث عناصر الشبكة بنجاح", true); renderFtthDeviceTab(true); }
-  else setFtthDevMsg(ftthExtractErr(r, "فشل التحديث"), false);
+  if (r.ok) { setFtthDevMsg("✓ تم حفظ عناصر الشبكة بنجاح", true); renderFtthDeviceTab(true); }
+  else setFtthDevMsg(ftthExtractErr(r, "فشل حفظ عناصر الشبكة"), false);
 }
 
 async function openFtthPurchaseModal(uid) {
@@ -1928,34 +2173,59 @@ async function openFtthRequestsModal() {
 }
 
 async function openFtthWalletModal() {
-  openFtthSheet("محفظة الوكيل والحركات المالية", "", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب الحركات المالية...</div>`);
-  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(gs("sas4_token", ""));
-  const path = accId
-    ? `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&accountId=${encodeURIComponent(accId)}`
-    : `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main`;
-  const r = await ftthApiGet(path);
-  const items = (r.ok && r.json && Array.isArray(r.json.items)) ? r.json.items : [];
+  openFtthSheet("محفظة الوكيل والحركات المالية", "جاري التحديث من بوابة FTTH...", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب رصيد المحفظة والحركات المالية...</div>`);
+  const tok = await ftthEnsureToken(false);
+  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(tok);
+  const txPath = accId
+    ? `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&hierarchyLevel=1&walletOwnerType=Partner&partnerId=${encodeURIComponent(accId)}`
+    : `transactions?pageSize=40&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&walletType=Main&hierarchyLevel=1&walletOwnerType=Partner`;
+
+  const [rWal, rTx] = await Promise.all([
+    accId ? ftthApiGet("partners/" + encodeURIComponent(accId) + "/wallets/balance") : Promise.resolve({ ok: false }),
+    ftthApiGet(txPath)
+  ]);
+
+  if (rWal.ok && rWal.json && rWal.json.model) {
+    const wm = rWal.json.model;
+    ftthLastExtra.balance = Number(wm.balance || 0);
+    ftthLastExtra.commission = Number(wm.commission || 0);
+    ftthLastExtra.totalCredit = Number(wm.totalCredit || 0);
+    ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
+    ftthLastExtra.currency = wm.currency || "IQD";
+  }
+
+  const items = (rTx.ok && rTx.json && Array.isArray(rTx.json.items)) ? rTx.json.items : [];
   const ex = ftthLastExtra;
+  document.getElementById("ftthModalSub").textContent = `${items.length} حركة مالية مسجّلة`;
+
   const hero = `<div class="box" style="border-color:#10B98155">
     <div class="ftth-kv"><span>رصيد المحفظة</span><b style="color:#4ADE80" dir="ltr">${fmtIqdNum(ex.balance, ex.currency)}</b></div>
     <div class="ftth-kv"><span>العمولة</span><b style="color:#38BDF8" dir="ltr">${fmtIqdNum(ex.commission, ex.currency)}</b></div>
     <div class="ftth-kv"><span>الائتمان المتبقي</span><b style="color:#FBBF24" dir="ltr">${fmtIqdNum(ex.remainingCredit, ex.currency)}</b></div>
     <div class="ftth-kv"><span>إيرادات الشهر</span><b style="color:#F8FAFC" dir="ltr">${fmtIqdNum(ex.monthlyRevenue, ex.currency)}</b></div>
   </div>`;
+
+  const errNote = !rTx.ok
+    ? `<div class="box" style="border-color:#EF444466;color:#FCA5A5;font-size:12px">تعذر جلب الحركات (HTTP ${rTx.status}): ${escHtml(ftthExtractErr(rTx, "خطأ من السيرفر"))}</div>`
+    : "";
+
   const listHtml = items.length ? items.map(o => {
     const amt = Number((o.transactionAmount && o.transactionAmount.value) || 0);
     const rem = Number((o.remainingBalance && o.remainingBalance.value) || 0);
     const sub = o.subscription || {};
+    const custName = (o.customer && o.customer.displayValue) || o.deviceUsername || o.type || "حركة مالية";
+    const subDates = (sub.startsAt || sub.endsAt) ? ` • ${normalizeIsoDate(sub.startsAt)} ← ${normalizeIsoDate(sub.endsAt)}` : "";
     return `<div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <b>${escHtml((o.customer && o.customer.displayValue) || o.deviceUsername || o.type || "حركة مالية")}</b>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <b style="color:#F8FAFC">${escHtml(custName)}</b>
         <b dir="ltr" style="color:${amt >= 0 ? "#4ADE80" : "#F87171"}">${fmtIqdNum(amt)}</b>
       </div>
-      <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || "—")} • ${escHtml(o.paymentMode || "Card")} • المتبقي: <span dir="ltr">${fmtIqdNum(rem)}</span></div>
-      <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)}</div>
+      <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || o.type || "—")} • ${escHtml(o.paymentMode || "Card")} • المتبقي: <b dir="ltr" style="color:#E2E8F0">${fmtIqdNum(rem)}</b></div>
+      <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)}${escHtml(subDates)}</div>
     </div>`;
-  }).join("") : `<div class="box" style="text-align:center;color:#94A3B8">لا توجد حركات مالية حديثة.</div>`;
-  document.getElementById("ftthModalBody").innerHTML = hero + listHtml;
+  }).join("") : (errNote || `<div class="box" style="text-align:center;color:#94A3B8">لا توجد حركات مالية مسجّلة في المحفظة الرئيسية.</div>`);
+
+  document.getElementById("ftthModalBody").innerHTML = hero + (items.length ? listHtml : (errNote + (errNote ? "" : listHtml)));
 }
 
 async function ftthOpenHistory() {
