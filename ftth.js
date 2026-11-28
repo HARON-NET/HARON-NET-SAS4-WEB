@@ -248,8 +248,8 @@ function extractFtthAccountId(jwt) {
   }
   return "";
 }
-function resolveFtthAccountId() {
-  const jwt = tok || gs("sas4_token", "");
+function resolveFtthAccountId(rawTok) {
+  const jwt = rawTok || gs("sas4_token", "");
   const fromJwt = extractFtthAccountId(jwt);
   if (fromJwt) {
     localStorage.setItem("ftth_account_id", fromJwt);
