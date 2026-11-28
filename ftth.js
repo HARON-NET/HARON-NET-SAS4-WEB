@@ -284,18 +284,22 @@ async function ftthProxyFetch(method, targetUrl, headersExtra = {}, body = null)
     "X-Client-App": FTTH_CLIENT_APP,
     "X-User-Role": FTTH_USER_ROLE
   }, headersExtra);
-  const opts = { method, headers: h };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const opts = { method, headers: h, signal: ctrl.signal, cache: "no-store" };
   if (method !== "GET" && method !== "HEAD" && body !== null && body !== undefined) {
     opts.body = body;
   }
   try {
     const res = await fetch(proxy + "/proxy", opts);
+    clearTimeout(timer);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch (_) {}
     return { ok: res.ok, status: res.status, text, json };
   } catch (e) {
-    return { ok: false, status: 0, text: e.message || "خطأ في الاتصال بالإنترنت أو البروكسي", json: null };
+    clearTimeout(timer);
+    return { ok: false, status: 0, text: e.name === "AbortError" ? "انتهت مهلة الاتصال بالسيرفر (Timeout)" : (e.message || "خطأ في الاتصال"), json: null };
   }
 }
 
@@ -346,7 +350,7 @@ async function ftthReloginWithSavedCreds() {
       const at = r.json.access_token.trim();
       const rt = (r.json.refresh_token || "").trim();
       ss("sas4_token", at);
-      if (rt) localStorage.setItem("ftth_refresh_token", rt);
+      if (rt) localStorage.setItem("ftth_refresh_token", rt); localStorage.setItem("ftth_refresh_user", user);
       const accId = extractFtthAccountId(at);
       if (accId) localStorage.setItem("ftth_account_id", accId);
       window._ftthLastError = "";
@@ -372,7 +376,7 @@ async function ftthEnsureToken(forceRefresh = false) {
 
 async function ftthApiReq(method, path, bodyObj = null, isFormData = false, retryAuth = true) {
   const tok = await ftthEnsureToken(false);
-  if (!tok) return { ok: false, status: 401, json: null, text: window._ftthLastError || "انتهت جلسة FTTH" };
+  if (!tok) return { ok: false, status: 401, json: null, text: window._ftthLastError || "انتهت جلسة FTTH — أعد تسجيل الدخول" };
   const base = normalizeFtthBase(gs("sas4_login_url", FTTH_ORIGIN));
   const fullUrl = /^https?:\/\//i.test(path) ? path : (base + "/" + path.replace(/^\/+/, ""));
   const headers = { "Authorization": "Bearer " + tok };
@@ -387,9 +391,6 @@ async function ftthApiReq(method, path, bodyObj = null, isFormData = false, retr
   if (r.status === 401 && retryAuth) {
     const newTok = await ftthEnsureToken(true);
     if (newTok) return ftthApiReq(method, path, bodyObj, isFormData, false);
-  }
-  if (!r.ok && !window._ftthLastError) {
-    window._ftthLastError = `HTTP ${r.status}: ${ftthExtractErr(r, "تعذر الجلب من بوابة FTTH")}`;
   }
   if (r.ok && Array.isArray(r.json)) r.json = { items: r.json };
   return r;
@@ -443,7 +444,7 @@ async function ftthLogin(lurl, user, pass, silent = false) {
     updatePortalBrandBadge();
     return { ok: true, msg: "تم تفعيل جلسة FTTH بالتوكن بنجاح" };
   }
-  if (localStorage.getItem("ftth_refresh_token") && gs("sas4_user") === user) {
+  if (localStorage.getItem("ftth_refresh_token") && localStorage.getItem("ftth_refresh_user") === user) {
     if (await ftthRefreshAccessToken()) {
       localStorage.setItem("sas4_portal_type", "ftth");
       ss("sas4_api_base", base);
@@ -475,7 +476,7 @@ async function ftthLogin(lurl, user, pass, silent = false) {
         const accId = extractFtthAccountId(at);
         localStorage.setItem("sas4_portal_type", "ftth");
         ss("sas4_token", at);
-        localStorage.setItem("ftth_refresh_token", rt);
+        localStorage.setItem("ftth_refresh_token", rt); localStorage.setItem("ftth_refresh_user", user);
         if (accId) localStorage.setItem("ftth_account_id", accId);
         ss("sas4_api_base", base);
         upsertSavedPage(cleanUrl, base, user, pass, "ftth");
@@ -567,22 +568,25 @@ function setFtthZoneFilter(zName) {
 async function ftthLoadMetrics() {
   updatePortalBrandBadge();
   window._ftthLastError = "";
-  await ftthEnsureToken(false);
-  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(gs("sas4_token", ""));
-  const [fromGmt, toGmt] = ftthMonthRangeGmt();
-  const [rDash, rWal, rPart, rRev, rTasks, rReqs, rNotif, rZones, rCust] = await Promise.all([
+  const tok = await ftthEnsureToken(false);
+  if (!tok) { renderFtthChrome(); return; }
+
+  const accId = localStorage.getItem("ftth_account_id") || extractFtthAccountId(tok);
+  // المرحلة 1: الطلبات الأساسية فقط (سريعة جداً ولا تضغط على السيرفر)
+  const [rDash, rWal, rCust] = await Promise.all([
     ftthApiGet("partners/dashboard/summary?hierarchyLevel=1"),
-    accId ? ftthApiGet("partners/" + accId + "/wallets/balance") : Promise.resolve({ ok: false }),
-    accId ? ftthApiGet("partners/" + accId) : Promise.resolve({ ok: false }),
-    ftthApiGet(`transactions/revenue/statistics?createdAt.from=${encodeURIComponent(fromGmt)}&createdAt.to=${encodeURIComponent(toGmt)}`),
-    ftthApiGet("tasks/summary?hierarchyLevel=1"),
-    ftthApiGet("requests/summary?hierarchyLevel=1"),
-    ftthApiGet("notifications?onlyUnreadNotifications=true&pageSize=1&pageNumber=1"),
-    ftthApiGet("locations/zones"),
+    accId ? ftthApiGet("partners/" + accId + "/wallets/balance") : Promise.resolve({ ok: false, status: 0 }),
     ftthApiGet("customers?pageSize=1&pageNumber=1")
   ]);
 
-  const dRoot = (rDash.ok && rDash.json && rDash.json.model) ? rDash.json.model : {};
+  if (!rDash.ok && !rWal.ok && !rCust.ok) {
+    const fail = rDash.status ? rDash : (rCust.status ? rCust : rWal);
+    window._ftthLastError = `فشل جلب بيانات FTTH (HTTP ${fail.status || 0}): ${ftthExtractErr(fail, "تحقق من الجلسة أو أعد تسجيل الدخول")}`;
+    renderFtthChrome();
+    return;
+  }
+
+  const dRoot = (rDash.ok && rDash.json && (rDash.json.model || rDash.json)) || {};
   const subsObj = dRoot.subscriptions || {};
   const custObj = dRoot.customers || {};
   const realTotal = (rCust.ok && rCust.json && rCust.json.totalCount) ? Number(rCust.json.totalCount) : 0;
@@ -592,40 +596,18 @@ async function ftthLoadMetrics() {
   const expired = Number(subsObj.totalExpired || custObj.totalInactive || 0);
   const expiring = Number(subsObj.totalExpiring || custObj.totalExpiring || 0);
 
-  const wm = (rWal.ok && rWal.json && rWal.json.model) ? rWal.json.model : {};
+  const wm = (rWal.ok && rWal.json && (rWal.json.model || rWal.json)) || {};
   const bal = Number(wm.balance || 0);
   const comm = Number(wm.commission || 0);
   const cur = wm.currency || "IQD";
-  const tm = (rTasks.ok && rTasks.json && rTasks.json.model) ? rTasks.json.model : {};
-  let openReqs = 0;
-  if (rReqs.ok && rReqs.json && Array.isArray(rReqs.json.items)) {
-    rReqs.json.items.forEach(x => { openReqs += Number(x.totalOpen || 0); });
-  }
-  const zones = [];
-  if (rZones.ok && rZones.json && Array.isArray(rZones.json.items)) {
-    rZones.json.items.forEach(x => {
-      const s = x && x.self;
-      if (s && s.id) zones.push({ id: String(s.id).trim(), name: String(s.displayValue || s.id).trim() });
-    });
-  }
 
-  ftthLastExtra = {
-    partnerName: (rPart.ok && rPart.json && rPart.json.model && rPart.json.model.name) || "",
-    partnerId: accId,
-    balance: bal, commission: comm,
-    totalCredit: Number(wm.totalCredit || 0),
-    remainingCredit: Number(wm.remainingCredit || 0),
-    currency: cur,
-    monthlyRevenue: Number((rRev.ok && rRev.json && rRev.json.model && rRev.json.model.totalRevenue && rRev.json.model.totalRevenue.value) || 0),
-    openTasks: Number(tm.totalOpen || 0),
-    completedTasks: Number(tm.totalCompleted || 0),
-    dueToday: Number(tm.totalDueToday || 0),
-    openRequests: openReqs,
-    unreadNotif: Number((rNotif.ok && rNotif.json && rNotif.json.totalCount) || 0),
-    zones
-  };
+  ftthLastExtra.partnerId = accId;
+  ftthLastExtra.balance = bal;
+  ftthLastExtra.commission = comm;
+  ftthLastExtra.totalCredit = Number(wm.totalCredit || 0);
+  ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
+  ftthLastExtra.currency = cur;
 
-  if (rDash.ok || rCust.ok || rWal.ok) window._ftthLastError = "";
   document.getElementById("mBalance").textContent = fmtIqdNum(bal, cur);
   document.getElementById("mPoints").textContent = comm.toLocaleString("en-US") + " عمولة";
   document.getElementById("mTotal").textContent = total;
@@ -635,77 +617,133 @@ async function ftthLoadMetrics() {
   document.getElementById("mExpired").textContent = expired;
   document.getElementById("mExpiring").textContent = expiring;
   renderFtthChrome();
+
+  // المرحلة 2: البيانات الإضافية (اسم الوكيل، الإيرادات، المهام، الطلبات، الإشعارات، المناطق) في الخلفية
+  const [fromGmt, toGmt] = ftthMonthRangeGmt();
+  Promise.all([
+    accId ? ftthApiGet("partners/" + accId) : Promise.resolve({ ok: false }),
+    ftthApiGet(`transactions/revenue/statistics?createdAt.from=${encodeURIComponent(fromGmt)}&createdAt.to=${encodeURIComponent(toGmt)}`),
+    ftthApiGet("tasks/summary?hierarchyLevel=1"),
+    ftthApiGet("requests/summary?hierarchyLevel=1"),
+    ftthApiGet("notifications?onlyUnreadNotifications=true&pageSize=1&pageNumber=1"),
+    ftthApiGet("locations/zones")
+  ]).then(([rPart, rRev, rTasks, rReqs, rNotif, rZones]) => {
+    const tm = (rTasks.ok && rTasks.json && rTasks.json.model) ? rTasks.json.model : {};
+    let openReqs = 0;
+    if (rReqs.ok && rReqs.json && Array.isArray(rReqs.json.items)) {
+      rReqs.json.items.forEach(x => { openReqs += Number(x.totalOpen || 0); });
+    }
+    const zones = [];
+    if (rZones.ok && rZones.json && Array.isArray(rZones.json.items)) {
+      rZones.json.items.forEach(x => {
+        const s = x && x.self;
+        if (s && s.id) zones.push({ id: String(s.id).trim(), name: String(s.displayValue || s.id).trim() });
+      });
+    }
+    if (rPart.ok && rPart.json && rPart.json.model && rPart.json.model.name) ftthLastExtra.partnerName = rPart.json.model.name;
+    if (rRev.ok && rRev.json && rRev.json.model && rRev.json.model.totalRevenue) ftthLastExtra.monthlyRevenue = Number(rRev.json.model.totalRevenue.value || 0);
+    ftthLastExtra.openTasks = Number(tm.totalOpen || 0);
+    ftthLastExtra.completedTasks = Number(tm.totalCompleted || 0);
+    ftthLastExtra.dueToday = Number(tm.totalDueToday || 0);
+    ftthLastExtra.openRequests = openReqs;
+    ftthLastExtra.unreadNotif = Number((rNotif.ok && rNotif.json && rNotif.json.totalCount) || 0);
+    if (zones.length) ftthLastExtra.zones = zones;
+    renderFtthChrome();
+  }).catch(() => {});
 }
 
-async function ftthFetchPaginated(pathBuilder, maxPages = 25) {
+function ftthExtractItems(j) {
+  if (!j) return null;
+  if (Array.isArray(j.items)) return j.items;
+  if (j.model && Array.isArray(j.model.items)) return j.model.items;
+  if (Array.isArray(j.data)) return j.data;
+  return null;
+}
+
+async function ftthFetchPaginated(pathBuilder, maxPages = 20) {
   const out = [];
-  let pageSize = 50, first = null;
+  let pageSize = 50, first = null, firstItems = null;
   for (const ps of [50, 25, 10]) {
     const r = await ftthApiGet(pathBuilder(ps, 1));
-    if (r.ok && r.json && Array.isArray(r.json.items)) { pageSize = ps; first = r.json; break; }
+    if (r.status === 401) break;
+    const arr = r.ok ? ftthExtractItems(r.json) : null;
+    if (arr) { pageSize = ps; first = r.json; firstItems = arr; break; }
   }
-  if (!first) return out;
+  if (!first || !firstItems) return out;
   const total = Number(first.totalCount || 0);
-  let page = 1;
+  out.push(...firstItems);
+  let page = 2;
   while (page <= maxPages) {
-    const res = page === 1 ? first : (await ftthApiGet(pathBuilder(pageSize, page))).json;
-    const items = (res && Array.isArray(res.items)) ? res.items : [];
-    if (!items.length) break;
-    out.push(...items);
     if (total > 0 && out.length >= total) break;
+    if (firstItems.length < pageSize) break;
+    const r = await ftthApiGet(pathBuilder(pageSize, page));
+    const items = r.ok ? ftthExtractItems(r.json) : null;
+    if (!items || !items.length) break;
+    out.push(...items);
     if (items.length < pageSize) break;
     page++;
   }
   return out;
 }
 
+let _ftthOnlineBusy = false;
+let _ftthLastOnlineMap = {};
 async function ftthFetchOnlineMap() {
-  const items = await ftthFetchPaginated(
-    (ps, pg) => `sessions?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=username&sortCriteria.direction=asc&status=0&hierarchyLevel=1`,
-    15
-  );
-  const om = {};
-  const nowSec = Date.now() / 1000;
-  items.forEach(o => {
-    const custId = Number((o.customer && o.customer.id) || (o.subscription && o.subscription.id) || 0);
-    if (!custId) return;
-    const dnB = Number(o.totalDownloadedBytes || 0);
-    const upB = Number(o.totalUploadedBytes || 0);
-    let dn = 0, up = 0;
-    const prev = ftthTrafficSnaps[custId];
-    if (prev) {
-      const dt = nowSec - prev.t;
-      if (dt >= 0.8 && dt <= 60) {
-        const dDn = Math.max(0, dnB - prev.dnB);
-        const dUp = Math.max(0, upB - prev.upB);
-        dn = dDn > 0 ? (dDn * 8) / (dt * 1e6) : prev.dn * 0.5;
-        up = dUp > 0 ? (dUp * 8) / (dt * 1e6) : prev.up * 0.5;
+  if (_ftthOnlineBusy) return _ftthLastOnlineMap;
+  _ftthOnlineBusy = true;
+  try {
+    const items = await ftthFetchPaginated(
+      (ps, pg) => `sessions?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=username&sortCriteria.direction=asc&status=0&hierarchyLevel=1`,
+      12
+    );
+    const om = {};
+    const nowSec = Date.now() / 1000;
+    items.forEach(o => {
+      const custId = Number((o.customer && o.customer.id) || (o.subscription && o.subscription.id) || 0);
+      if (!custId) return;
+      const dnB = Number(o.totalDownloadedBytes || 0);
+      const upB = Number(o.totalUploadedBytes || 0);
+      let dn = 0, up = 0;
+      const prev = ftthTrafficSnaps[custId];
+      if (prev) {
+        const dt = nowSec - prev.t;
+        if (dt >= 0.8 && dt <= 60) {
+          const dDn = Math.max(0, dnB - prev.dnB);
+          const dUp = Math.max(0, upB - prev.upB);
+          dn = dDn > 0 ? (dDn * 8) / (dt * 1e6) : prev.dn * 0.5;
+          up = dUp > 0 ? (dUp * 8) / (dt * 1e6) : prev.up * 0.5;
+        }
       }
-    }
-    ftthTrafficSnaps[custId] = { dnB, upB, t: nowSec, dn, up };
-    om[custId] = {
-      rad: Number((o.subscription && o.subscription.id) || 0),
-      ip: o.ipAddress || "",
-      mac: o.macAddress || "",
-      nas: (o.zone && o.zone.displayValue) || "",
-      uptime: Number(o.sessionTimeInSeconds || 0),
-      dnBytes: dnB, upBytes: upB, traffic: dnB + upB,
-      startedAt: normalizeIsoDate(o.startedAt),
-      dn, up
-    };
-  });
-  return om;
+      ftthTrafficSnaps[custId] = { dnB, upB, t: nowSec, dn, up };
+      om[custId] = {
+        rad: Number((o.subscription && o.subscription.id) || 0),
+        ip: o.ipAddress || "",
+        mac: o.macAddress || "",
+        nas: (o.zone && o.zone.displayValue) || "",
+        uptime: Number(o.sessionTimeInSeconds || 0),
+        dnBytes: dnB, upBytes: upB, traffic: dnB + upB,
+        startedAt: normalizeIsoDate(o.startedAt),
+        dn, up
+      };
+    });
+    _ftthLastOnlineMap = om;
+    return om;
+  } finally {
+    _ftthOnlineBusy = false;
+  }
 }
 
 async function ftthLoadSubs(silent = false) {
   const el = document.getElementById("subsList");
-  await ftthEnsureToken(false);
   if (!silent) el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">جاري جلب مشتركي FTTH...</div>';
-  const [actItems, expItems, om, allCust] = await Promise.all([
+  const tok = await ftthEnsureToken(false);
+  if (!tok) { renderFtthChrome(); renderList(); return; }
+
+  // المرحلة 1: جلب الاشتراكات الفعالة والمنتهية والجلسات وعرض القائمة فوراً
+  const [actItems, expItems, om] = await Promise.all([
     ftthFetchPaginated((ps, pg) => `subscriptions?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=expires&sortCriteria.direction=asc&status=Active&hierarchyLevel=1`, 20),
     ftthFetchPaginated((ps, pg) => `subscriptions?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=expires&sortCriteria.direction=asc&status=Expired&hierarchyLevel=1`, 20),
-    ftthFetchOnlineMap(),
-    ftthFetchPaginated((ps, pg) => `customers?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=CreatedAt&sortCriteria.direction=desc`, 15)
+    ftthFetchOnlineMap()
   ]);
 
   let combined = [...actItems, ...expItems];
@@ -755,28 +793,34 @@ async function ftthLoadSubs(silent = false) {
     });
   });
 
-  allCust.forEach(c => {
-    const cid = Number(c && c.self && c.self.id || 0);
-    if (!cid || seenCust.has(cid)) return;
-    seenCust.add(cid);
-    const fullName = String((c.self && c.self.displayValue) || c.fullName || cid).trim();
-    const zone = (c.zone && c.zone.displayValue) || "";
-    if (zone) ftthZoneMap[cid] = zone;
-    out.push({
-      id: cid, username: String(cid), fullName, initial: fullName.charAt(0) || "م",
-      profile: "بدون اشتراك", expiration: "—", days: 0,
-      isOnline: false, isActive: false, traffic: 0, loan: 0,
-      rad: 0, ip: "", mac: "", nas: zone, uptime: 0, dn: 0, up: 0,
-      ftthSubId: "", ftthZoneId: String((c.zone && c.zone.id) || "")
-    });
-  });
-
   if (out.length > 0) window._ftthLastError = "";
   allSubs = out;
   renderFtthChrome();
   renderList();
-}
 
+  // المرحلة 2: إلحاق العملاء الجدد (بدون اشتراك فعّال) في الخلفية بدون تأخير العرض
+  ftthFetchPaginated((ps, pg) => `customers?pageSize=${ps}&pageNumber=${pg}&sortCriteria.property=CreatedAt&sortCriteria.direction=desc`, 10)
+    .then(allCust => {
+      let added = 0;
+      allCust.forEach(c => {
+        const cid = Number(c && c.self && c.self.id || 0);
+        if (!cid || seenCust.has(cid)) return;
+        seenCust.add(cid);
+        const fullName = String((c.self && c.self.displayValue) || c.fullName || cid).trim();
+        const zone = (c.zone && c.zone.displayValue) || "";
+        if (zone) ftthZoneMap[cid] = zone;
+        allSubs.push({
+          id: cid, username: String(cid), fullName, initial: fullName.charAt(0) || "م",
+          profile: "بدون اشتراك", expiration: "—", days: 0,
+          isOnline: false, isActive: false, traffic: 0, loan: 0,
+          rad: 0, ip: "", mac: "", nas: zone, uptime: 0, dn: 0, up: 0,
+          ftthSubId: "", ftthZoneId: String((c.zone && c.zone.id) || "")
+        });
+        added++;
+      });
+      if (added > 0) { renderFtthChrome(); renderList(); }
+    }).catch(() => {});
+}
 function openFtthSheet(title, subtitle, bodyHtml) {
   const m = document.getElementById("ftthModal");
   document.getElementById("ftthModalTitle").textContent = title || "FTTH";
