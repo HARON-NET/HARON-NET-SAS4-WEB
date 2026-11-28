@@ -127,7 +127,7 @@ async function doLogin(silent = false) {
 
   // وضع SAS4 الشامل (يجرّب جميع المسارات الممكنة لأي صفحة ساس)
   if (!user || !pass) { if (!silent) setStatus("أدخل اسم المستخدم وكلمة المرور.", "#FBBF24"); return false; }
-  localStorage.setItem("sas4_portal_type", "sas4");
+  localStorage.setItem("sas4_portal_type", "sas4"); window.ftthSelectedZone = ""; window._ftthLastError = ""; window._ftthMetricsError = ""; if (typeof updatePortalBrandBadge === "function") updatePortalBrandBadge();
   if (btn) btn.disabled = true;
   if (!silent) setStatus("جاري اكتشاف بوابة SAS4 وتسجيل الدخول...", "#38BDF8");
 
@@ -273,24 +273,44 @@ function startLiveLoop() {
   if (liveTimer) clearInterval(liveTimer);
   const pill = document.getElementById("livePill");
   if (pill) { pill.textContent = "● مباشر"; pill.classList.remove("off"); }
+  const intervalMs = (typeof isFtthMode === "function" && isFtthMode()) ? 15000 : 2000;
   liveTimer = setInterval(async () => {
-    if (liveBusy) return;
+    if (liveBusy || document.hidden) return;
+    if (!gs("sas4_token")) return;
     liveBusy = true;
     try {
       const om = await fetchOnlineMap();
+      if (!om || om._failed) return;
+      const isF = (typeof isFtthMode === "function" && isFtthMode());
+      const hasAny = Object.keys(om).length > 0;
+      if (isF && !hasAny && allSubs.some(x => x.isOnline)) return;
       allSubs.forEach(s => {
         const lv = om[s.id];
-        if (lv) { s.isOnline = true; s.rad = lv.rad; s.ip = lv.ip; s.mac = lv.mac; s.nas = lv.nas; s.uptime = lv.uptime; s.dn = lv.dn; s.up = lv.up; }
-        else { s.isOnline = false; s.dn = 0; s.up = 0; }
+        if (lv) {
+          s.isOnline = true;
+          if (lv.rad) s.rad = lv.rad;
+          if (lv.ip) s.ip = lv.ip;
+          if (lv.mac) s.mac = lv.mac;
+          if (lv.nas) s.nas = lv.nas;
+          s.uptime = lv.uptime || 0;
+          if (lv.traffic !== undefined) s.traffic = lv.traffic;
+          s.dn = Number(lv.dn || 0);
+          s.up = Number(lv.up || 0);
+        } else {
+          s.isOnline = false;
+          s.dn = 0;
+          s.up = 0;
+        }
       });
       renderList();
       if (typeof activeDetailUid !== "undefined" && activeDetailUid && typeof renderDetailBody === "function") {
         renderDetailBody();
       }
+    } catch (_) {
     } finally {
       liveBusy = false;
     }
-  }, 1000);
+  }, intervalMs);
 }
 
 
@@ -346,7 +366,8 @@ function toggleSearch() {
 }
 
 function renderList() {
-  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const q = (document.getElementById("searchBox")?.value || "").trim().toLowerCase();
+  const isF = (typeof isFtthMode === "function" && isFtthMode());
   let list = allSubs.filter(s => {
     if (currentFilter === "online" && !s.isOnline) return false;
     if (currentFilter === "offline" && (!s.isActive || s.isOnline)) return false;
@@ -354,33 +375,35 @@ function renderList() {
     if (currentFilter === "expired" && s.isActive) return false;
     if (currentFilter === "expiring" && (!s.isActive || s.days > 3)) return false;
     if (currentFilter === "debts" && s.loan <= 0) return false;
-    if (typeof isFtthMode === "function" && isFtthMode() && window.ftthSelectedZone && s.nas !== window.ftthSelectedZone) return false;
-    return !q || s.username.toLowerCase().includes(q) || s.fullName.toLowerCase().includes(q) || s.profile.toLowerCase().includes(q) || s.ip.toLowerCase().includes(q);
+    if (isF && window.ftthSelectedZone && s.nas !== window.ftthSelectedZone) return false;
+    if (!q) return true;
+    return String(s.username || "").toLowerCase().includes(q)
+      || String(s.fullName || "").toLowerCase().includes(q)
+      || String(s.profile || "").toLowerCase().includes(q)
+      || String(s.nas || "").toLowerCase().includes(q)
+      || String(s.ip || "").toLowerCase().includes(q)
+      || String(s.mac || "").toLowerCase().includes(q);
   });
 
   const dir = (sortDir === "desc") ? -1 : 1;
   list.sort((a, b) => {
     let diff = 0;
-    if (sortMode === "down") diff = (a.dn - b.dn) * dir;
-    else if (sortMode === "up") diff = (a.up - b.up) * dir;
-    else if (sortMode === "debt") diff = (a.loan - b.loan) * dir;
-    else if (sortMode === "days") diff = (a.days - b.days) * dir;
-    else return (b.isOnline - a.isOnline) || (b.isActive - a.isActive) || a.username.localeCompare(b.username, undefined, { numeric: true });
-    return diff || a.username.localeCompare(b.username, undefined, { numeric: true });
-  });
-    
-  list.sort((a, b) => {
-    let diff = 0;
-    if (sortMode === "down") diff = (a.dn - b.dn) * dir;
-    else if (sortMode === "up") diff = (a.up - b.up) * dir;
-    else if (sortMode === "debt") diff = (a.loan - b.loan) * dir;
-    else if (sortMode === "days") diff = (a.days - b.days) * dir;
-    else return (b.isOnline - a.isOnline) || (b.isActive - a.isActive) || a.username.localeCompare(b.username, undefined, { numeric: true });
-    return diff || a.username.localeCompare(b.username, undefined, { numeric: true });
+    if (sortMode === "down") diff = ((a.dn || 0) - (b.dn || 0)) * dir;
+    else if (sortMode === "up") diff = ((a.up || 0) - (b.up || 0)) * dir;
+    else if (sortMode === "debt") diff = ((a.loan || 0) - (b.loan || 0)) * dir;
+    else if (sortMode === "days") diff = ((a.days || 0) - (b.days || 0)) * dir;
+    else return (b.isOnline - a.isOnline) || (b.isActive - a.isActive) || String(a.username || "").localeCompare(String(b.username || ""), undefined, { numeric: true });
+    return diff || String(a.username || "").localeCompare(String(b.username || ""), undefined, { numeric: true });
   });
 
   const el = document.getElementById("subsList");
-  if (!list.length) { el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">لا توجد نتائج مطابقة</div>'; return; }
+  if (!el) return;
+  if (!list.length) {
+    el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">لا توجد نتائج مطابقة</div>';
+    return;
+  }
+  const esc = (typeof escHtml === "function") ? escHtml : (v => String(v == null ? "" : v));
+  const fBytes = (typeof fmtBytes === "function") ? fmtBytes : (typeof ftthSafeBytes === "function" ? ftthSafeBytes : (v => String(v || 0)));
 
   el.innerHTML = list.map(s => {
     const avCls = s.isOnline ? "av-on" : (s.isActive ? "av-act" : "av-exp");
@@ -389,31 +412,42 @@ function renderList() {
     const dCls = !s.isActive ? "d-exp" : (s.days <= 3 ? "d-warn" : "d-ok");
     const dTxt = !s.isActive ? "منتهي" : `متبقي ${s.days} يوم`;
     const expDate = (s.expiration || "—").slice(0, 10);
+    const dn = Number(s.dn || 0), up = Number(s.up || 0);
+    let midCenterHtml = `<span dir="ltr" style="font-weight:700"><span style="color:#38BDF8">↓ ${dn.toFixed(1)}</span> &nbsp;<span style="color:#A78BFA">↑ ${up.toFixed(1)}</span> <small style="color:#64748B">Mbps</small></span>`;
+    if (isF && dn === 0 && up === 0) {
+      if (s.isOnline && Number(s.traffic || 0) > 0) {
+        midCenterHtml = `<span dir="ltr" style="font-weight:700;color:#38BDF8;font-size:12px">⬇ ${esc(fBytes(s.traffic))}</span>`;
+      } else if (s.nas) {
+        midCenterHtml = `<span style="font-size:11.5px;color:#94A3B8">${esc(s.nas)}</span>`;
+      } else {
+        midCenterHtml = `<span style="font-size:11.5px;color:#64748B">FTTH</span>`;
+      }
+    }
     return `<div class="sub-card" onclick="openDetails(${s.id})">
       <div class="sub-top">
         <div class="sub-user">
-          <div class="avatar ${avCls}">${s.initial}</div>
+          <div class="avatar ${avCls}">${esc(s.initial)}</div>
           <div>
-            <div style="font-size:15px;font-weight:800;color:#F8FAFC">${s.fullName}</div>
-            <div style="font-size:12px;color:#94A3B8;margin-top:1px" dir="ltr">${s.username}</div>
+            <div style="font-size:15px;font-weight:800;color:#F8FAFC">${esc(s.fullName)}</div>
+            <div style="font-size:12px;color:#94A3B8;margin-top:1px" dir="ltr">${esc(s.username)}</div>
           </div>
         </div>
         <span class="st-badge ${stCls}">${stTxt}</span>
       </div>
       <div class="sub-mid">
-        <span class="prof-pill">${s.profile}</span>
-        <span dir="ltr" style="font-weight:700"><span style="color:#38BDF8">↓ ${s.dn.toFixed(1)}</span> &nbsp;<span style="color:#4ADE80">↑ ${s.up.toFixed(1)}</span> <span style="color:#64748B">Mbps</span></span>
+        <span class="prof-pill">${esc(s.profile)}</span>
+        ${midCenterHtml}
         <span class="days-pill ${dCls}">${dTxt}</span>
       </div>
       <div class="sub-bot">
-        <span>ينتهي: <span dir="ltr">${expDate}</span>${s.loan > 0 ? ' • دين: <b style="color:#FBBF24">' + s.loan + '</b>' : ''}</span>
+        <span>ينتهي: <span dir="ltr">${esc(expDate)}</span>${(!isF && s.loan > 0) ? ' • دين: <b style="color:#FBBF24">' + s.loan + '</b>' : (isF && s.nas ? ' • ' + esc(s.nas) : '')}</span>
         <span style="color:#38BDF8;font-weight:700">التفاصيل ‹</span>
       </div>
     </div>`;
   }).join("");
 }
 
-async function openDetails(uid) {
+window._legacyOpenDetails = async function(uid) {
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthOpenDetails(uid);
   const s = allSubs.find(x => x.id === uid);
   document.getElementById("modalTitle").textContent = s ? s.fullName : uid;
@@ -508,9 +542,21 @@ async function openHistory() {
 }
 
 async function disconnectSub(rad) { if (!confirm("فصل اتصال المشترك؟")) return; await sasReq("GET", "user/disconnect/acctid/" + rad); document.getElementById("detailModal").style.display = "none"; loadSubs(true); }
-function logout() { if (liveTimer) { clearInterval(liveTimer); liveTimer = null; } localStorage.removeItem("sas4_token"); localStorage.removeItem("ftth_refresh_token"); window.ftthSelectedZone = ""; document.getElementById("appView").style.display = "none"; document.getElementById("loginView").style.display = "flex"; }
+function logout() {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  ["sas4_token", "ftth_refresh_token", "ftth_refresh_user", "ftth_account_id"].forEach(k => localStorage.removeItem(k));
+  window.ftthSelectedZone = ""; window._ftthLastError = ""; window._ftthMetricsError = "";
+  allSubs = [];
+  if (typeof closeFtthSheet === "function") closeFtthSheet(true);
+  ["detailModal", "settingsModal"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+  const dv = document.getElementById("subDetailView"); if (dv) dv.style.display = "none";
+  document.getElementById("appView").style.display = "none";
+  document.getElementById("loginView").style.display = "flex";
+}
 
 window.addEventListener("DOMContentLoaded", () => {
+  if (window._sas4AppBooted) return;
+  window._sas4AppBooted = true;
   if (typeof renderSavedPagesUI === "function") renderSavedPagesUI();
   if (typeof updatePortalBrandBadge === "function") updatePortalBrandBadge();
   document.getElementById("username").value = gs("sas4_user");

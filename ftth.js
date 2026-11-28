@@ -520,12 +520,17 @@ async function ftthLogin(lurl, user, pass, silent = false) {
 }
 
 function updatePortalBrandBadge() {
+  const isF = isFtthMode();
   const bt = document.querySelector(".brand-title");
-  if (bt) bt.textContent = isFtthMode() ? "HARON NET • FTTH" : "HARON NET • SAS4";
+  if (bt) bt.textContent = isF ? "HARON NET • FTTH" : "HARON NET • SAS4";
   const chrome = document.getElementById("ftthDashChrome");
   const debt = document.getElementById("debtCard");
-  if (chrome) chrome.style.display = isFtthMode() ? "block" : "none";
-  if (debt) debt.style.display = isFtthMode() ? "none" : "flex";
+  const ptsUnit = document.getElementById("mPointsUnit");
+  const debtPill = document.getElementById("sortDebtPill");
+  if (chrome) chrome.style.display = isF ? "block" : "none";
+  if (debt) debt.style.display = isF ? "none" : "flex";
+  if (ptsUnit) ptsUnit.style.display = isF ? "none" : "inline";
+  if (debtPill) debtPill.style.display = isF ? "none" : "";
 }
 
 function renderFtthChrome() {
@@ -775,7 +780,9 @@ async function ftthFetchPaginated(pathBuilder, maxPages = 20) {
 let _ftthOnlineBusy = false;
 let _ftthLastOnlineMap = {};
 async function ftthFetchOnlineMap() {
-  if (_ftthOnlineBusy) return _ftthLastOnlineMap;
+  if (_ftthOnlineBusy) return { _failed: true };
+  const _tk = await ftthEnsureToken(false);
+  if (!_tk) return { _failed: true };
   _ftthOnlineBusy = true;
   try {
     const items = await ftthFetchPaginated(
@@ -911,15 +918,30 @@ async function ftthLoadSubs(silent = false) {
 }
 function openFtthSheet(title, subtitle, bodyHtml) {
   const m = document.getElementById("ftthModal");
+  if (!m) return;
+  if (m.style.display !== "flex") {
+    try { history.pushState({ ftthModal: true }, ""); } catch (_) {}
+  }
   document.getElementById("ftthModalTitle").textContent = title || "FTTH";
   const subEl = document.getElementById("ftthModalSub");
   if (subEl) { subEl.textContent = subtitle || ""; subEl.style.display = subtitle ? "block" : "none"; }
   document.getElementById("ftthModalBody").innerHTML = bodyHtml || '<div class="meta" style="text-align:center;padding:24px">جاري التحميل...</div>';
   m.style.display = "flex";
 }
-function closeFtthSheet() {
+function closeFtthSheet(fromPop = false) {
   const m = document.getElementById("ftthModal");
-  if (m) m.style.display = "none";
+  if (!m || m.style.display === "none") return;
+  m.style.display = "none";
+  if (!fromPop && history.state && history.state.ftthModal) {
+    try { history.back(); } catch (_) {}
+  }
+}
+if (!window._ftthPopBound) {
+  window._ftthPopBound = true;
+  window.addEventListener("popstate", () => {
+    const m = document.getElementById("ftthModal");
+    if (m && m.style.display === "flex") closeFtthSheet(true);
+  });
 }
 
 async function ftthOpenDetails(uid) {

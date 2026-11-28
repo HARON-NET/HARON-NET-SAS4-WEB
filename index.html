@@ -192,7 +192,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <span class="brand-title">HARON NET • SAS4</span>
           <span id="livePill" class="live-pill" onclick="toggleLive()">● مباشر</span>
         </div>
-        <div class="bal-line">الرصيد: <b id="mBalance" dir="ltr" style="color:#38BDF8">—</b> &nbsp;•&nbsp; <b id="mPoints" style="color:#FBBF24">—</b> نقطة</div>
+        <div class="bal-line">الرصيد: <b id="mBalance" dir="ltr" style="color:#38BDF8">—</b> &nbsp;•&nbsp; <b id="mPoints" style="color:#FBBF24">—</b> <span id="mPointsUnit">نقطة</span></div>
       </div>
       <div class="icon-grp">
         <button id="fsBtn" type="button" class="icon-btn" title="ملء الشاشة" onclick="toggleFullScreen()">⛶</button>
@@ -233,7 +233,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div class="sort-pill on" onclick="setSort('default',this)">✦ الافتراضي</div>
         <div class="sort-pill" onclick="setSort('down',this)">↓ التنزيل</div>
         <div class="sort-pill" onclick="setSort('up',this)">↓ الرفع</div>
-        <div class="sort-pill" onclick="setSort('debt',this)">↓ الديون</div>
+        <div class="sort-pill" onclick="setSort('debt',this)" id="sortDebtPill">↓ الديون</div>
         <div class="sort-pill" onclick="setSort('days',this)">↓ المتبقي</div>
       </div>
     </div>
