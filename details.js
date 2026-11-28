@@ -448,7 +448,8 @@ async function connectSubscriberDevice(uid) {
 
   let info = null;
   try {
-    const r = await apiCall("GET", url + "/status.cgi", null, false);
+    const _isLocalIp = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip);
+  const r = _isLocalIp ? { ok: false, status: 0, text: "", json: null } : await apiCall("GET", url + "/status.cgi", null, false);
     if (r.ok && r.json) info = r.json;
   } catch (e) {}
 
@@ -487,12 +488,14 @@ async function connectSubscriberDevice(uid) {
         <div class="kv-row" style="border:none;padding-bottom:0"><span>مدة الجلسة</span><b dir="ltr">${fmtSessionHMS(s.uptime)}</b></div>
       </div>
       ${!info ? `
-        <div style="font-size:11px;color:#FBBF24;margin-top:9px;line-height:1.5">
-          ملاحظة: الآيبي الداخلي (${ip}) لا يمكن الوصول إليه من السحابة الخارجية؛ لفتحه من شبكتك المحلية اضغط أدناه:
-        </div>
-        <a href="${url}" target="_blank" class="btn btn-sm btn-ghost" style="display:block;text-align:center;text-decoration:none;margin-top:8px;color:#38BDF8">
-          فتح واجهة الجهاز مباشرة (${url})
-        </a>` : ""}
+        <div style="margin-top:10px;font-size:12px;color:#FBBF24;line-height:1.6">ملاحظة: الآيبي الداخلي (<span dir="ltr">${ip}</span>) يعمل ضمن الشبكة المحلية أو نفق VPN ولا يمكن قراءته عبر السحابة الخارجية؛ لفتحه مباشرة اختر البروتوكول:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <a class="btn btn-sm" style="text-align:center;text-decoration:none;background:#0EA5E9;color:#082F49;font-weight:800" href="https://${ip}" target="_blank" rel="noopener">فتح HTTPS</a>
+        <a class="btn btn-sm btn-ghost" style="text-align:center;text-decoration:none;border-color:#38BDF8;color:#38BDF8;font-weight:800" href="http://${ip}" target="_blank" rel="noopener">فتح HTTP</a>
+      </div>
+      <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);font-size:11.5px;line-height:1.65;color:#CBD5E1">
+        <b style="color:#38BDF8">تلميح لمستخدمي الآيفون (Safari):</b> عند ظهور <b>«هذا الاتصال غير خاص»</b> اضغط <b>«إظهار التفاصيل»</b> ثم <b>«زيارة هذا الموقع الإلكتروني»</b>، أو استخدم زر <b>فتح HTTP</b> مباشرة إذا كان مفعّلاً على الجهاز.
+      </div>` : ""}
     </div>
   `;
 }
