@@ -774,10 +774,30 @@ async function ftthFetchPaginated(pathBuilder, maxPages = 20) {
   if (!first || !firstItems) return out;
   const total = Number(first.totalCount || 0);
   out.push(...firstItems);
+  if (firstItems.length < pageSize) return out;
+  if (total > 0) {
+    if (out.length >= total) return out;
+    const totalPages = Math.min(maxPages, Math.ceil(total / pageSize));
+    const CONC = 4;
+    for (let pg = 2; pg <= totalPages; pg += CONC) {
+      const batch = [];
+      for (let k = pg; k < pg + CONC && k <= totalPages; k++) {
+        batch.push(ftthApiGet(pathBuilder(pageSize, k)));
+      }
+      const resList = await Promise.all(batch);
+      let stop = false;
+      for (const r of resList) {
+        const items = r.ok ? ftthExtractItems(r.json) : null;
+        if (!items || !items.length) { stop = true; break; }
+        out.push(...items);
+        if (items.length < pageSize) { stop = true; break; }
+      }
+      if (stop || out.length >= total) break;
+    }
+    return out;
+  }
   let page = 2;
   while (page <= maxPages) {
-    if (total > 0 && out.length >= total) break;
-    if (firstItems.length < pageSize) break;
     const r = await ftthApiGet(pathBuilder(pageSize, page));
     const items = r.ok ? ftthExtractItems(r.json) : null;
     if (!items || !items.length) break;
@@ -955,17 +975,49 @@ if (!window._ftthPopBound) {
   });
 }
 
+const _ftthDetCache = {};
+const FTTH_DET_CACHE_TTL = 90000;
+
+function _ftthEmptyDetData() {
+  return { cust: {}, subs: [], mainSub: {}, wallet: {}, tasks: [], sched: [], audit: {}, tickets: [], allowedActions: [] };
+}
+
+function _setFtthDetSyncMsg(txt) {
+  const bar = document.getElementById("ftthDetSyncBar");
+  if (!bar) return;
+  if (!txt) { bar.style.display = "none"; bar.textContent = ""; }
+  else { bar.style.display = "block"; bar.textContent = txt; }
+}
+
 async function ftthOpenDetails(uid) {
   const s = allSubs.find(x => x.id === uid) || { id: uid, fullName: String(uid), username: String(uid) };
-  _ftthDetState = { uid, s, subId: ftthSubIdMap[uid] || s.ftthSubId || "", tab: "info", loaded: false, data: {}, dev: null, sig: null };
+  const cached = _ftthDetCache[uid];
+  const hasCache = !!(cached && cached.data);
+  const isFresh = hasCache && (Date.now() - cached.ts < FTTH_DET_CACHE_TTL);
+
+  _ftthDetState = {
+    uid, s,
+    subId: (cached && cached.subId) || ftthSubIdMap[uid] || s.ftthSubId || "",
+    tab: "info",
+    loaded: hasCache,
+    data: hasCache ? Object.assign(_ftthEmptyDetData(), cached.data) : _ftthEmptyDetData(),
+    dev: null, sig: null
+  };
+
   openFtthSheet(s.fullName, `@${s.username} • ${s.nas || "FTTH"}`, `
-    <div class="det-tabs" style="margin-bottom:12px">
+    <div class="det-tabs" style="margin-bottom:10px">
       <button id="ftthTabInfo" type="button" class="det-tab on" onclick="switchFtthDetTab('info')">المعلومات والاشتراك</button>
       <button id="ftthTabDev" type="button" class="det-tab" onclick="switchFtthDetTab('device')">جهاز ONT والإشارة</button>
     </div>
-    <div id="ftthDetBody"><div class="box" style="text-align:center;color:#94A3B8">جاري جلب ملف FTTH الكامل...</div></div>
+    <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:4px 8px;margin-bottom:8px;background:#0B1E2E;border:1px solid #1E3A5F;border-radius:8px"></div>
+    <div id="ftthDetBody"></div>
   `);
-  await loadFtthFullDetailData();
+
+  renderFtthInfoTab();
+  if (!isFresh) {
+    _setFtthDetSyncMsg(hasCache ? "↻ جاري تحديث البيانات بالخلفية..." : "⏳ جاري جلب بيانات المشترك...");
+    await loadFtthFullDetailData();
+  }
 }
 
 function switchFtthDetTab(tab) {
@@ -981,43 +1033,62 @@ async function loadFtthFullDetailData() {
   const st = _ftthDetState;
   if (!st) return;
   const uid = st.uid;
-  const [rCust, rSubs, rWal, rTasks, rSched, rAudit, rTick] = await Promise.all([
+
+  // المرحلة 1: البيانات الأساسية السريعة فقط (3 طلبات)
+  const [rCust, rSubs, rWal] = await Promise.all([
     ftthApiGet("customers/" + uid),
     ftthApiGet("customers/subscriptions?customerId=" + uid),
-    ftthApiGet("customers/" + uid + "/wallets/balance"),
-    ftthApiGet("customers/" + uid + "/tasks"),
-    ftthApiGet("customers/" + uid + "/subscriptions/scheduled-changes"),
-    ftthApiGet("audit-logs/summary?customerId=" + uid),
-    ftthApiGet(`support/tickets?pageSize=10&pageNumber=1&sortCriteria.property=createdAt&sortCriteria.direction=desc&customerId=${uid}`)
+    ftthApiGet("customers/" + uid + "/wallets/balance")
   ]);
-  const subsArr = (rSubs.ok && rSubs.json && Array.isArray(rSubs.json.items)) ? rSubs.json.items : [];
-  const mainSub = subsArr[0] || {};
+  if (_ftthDetState !== st) return;
+
+  const subsArr = (rSubs.ok && rSubs.json && Array.isArray(rSubs.json.items)) ? rSubs.json.items : (st.data.subs || []);
+  const mainSub = subsArr[0] || st.data.mainSub || {};
   const subId = st.subId || (mainSub.self && mainSub.self.id) || "";
   if (subId) { st.subId = String(subId); ftthSubIdMap[uid] = String(subId); }
 
-  let allowedActions = [];
-  if (st.subId) {
-    const rAA = await ftthApiGet(`subscriptions/allowed-actions?subscriptionIds=${encodeURIComponent(st.subId)}&customerId=${uid}`);
+  st.data = Object.assign(_ftthEmptyDetData(), st.data, {
+    cust: (rCust.ok && rCust.json && rCust.json.model) || st.data.cust || {},
+    subs: subsArr,
+    mainSub,
+    wallet: (rWal.ok && rWal.json && rWal.json.model) || st.data.wallet || {}
+  });
+  st.loaded = true;
+  _ftthDetCache[uid] = { ts: Date.now(), subId: st.subId, data: st.data };
+
+  _setFtthDetSyncMsg("");
+  if (st.tab === "info") renderFtthInfoTab();
+  else renderFtthDeviceTab();
+
+  // المرحلة 2: السجلات والمهام والتذاكر بالخلفية بدون تعطيل الشاشة
+  Promise.all([
+    ftthApiGet("customers/" + uid + "/tasks"),
+    ftthApiGet("customers/" + uid + "/subscriptions/scheduled-changes"),
+    ftthApiGet("audit-logs/summary?customerId=" + uid),
+    ftthApiGet(`support/tickets?pageSize=10&pageNumber=1&sortCriteria.property=createdAt&sortCriteria.direction=desc&customerId=${uid}`),
+    st.subId ? ftthApiGet(`subscriptions/allowed-actions?subscriptionIds=${encodeURIComponent(st.subId)}&customerId=${uid}`) : Promise.resolve({ ok: false })
+  ]).then(([rTasks, rSched, rAudit, rTick, rAA]) => {
+    let allowedActions = st.data.allowedActions || [];
     if (rAA.ok && rAA.json) {
       const m = rAA.json.model || rAA.json;
       if (Array.isArray(m.allowedActions)) allowedActions = m.allowedActions;
       else if (Array.isArray(rAA.json.items)) allowedActions = rAA.json.items;
     }
-  }
-
-  st.data = {
-    cust: (rCust.ok && rCust.json && rCust.json.model) || {},
-    subs: subsArr, mainSub,
-    wallet: (rWal.ok && rWal.json && rWal.json.model) || {},
-    tasks: (rTasks.ok && rTasks.json && Array.isArray(rTasks.json.items)) ? rTasks.json.items : [],
-    sched: (rSched.ok && rSched.json && Array.isArray(rSched.json.items)) ? rSched.json.items : [],
-    audit: (rAudit.ok && rAudit.json && rAudit.json.model) || {},
-    tickets: (rTick.ok && rTick.json && Array.isArray(rTick.json.items)) ? rTick.json.items : [],
-    allowedActions
-  };
-  st.loaded = true;
-  if (st.tab === "info") renderFtthInfoTab();
-  else renderFtthDeviceTab();
+    st.data = Object.assign({}, st.data, {
+      tasks: (rTasks.ok && rTasks.json && Array.isArray(rTasks.json.items)) ? rTasks.json.items : (st.data.tasks || []),
+      sched: (rSched.ok && rSched.json && Array.isArray(rSched.json.items)) ? rSched.json.items : (st.data.sched || []),
+      audit: (rAudit.ok && rAudit.json && rAudit.json.model) || st.data.audit || {},
+      tickets: (rTick.ok && rTick.json && Array.isArray(rTick.json.items)) ? rTick.json.items : (st.data.tickets || []),
+      allowedActions
+    });
+    _ftthDetCache[uid] = { ts: Date.now(), subId: st.subId, data: st.data };
+    if (_ftthDetState === st && st.tab === "info") {
+      const ae = document.activeElement;
+      const body = document.getElementById("ftthDetBody");
+      const editing = body && ae && body.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName);
+      if (!editing) renderFtthInfoTab();
+    }
+  }).catch(() => {});
 }
 
 function renderFtthInfoTab() {
@@ -1190,6 +1261,10 @@ async function renderFtthDeviceTab(forceReload = false) {
     return;
   }
 
+  window._ftthVendorsCache = window._ftthVendorsCache || null;
+  window._ftthFdtCache = window._ftthFdtCache || {};
+  window._ftthFatCache = window._ftthFatCache || {};
+
   if (!st.dev || forceReload) {
     box.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل بيانات جهاز الـ ONT وإشارة الفايبر...</div>`;
     const effUser0 = String(st.s.username || "").trim();
@@ -1197,37 +1272,62 @@ async function renderFtthDeviceTab(forceReload = false) {
       ftthApiGet(`subscriptions/${encodeURIComponent(st.subId)}/device`),
       effUser0 ? ftthApiGet(`subscriptions/device/ont?username=${encodeURIComponent(effUser0)}`) : Promise.resolve({ ok: false }),
       ftthFetchSubscriberLiveSession(st.uid, effUser0, !!forceReload),
-      ftthApiGet("network-elements/ont-vendors")
+      window._ftthVendorsCache ? Promise.resolve({ ok: true, _cached: true }) : ftthApiGet("network-elements/ont-vendors")
     ]);
+    if (_ftthDetState !== st) return;
 
     const tech = (rDev.ok && rDev.json && rDev.json.model) ? rDev.json.model : null;
     st.dev = tech || {};
     st.devOk = !!tech;
     st.devErr = tech ? "" : ftthExtractErr(rDev, "تعذر جلب بيانات جهاز الـ ONU");
     st.sess = sess;
-    st.vendors = (rVend.ok && rVend.json && rVend.json.model && Array.isArray(rVend.json.model.ontVendors)) ? rVend.json.model.ontVendors : [];
+    if (!window._ftthVendorsCache && rVend.ok && rVend.json && rVend.json.model && Array.isArray(rVend.json.model.ontVendors)) {
+      window._ftthVendorsCache = rVend.json.model.ontVendors;
+    }
+    st.vendors = window._ftthVendorsCache || [];
 
     let rSig = rSig0;
     const techUser = String((tech && (tech.username || tech.deviceUsername)) || sess.username || "").trim();
     if ((!rSig.ok || !rSig.json || !rSig.json.model) && techUser && techUser !== effUser0) {
       rSig = await ftthApiGet(`subscriptions/device/ont?username=${encodeURIComponent(techUser)}`);
+      if (_ftthDetState !== st) return;
     }
     st.sig = (rSig.ok && rSig.json && rSig.json.model)
       ? rSig.json.model
       : { _err: ftthExtractErr(rSig, "تعذر القراءة") };
 
-    // جلب FDTs تلقائياً لمنطقة المشترك إن لم يكن التعديل مقفلاً
+    // استخدام الكاش الفوري لـ FDTs/FATs وجلب غير المخزّن بالخلفية بدون تأخير عرض الإشارة
     const zId = st.s.ftthZoneId || ftthZoneIdMap[st.uid] || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "";
     st.effZoneId = zId;
+    const curFdtId = (st.dev.fdt && st.dev.fdt.id) || "";
     if (zId && !st.dev.isNetworkElementsEditingLocked) {
-      const rFdt = await ftthApiGet(`network-elements/fdts?zoneId=${encodeURIComponent(zId)}`);
-      st.fdts = (rFdt.ok && rFdt.json && ((rFdt.json.model && rFdt.json.model.fdts) || rFdt.json.items)) || [];
-      const curFdtId = (st.dev.fdt && st.dev.fdt.id) || "";
-      if (curFdtId) {
-        const rFat = await ftthApiGet(`network-elements/fats?fdtId=${encodeURIComponent(curFdtId)}`);
-        st.fats = (rFat.ok && rFat.json && ((rFat.json.model && rFat.json.model.fats) || rFat.json.items)) || [];
-      } else {
-        st.fats = [];
+      st.fdts = window._ftthFdtCache[zId] || [];
+      st.fats = (curFdtId && window._ftthFatCache[curFdtId]) || [];
+      const needFdt = !window._ftthFdtCache[zId];
+      const needFat = !!(curFdtId && !window._ftthFatCache[curFdtId]);
+      if (needFdt || needFat) {
+        Promise.all([
+          needFdt ? ftthApiGet(`network-elements/fdts?zoneId=${encodeURIComponent(zId)}`) : Promise.resolve(null),
+          needFat ? ftthApiGet(`network-elements/fats?fdtId=${encodeURIComponent(curFdtId)}`) : Promise.resolve(null)
+        ]).then(([rFdt, rFat]) => {
+          let changed = false;
+          if (rFdt && rFdt.ok && rFdt.json) {
+            window._ftthFdtCache[zId] = ((rFdt.json.model && rFdt.json.model.fdts) || rFdt.json.items) || [];
+            st.fdts = window._ftthFdtCache[zId];
+            changed = true;
+          }
+          if (rFat && rFat.ok && rFat.json) {
+            window._ftthFatCache[curFdtId] = ((rFat.json.model && rFat.json.model.fats) || rFat.json.items) || [];
+            st.fats = window._ftthFatCache[curFdtId];
+            changed = true;
+          }
+          if (changed && _ftthDetState === st && st.tab === "device") {
+            const ae = document.activeElement;
+            const b = document.getElementById("ftthDetBody");
+            const editing = b && ae && b.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName);
+            if (!editing) renderFtthDeviceTab(false);
+          }
+        }).catch(() => {});
       }
     } else {
       st.fdts = st.fdts || [];
