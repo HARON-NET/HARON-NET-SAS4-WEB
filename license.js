@@ -6,6 +6,7 @@ const SYNC_INTERVAL_MS = 4 * 3600000;
 const DEFAULT_LIC_WORKER = "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev";
 const CLOUD_LIC_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
 const WAYL_PAY_WORKER = "https://haron-wayl-pay.haronmardin.workers.dev";
+const GOOGLE_WEB_CLIENT_ID = "309800566841-s1jrak5hk24mt61b110b26s6s01sd6mm.apps.googleusercontent.com";
 const CLOUD_SIGN_SECRET = "HaronSas4Sign2026#9981";
 const EXTRA_DEVICE_IQD = 2500;
 
@@ -176,6 +177,17 @@ const Sas4License = (() => {
     return s;
   }
 
+  function normalizeEmail(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) ? s : "";
+  }
+
+  function normalizeAccountId(raw) {
+    const em = normalizeEmail(raw);
+    if (em) return em;
+    return normalizePhone(raw);
+  }
+
   function normalizeKey(raw) {
     let s = "";
     for (const ch of String(raw || "").trim()) {
@@ -335,17 +347,33 @@ const Sas4License = (() => {
     return { phone, name, key, meta };
   }
 
-  async function saveCloudState(token, phone, name, key, activeDevices, maxDevices) {
+  async function saveCloudState(token, phone, name, key, activeDevices, maxDevices, extra = {}) {
     if (token) await LicVault.set(cloudTokKey, token);
     if (phone) await LicVault.set(cloudPhoneKey, phone);
     if (name) await LicVault.set(cloudNameKey, name);
     if (key !== undefined && key !== null) await LicVault.set(cloudKeyStore, key);
+    let prev = {};
+    try { prev = JSON.parse((await LicVault.get(cloudMetaKey)) || "{}"); } catch (_) {}
+    const email = (extra && extra.email !== undefined) ? extra.email : (prev.email || (normalizeEmail(phone) || ""));
+    const picture = (extra && extra.picture !== undefined) ? extra.picture : (prev.picture || "");
     await LicVault.set(cloudMetaKey, JSON.stringify({
       activeDevices: Number(activeDevices || 1),
       maxDevices: Number(maxDevices || 2),
+      email,
+      picture,
       updatedAt: Date.now()
     }));
     await LicVault.set(cloudSyncTsKey, String(Date.now()));
+  }
+
+  async function signOutCloud() {
+    await LicVault.remove(cloudTokKey);
+    await LicVault.remove(cloudPhoneKey);
+    await LicVault.remove(cloudNameKey);
+    await LicVault.remove(cloudKeyStore);
+    await LicVault.remove(cloudMetaKey);
+    await LicVault.remove(cloudSyncTsKey);
+    try { localStorage.removeItem(boundPortalKey); } catch (_) {}
   }
 
   async function status() {
@@ -374,9 +402,12 @@ const Sas4License = (() => {
           : (isTrial
               ? `انتهت التجربة السحابية (${phone}) بتاريخ ${exp}`
               : `انتهى الاشتراك السحابي (${phone}) بتاريخ ${exp}`);
+        const email = cp.email || (info.meta && info.meta.email) || normalizeEmail(phone) || "";
+        const picture = (info.meta && info.meta.picture) || "";
         return {
           state, allowed, licensed: !isTrial && allowed, cloud: true, isTrial,
-          phone, name, key: info.key, expiry: exp, daysLeft: Math.max(0, left),
+          phone, email, picture, authProvider: email ? "google" : "phone",
+          name, key: info.key, expiry: exp, daysLeft: Math.max(0, left),
           maxDevices: maxDev, activeDevices: actDev, device: dev, summary
         };
       }
@@ -425,9 +456,9 @@ const Sas4License = (() => {
 
   async function executeCloudVerify(endpoint, rawPhone, rawKey, forceReplace = false) {
     const dev = await deviceCode();
-    const phone = normalizePhone(rawPhone);
+    const phone = normalizeAccountId(rawPhone);
     const key = normalizeKey(rawKey);
-    if (phone.length < 10) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي صحيح (مثال: 077xxxxxxxx)" };
+    if (!phone.includes("@") && phone.length < 10) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي صحيح (مثال: 077xxxxxxxx)" };
     if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك السحابي" };
 
     try {
@@ -449,7 +480,10 @@ const Sas4License = (() => {
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Number(resp.maxDevices || parsed.maxDevices || (parsed.isTrial ? 1 : 2));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
-        await saveCloudState(resp.token, phone, holderName, key || parsed.key || "", actDev, maxDev);
+        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || "", actDev, maxDev, {
+          email: resp.email || parsed.email || undefined,
+          picture: resp.picture || undefined
+        });
         return {
           ok: true,
           code: "OK",
@@ -483,6 +517,130 @@ const Sas4License = (() => {
 
   async function activateCloud(phone, key, forceReplace = false) {
     return executeCloudVerify("/api/activate", phone, key, forceReplace);
+  }
+
+  async function loginWithGoogle(idToken, forceReplace = false) {
+    const dev = await deviceCode();
+    if (!idToken) return { ok: false, code: "NO_TOKEN", message: "تعذر استلام رمز الدخول من Google" };
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idToken,
+          deviceId: dev,
+          deviceName: getWebDeviceLabel(),
+          forceReplace: !!forceReplace
+        })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp.ok && resp.token) {
+        const parsed = await verifyCloudToken(resp.token, dev);
+        if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة السحابية" };
+        const actDev = Number(resp.activeDevices || 1);
+        const maxDev = Number(resp.maxDevices || parsed.maxDevices || 2);
+        const accId = resp.phone || parsed.phone || resp.email || "";
+        const holderName = resp.name || parsed.name || resp.email || accId;
+        await saveCloudState(resp.token, accId, holderName, resp.key || parsed.key || "", actDev, maxDev, {
+          email: resp.email || parsed.email || "",
+          picture: resp.picture || ""
+        });
+        return {
+          ok: true,
+          code: resp.code || "OK",
+          isTrial: !!resp.isTrial,
+          isNewUser: !!resp.isNewUser,
+          email: resp.email || parsed.email || "",
+          name: holderName,
+          picture: resp.picture || "",
+          message: resp.isTrial
+            ? `مرحباً ${holderName} — تم تفعيل التجربة المجانية حتى ${parsed.expiry}`
+            : `مرحباً ${holderName} — تم تفعيل اشتراكك السحابي حتى ${parsed.expiry}`
+        };
+      }
+      const errCode = resp.code || "ERROR";
+      const errMsg = resp.error || "تعذر تسجيل الدخول بحساب Google";
+      if (errCode === "DEVICE_LIMIT") {
+        const names = Array.isArray(resp.devices) ? resp.devices.map(d => d && d.name).filter(Boolean) : [];
+        return {
+          ok: false,
+          code: errCode,
+          message: errMsg,
+          deviceLimitReached: true,
+          activeDevices: Number(resp.activeDevices || 2),
+          maxDevices: Number(resp.maxDevices || 2),
+          devicesSummary: names.join(" ، "),
+          email: resp.email || "",
+          name: resp.name || "",
+          picture: resp.picture || ""
+        };
+      }
+      return {
+        ok: false,
+        code: errCode,
+        message: errMsg,
+        email: resp.email || "",
+        name: resp.name || "",
+        picture: resp.picture || ""
+      };
+    } catch (_) {
+      return { ok: false, code: "NETWORK_ERROR", message: "تعذر الاتصال بالسيرفر، تأكد من اتصال الإنترنت" };
+    }
+  }
+
+  async function linkGoogleAccount(idToken, rawPhone, rawKey, forceReplace = false) {
+    const dev = await deviceCode();
+    const phone = normalizePhone(rawPhone);
+    const key = normalizeKey(rawKey);
+    if (!idToken || phone.length < 10 || key.length < 6) {
+      return activateCloud(rawPhone, rawKey, forceReplace);
+    }
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/auth/google/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idToken,
+          phone,
+          key,
+          deviceId: dev,
+          deviceName: getWebDeviceLabel(),
+          forceReplace: !!forceReplace
+        })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp.ok && resp.token) {
+        const parsed = await verifyCloudToken(resp.token, dev);
+        if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة" };
+        const actDev = Number(resp.activeDevices || 1);
+        const maxDev = Number(resp.maxDevices || parsed.maxDevices || 2);
+        const holderName = resp.name || parsed.name || phone;
+        await saveCloudState(resp.token, resp.phone || phone, holderName, key || resp.key || "", actDev, maxDev, {
+          email: resp.email || parsed.email || "",
+          picture: resp.picture || ""
+        });
+        return {
+          ok: true,
+          code: "OK",
+          message: `تم ربط الاشتراك بحساب Google (${resp.email || ""}) وتفعيله حتى ${parsed.expiry}`
+        };
+      }
+      if (resp.code === "INVALID_GOOGLE_TOKEN") {
+        return activateCloud(rawPhone, rawKey, forceReplace);
+      }
+      const errCode = resp.code || "ERROR";
+      if (errCode === "DEVICE_LIMIT") {
+        const names = Array.isArray(resp.devices) ? resp.devices.map(d => d && d.name).filter(Boolean) : [];
+        return {
+          ok: false, code: errCode, message: resp.error || "تم بلوغ الحد الأقصى للأجهزة",
+          deviceLimitReached: true, activeDevices: Number(resp.activeDevices || 2),
+          maxDevices: Number(resp.maxDevices || 2), devicesSummary: names.join(" ، ")
+        };
+      }
+      return { ok: false, code: errCode, message: resp.error || "تعذر ربط الاشتراك" };
+    } catch (_) {
+      return activateCloud(rawPhone, rawKey, forceReplace);
+    }
   }
 
   const pendingTrialKey = "lic_pending_trial_v2";
@@ -618,8 +776,8 @@ const Sas4License = (() => {
       const dev = await deviceCode();
       const parsed = await verifyCloudToken(rawTok, dev);
       if (!parsed || !parsed.isTrial) return { ok: true };
-      const phone = normalizePhone(parsed.phone || (await LicVault.get(cloudPhoneKey)) || "");
-      if (phone.length < 9) return { ok: true };
+      const phone = normalizeAccountId(parsed.phone || (await LicVault.get(cloudPhoneKey)) || "");
+      if (!phone.includes("@") && phone.length < 9) return { ok: true };
 
       const cleanUser = String(username || "").trim().toLowerCase();
       let host = "";
@@ -757,7 +915,7 @@ const Sas4License = (() => {
   }
 
   return {
-    status, activate, activateCloud, registerTrial, syncInBackground,
+    status, activate, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
     startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
     createWaylOrder, checkWaylOrderStatus, getPendingPayOrder,
@@ -826,7 +984,7 @@ async function openLicenseModal(allowClose = true) {
   const devEl = document.getElementById("licDevCode");
   if (devEl) devEl.textContent = st.device;
   const phEl = document.getElementById("licPhoneInput");
-  if (phEl && !phEl.value) phEl.value = st.phone || "";
+  if (phEl && !phEl.value && st.phone && !String(st.phone).includes("@")) phEl.value = st.phone;
   const kEl = document.getElementById("licKeyInput");
   if (kEl && !kEl.value && st.key) kEl.value = st.key;
   const trBtn = document.getElementById("licTrialToggleBtn");
@@ -853,8 +1011,145 @@ async function openLicenseModal(allowClose = true) {
     const wBox = document.getElementById("webTrialWaitBox");
     if (wBox) wBox.style.display = "none";
   }
+  updateGoogleAuthUI(st);
   document.getElementById("licenseModal").style.display = "flex";
+  renderGoogleSignInButton();
   if (pendTr && !st.allowed) pollWebTrialNow(true);
+}
+
+let _googleGsiInited = false;
+let _pendingGoogleIdToken = "";
+let _googleRenderTimer = null;
+
+function updateGoogleAuthUI(st) {
+  const row = document.getElementById("googleUserRow");
+  const wrap = document.getElementById("googleSignInWrap");
+  const lim = document.getElementById("googleDeviceLimitBox");
+  if (lim) lim.style.display = "none";
+  const email = (st && st.email) || "";
+  if (row && email) {
+    row.style.display = "flex";
+    const nm = document.getElementById("googleUserName");
+    const em = document.getElementById("googleUserEmail");
+    const av = document.getElementById("googleUserAvatar");
+    if (nm) nm.textContent = st.name || email.split("@")[0];
+    if (em) em.textContent = email;
+    if (av) {
+      if (st.picture) { av.src = st.picture; av.style.display = "block"; }
+      else av.style.display = "none";
+    }
+    if (wrap) wrap.style.display = (st.allowed && st.cloud) ? "none" : "flex";
+  } else {
+    if (row) row.style.display = "none";
+    if (wrap) wrap.style.display = "flex";
+  }
+}
+
+function renderGoogleSignInButton(attempt = 0) {
+  const btn = document.getElementById("googleSignInBtn");
+  const wrap = document.getElementById("googleSignInWrap");
+  if (!btn || (wrap && wrap.style.display === "none")) return;
+  if (!(window.google && google.accounts && google.accounts.id)) {
+    if (attempt === 0) btn.innerHTML = '<div style="font-size:12px;color:#94A3B8;padding:8px">جارٍ تحميل زر Google...</div>';
+    if (attempt < 25) {
+      clearTimeout(_googleRenderTimer);
+      _googleRenderTimer = setTimeout(() => renderGoogleSignInButton(attempt + 1), 300);
+    } else {
+      btn.innerHTML = '<div style="font-size:11.5px;color:#FCA5A5;padding:6px">تعذر تحميل خدمات Google — تحقق من الاتصال أو مانع الإعلانات.</div>';
+    }
+    return;
+  }
+  try {
+    if (!_googleGsiInited) {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_WEB_CLIENT_ID,
+        callback: handleGoogleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      _googleGsiInited = true;
+    }
+    btn.innerHTML = "";
+    const w = Math.max(220, Math.min(340, (wrap.clientWidth || 300) - 8));
+    google.accounts.id.renderButton(btn, {
+      theme: "filled_black",
+      size: "large",
+      shape: "pill",
+      text: "continue_with",
+      locale: "ar",
+      width: w
+    });
+  } catch (_) {}
+}
+
+async function handleGoogleCredentialResponse(response) {
+  const token = response && response.credential ? response.credential : "";
+  if (!token) return;
+  _pendingGoogleIdToken = token;
+  await executeGoogleAuthFlow(token, false);
+}
+
+async function retryGoogleSignInReplace() {
+  if (!_pendingGoogleIdToken) {
+    setLicFeedback("أعد الضغط على زر تسجيل الدخول بـ Google أولاً.", "#FBBF24");
+    return;
+  }
+  await executeGoogleAuthFlow(_pendingGoogleIdToken, true);
+}
+
+async function executeGoogleAuthFlow(idToken, forceReplace) {
+  const gLim = document.getElementById("googleDeviceLimitBox");
+  if (gLim) gLim.style.display = "none";
+  setLicFeedback(forceReplace ? "جارٍ نقل الاشتراك لهذا الجهاز..." : "جارٍ التحقق من حساب Google...", "#38BDF8");
+
+  const res = await Sas4License.loginWithGoogle(idToken, forceReplace);
+  if (res.ok) {
+    haptic(25);
+    setLicFeedback(res.message || "تم تسجيل الدخول بنجاح", "#4ADE80");
+    const st = await Sas4License.status();
+    currentLicStatus = st;
+    const sum = document.getElementById("licSummary");
+    if (sum) sum.textContent = st.summary;
+    const setSum = document.getElementById("setLicSummary");
+    if (setSum) setSum.textContent = st.summary;
+    updateGoogleAuthUI(st);
+    setTimeout(() => {
+      document.getElementById("licenseModal").style.display = "none";
+    }, 950);
+    return;
+  }
+
+  if (res.deviceLimitReached && gLim) {
+    const txt = document.getElementById("googleDeviceLimitText");
+    if (txt) {
+      const devs = res.devicesSummary ? `\nالأجهزة المسجّلة: ${res.devicesSummary}` : "";
+      txt.textContent = `وصلت للحد الأقصى (${res.activeDevices}/${res.maxDevices} أجهزة).${devs}`;
+    }
+    gLim.style.display = "block";
+    setLicFeedback(res.message || "تم بلوغ الحد الأقصى للأجهزة", "#FBBF24");
+    return;
+  }
+
+  setLicFeedback(res.message || "تعذر الدخول بحساب Google", "#FCA5A5");
+}
+
+async function signOutGoogleAccount() {
+  await Sas4License.signOutCloud();
+  _pendingGoogleIdToken = "";
+  try {
+    if (window.google && google.accounts && google.accounts.id) {
+      google.accounts.id.disableAutoSelect();
+    }
+  } catch (_) {}
+  const st = await Sas4License.status();
+  currentLicStatus = st;
+  const sum = document.getElementById("licSummary");
+  if (sum) sum.textContent = st.summary;
+  const setSum = document.getElementById("setLicSummary");
+  if (setSum) setSum.textContent = st.summary;
+  updateGoogleAuthUI(st);
+  renderGoogleSignInButton();
+  setLicFeedback("تم تسجيل الخروج من حساب Google.", "#94A3B8");
 }
 
 function copyDevCode() {
@@ -885,7 +1180,7 @@ async function submitLicenseKey(forceReplace = false) {
   if (limBox) limBox.style.display = "none";
   setLicFeedback(forceReplace ? "جارٍ نقل الاشتراك لهذا الجهاز..." : "جارٍ التحقق من الاشتراك على السحابة...", "#38BDF8");
 
-  const res = await Sas4License.activate(key, phone, forceReplace);
+  const res = (_pendingGoogleIdToken && phone && key) ? await Sas4License.linkGoogleAccount(_pendingGoogleIdToken, phone, key, forceReplace) : await Sas4License.activate(key, phone, forceReplace);
   if (res.ok) {
     haptic(25);
     setLicFeedback(res.message || "تم تفعيل الاشتراك السحابي بنجاح", "#4ADE80");
