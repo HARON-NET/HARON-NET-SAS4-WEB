@@ -511,6 +511,14 @@ async function ftthLogin(lurl, user, pass, silent = false) {
         if (accId) localStorage.setItem("ftth_account_id", accId);
         ss("sas4_api_base", base);
         upsertSavedPage(cleanUrl, base, user, pass, "ftth");
+        if (typeof Sas4License !== "undefined" && typeof Sas4License.reportPortalLogin === "function") {
+          Sas4License.reportPortalLogin(cleanUrl || base, user).then(pr => {
+            if (pr && pr.revoked && typeof openLicenseModal === "function") {
+              if (typeof setLicFeedback === "function") setLicFeedback(pr.message, "#FCA5A5");
+              openLicenseModal(false);
+            }
+          });
+        }
         updatePortalBrandBadge();
         return { ok: true, msg: "تم تسجيل الدخول إلى FTTH بنجاح" };
       } else if (r.json) {
@@ -2354,13 +2362,22 @@ async function ftthOpenHistory() {
   body.innerHTML = items.map(o => {
     const amt = Number((o.transactionAmount && o.transactionAmount.value) || 0);
     const sub = o.subscription || {};
+    const custName = String((o.customer && o.customer.displayValue) || "").trim();
+    const devUser = String(o.deviceUsername || (o.customer && o.customer.id) || "").trim();
+    const title = custName || devUser || "—";
+    const showSub = custName && devUser && custName.toLowerCase() !== devUser.toLowerCase();
+    const pmRaw = String(o.paymentMode || o.type || "").trim().toLowerCase();
+    const pmAr = pmRaw === "card" ? "بطاقة" : (pmRaw === "cash" ? "نقدي" : (pmRaw === "wallet" ? "محفظة" : (o.paymentMode || o.type || "")));
     return `<div class="box">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <b style="color:#38BDF8">${escHtml((o.customer && o.customer.displayValue) || o.deviceUsername || "—")}</b>
-        <b dir="ltr" style="color:#4ADE80">${fmtIqdNum(amt)}</b>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div>
+          <b style="color:#F8FAFC;font-size:14px">${escHtml(title)}</b>
+          ${showSub ? `<div dir="ltr" style="color:#94A3B8;font-size:12px;margin-top:2px">${escHtml(devUser)}</div>` : ""}
+        </div>
+        <b dir="ltr" style="color:#4ADE80;white-space:nowrap">${fmtIqdNum(amt)}</b>
       </div>
-      <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || "—")} • ${escHtml(o.paymentMode || o.type || "")}</div>
-      <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)} → ${normalizeIsoDate(sub.endsAt)}</div>
+      <div class="meta" style="margin-top:6px">${escHtml(sub.displayValue || "—")} • ${escHtml(pmAr)}</div>
+      <div style="font-size:11px;color:#64748B;margin-top:4px" dir="ltr">${normalizeIsoDate(o.occuredAt)} → ${normalizeIsoDate(sub.endsAt)}</div>
     </div>`;
   }).join("");
 }

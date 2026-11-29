@@ -485,34 +485,191 @@ const Sas4License = (() => {
     return executeCloudVerify("/api/activate", phone, key, forceReplace);
   }
 
-  async function registerTrial(rawName, rawPhone) {
+  const pendingTrialKey = "lic_pending_trial_v2";
+  const boundPortalKey = "lic_bound_portal_v2";
+  let _portalLockBusy = false;
+
+  function savePendingTrial(info) {
+    try { localStorage.setItem(pendingTrialKey, JSON.stringify({ ...info, ts: Date.now() })); } catch (_) {}
+  }
+
+  function getPendingTrial() {
+    try {
+      const raw = localStorage.getItem(pendingTrialKey);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || !obj.code) return null;
+      const ttl = obj.mode === "whatsapp" ? 24 * 3600000 : 20 * 60000;
+      if (obj.ts && Date.now() - obj.ts > ttl) {
+        localStorage.removeItem(pendingTrialKey);
+        return null;
+      }
+      return obj;
+    } catch (_) { return null; }
+  }
+
+  function clearPendingTrial() {
+    try { localStorage.removeItem(pendingTrialKey); } catch (_) {}
+  }
+
+  async function startVerifiedTrial(rawName, mode = "telegram", rawPhone = "") {
     const dev = await deviceCode();
     const name = String(rawName || "").trim();
     const phone = normalizePhone(rawPhone);
-    if (name.length < 2) return { ok: false, message: "أدخل الاسم الكامل" };
-    if (phone.length < 10) return { ok: false, message: "أدخل رقم موبايل صحيح" };
+    if (name.length < 2) return { ok: false, message: "اكتب اسمك أو اسم البرج / الشبكة" };
+    if (mode === "whatsapp" && !/^07[3-9]\d{8}$/.test(phone)) {
+      return { ok: false, message: "أدخل رقم موبايل عراقي صحيح (مثال: 07701234567)" };
+    }
     try {
-      const r = await fetch(CLOUD_LIC_WORKER + "/api/trial", {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/trial/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode,
           name,
           phone,
           deviceId: dev,
+          hwHash: "",
           deviceName: getWebDeviceLabel()
         })
       });
       const resp = await r.json().catch(() => ({}));
+      if (resp.ok) {
+        if (resp.restored && resp.token) {
+          const parsed = await verifyCloudToken(resp.token, dev);
+          if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
+          await saveCloudState(
+            resp.token,
+            parsed.phone || resp.phone || phone,
+            parsed.name || resp.name || name,
+            parsed.key || "",
+            Number(resp.activeDevices || 1),
+            Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+          );
+          clearPendingTrial();
+          return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
+        }
+        const info = {
+          code: resp.sessionCode || "",
+          mode,
+          phone: resp.phone || phone,
+          name,
+          tgUrl: resp.tgUrl || ""
+        };
+        savePendingTrial(info);
+        return {
+          ok: true,
+          mode,
+          status: resp.status || (mode === "whatsapp" ? "pending_whatsapp" : "waiting"),
+          sessionCode: info.code,
+          tgUrl: info.tgUrl,
+          phone: info.phone,
+          message: mode === "whatsapp" ? "تم تسجيل طلبك، أرسل رسالة واتساب للتأكيد" : "تم تجهيز رابط التحقق عبر تيليغرام"
+        };
+      }
+      return { ok: false, code: resp.code || "ERROR", message: resp.error || "تعذر بدء التجربة المجانية السحابية" };
+    } catch (_) {
+      return { ok: false, code: "NETWORK_ERROR", message: "تعذر الاتصال بالسحابة، تأكد من الإنترنت" };
+    }
+  }
+
+  async function pollVerifiedTrial(sessionCode) {
+    const dev = await deviceCode();
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/trial/poll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionCode, deviceId: dev, hwHash: "" })
+      });
+      const resp = await r.json().catch(() => ({}));
       if (resp.ok && resp.token) {
         const parsed = await verifyCloudToken(resp.token, dev);
-        if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
-        await saveCloudState(resp.token, phone, name, "", 1, 1);
-        return { ok: true, message: `تم تفعيل التجربة السحابية حتى ${parsed.expiry}` };
+        if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع السيرفر" };
+        await saveCloudState(
+          resp.token,
+          parsed.phone || resp.phone || "",
+          parsed.name || resp.name || "",
+          parsed.key || "",
+          Number(resp.activeDevices || 1),
+          Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+        );
+        clearPendingTrial();
+        const label = parsed.isTrial ? `تم تفعيل التجربة المجانية حتى ${parsed.expiry}` : `تم تفعيل الاشتراك بنجاح حتى ${parsed.expiry}`;
+        return { ok: true, code: parsed.isTrial ? "TRIAL_ACTIVE" : "ACTIVE", message: label };
       }
-      return { ok: false, message: resp.error || "تعذر بدء التجربة المجانية السحابية" };
+      if (resp.status === "rejected" || resp.status === "expired") {
+        clearPendingTrial();
+      }
+      return {
+        ok: false,
+        status: resp.status || "",
+        code: resp.code || "WAITING",
+        message: resp.error || "بانتظار إكمال التحقق..."
+      };
     } catch (_) {
-      return { ok: false, message: "تعذر الاتصال بالسحابة" };
+      return { ok: false, code: "NETWORK_ERROR", message: "تعذر الاتصال بالسحابة" };
     }
+  }
+
+  async function reportPortalLogin(portalUrl, username) {
+    try {
+      const rawTok = await LicVault.get(cloudTokKey);
+      if (!rawTok) return { ok: true };
+      const dev = await deviceCode();
+      const parsed = await verifyCloudToken(rawTok, dev);
+      if (!parsed || !parsed.isTrial) return { ok: true };
+      const phone = normalizePhone(parsed.phone || (await LicVault.get(cloudPhoneKey)) || "");
+      if (phone.length < 9) return { ok: true };
+
+      const cleanUser = String(username || "").trim().toLowerCase();
+      let host = "";
+      try {
+        host = new URL(String(portalUrl || "").trim()).host.toLowerCase();
+      } catch (_) {
+        host = String(portalUrl || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+      }
+      if (!host || !cleanUser) return { ok: true };
+
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`portal1:${host}|${cleanUser}`));
+      const portalHash = bufToHex(buf).toUpperCase().slice(0, 32);
+
+      try {
+        if (localStorage.getItem(boundPortalKey) === portalHash) return { ok: true };
+      } catch (_) {}
+      if (_portalLockBusy) return { ok: true };
+      _portalLockBusy = true;
+
+      try {
+        const r = await fetch(CLOUD_LIC_WORKER + "/api/portal-lock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, deviceId: dev, hwHash: "", portalHash })
+        });
+        const resp = await r.json().catch(() => ({}));
+        if (resp.ok) {
+          try { localStorage.setItem(boundPortalKey, portalHash); } catch (_) {}
+          return { ok: true };
+        }
+        if (resp.code === "PORTAL_TRIAL_USED" || resp.code === "SUSPENDED") {
+          await LicVault.remove(cloudTokKey);
+          try { localStorage.removeItem(boundPortalKey); } catch (_) {}
+          return {
+            ok: false,
+            revoked: true,
+            message: resp.error || "حساب البوابة هذا استهلك التجربة المجانية مسبقاً. يرجى تفعيل اشتراك للمتابعة."
+          };
+        }
+        return { ok: true };
+      } finally {
+        _portalLockBusy = false;
+      }
+    } catch (_) {
+      return { ok: true };
+    }
+  }
+
+  async function registerTrial(rawName, rawPhone) {
+    return startVerifiedTrial(rawName, "telegram", rawPhone);
   }
 
   async function syncInBackground(force = false) {
@@ -601,6 +758,7 @@ const Sas4License = (() => {
 
   return {
     status, activate, activateCloud, registerTrial, syncInBackground,
+    startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
     createWaylOrder, checkWaylOrderStatus, getPendingPayOrder,
     vendorWhatsApp: LIC_VENDOR_WA
@@ -682,7 +840,21 @@ async function openLicenseModal(allowClose = true) {
   const pend = Sas4License.getPendingPayOrder();
   const chkBtn = document.getElementById("waylCheckBtn");
   if (chkBtn) chkBtn.style.display = pend ? "block" : "none";
+  const pendTr = Sas4License.getPendingTrial();
+  if (pendTr && (!st.allowed || st.isTrial)) {
+    const tBox = document.getElementById("cloudTrialBox");
+    if (tBox) tBox.style.display = "block";
+    const nmEl = document.getElementById("licTrialName");
+    if (nmEl && !nmEl.value && pendTr.name) nmEl.value = pendTr.name;
+    const waPhEl = document.getElementById("licTrialWaPhone");
+    if (waPhEl && !waPhEl.value && pendTr.phone) waPhEl.value = pendTr.phone;
+    showWebTrialWaitState(pendTr);
+  } else {
+    const wBox = document.getElementById("webTrialWaitBox");
+    if (wBox) wBox.style.display = "none";
+  }
   document.getElementById("licenseModal").style.display = "flex";
+  if (pendTr && !st.allowed) pollWebTrialNow(true);
 }
 
 function copyDevCode() {
@@ -742,28 +914,126 @@ async function submitLicenseKey(forceReplace = false) {
   }
 }
 
+let _webTrialPollBusy = false;
+let _webTrialOpenUrl = "";
+
 function toggleCloudTrialBox() {
   const box = document.getElementById("cloudTrialBox");
   if (!box) return;
   box.style.display = box.style.display === "none" ? "block" : "none";
 }
 
-async function submitCloudTrial() {
-  const nm = (document.getElementById("licTrialName")?.value || "").trim();
-  const ph = (document.getElementById("licPhoneInput")?.value || "").trim();
-  setLicFeedback("جارٍ تفعيل التجربة السحابية (7 أيام)...", "#38BDF8");
-  const res = await Sas4License.registerTrial(nm, ph);
-  if (res.ok) {
-    setLicFeedback(res.message, "#4ADE80");
-    const st = await Sas4License.status();
-    currentLicStatus = st;
-    document.getElementById("licSummary").textContent = st.summary;
-    const setSum = document.getElementById("setLicSummary");
-    if (setSum) setSum.textContent = st.summary;
-    setTimeout(() => { document.getElementById("licenseModal").style.display = "none"; }, 900);
+function toggleWebWaTrialBox() {
+  const wrap = document.getElementById("webWaTrialWrap");
+  if (!wrap) return;
+  wrap.style.display = wrap.style.display === "none" ? "block" : "none";
+}
+
+function buildWebWaTrialUrl(name, phone, code) {
+  const msg = `طلب تفعيل تجربة مجانية (7 أيام) — HARON NET SAS4 (Web)\nالاسم: ${name}\nالرقم: ${phone}\nكود الطلب: ${code}`;
+  return `https://wa.me/${LIC_VENDOR_WA}?text=${encodeURIComponent(msg)}`;
+}
+
+function showWebTrialWaitState(info) {
+  const box = document.getElementById("webTrialWaitBox");
+  const ttl = document.getElementById("webTrialWaitTitle");
+  const sub = document.getElementById("webTrialWaitSub");
+  const reBtn = document.getElementById("webTrialReopenBtn");
+  if (!box) return;
+  if (info.mode === "whatsapp") {
+    _webTrialOpenUrl = buildWebWaTrialUrl(info.name || "", info.phone || "", info.code || "");
+    if (ttl) ttl.textContent = "⏳ طلبك بانتظار موافقة الإدارة عبر واتساب";
+    if (sub) sub.textContent = "أرسل الرسالة الجاهزة في واتساب من رقمك الحقيقي، وفور موافقة الإدارة اضغط «فحص التفعيل الآن».";
+    if (reBtn) reBtn.textContent = "💬 فتح واتساب لإرسال الطلب";
   } else {
-    setLicFeedback(res.message, "#FCA5A5");
+    _webTrialOpenUrl = info.tgUrl || "";
+    if (ttl) ttl.textContent = "⏳ بانتظار تأكيد رقمك في بوت @HaronNetPro_Bot";
+    if (sub) sub.textContent = "اضغط «تأكيد رقم هاتفي» داخل بوت تيليغرام ثم ارجع لهذه الصفحة وسيُفتح تلقائياً.";
+    if (reBtn) reBtn.textContent = "✈️ فتح بوت تيليغرام الآن";
   }
+  box.style.display = "block";
+}
+
+function reopenWebTrialLink() {
+  haptic(20);
+  const pend = Sas4License.getPendingTrial();
+  const url = _webTrialOpenUrl || (pend ? (pend.mode === "whatsapp" ? buildWebWaTrialUrl(pend.name, pend.phone, pend.code) : pend.tgUrl) : "");
+  if (!url) return;
+  window.open(url, "_blank");
+}
+
+async function applyWebTrialUnlock(msg) {
+  haptic(25);
+  setLicFeedback(msg || "تم تفعيل التجربة السحابية بنجاح", "#4ADE80");
+  const wBox = document.getElementById("webTrialWaitBox");
+  if (wBox) wBox.style.display = "none";
+  const st = await Sas4License.status();
+  currentLicStatus = st;
+  const sum = document.getElementById("licSummary");
+  if (sum) sum.textContent = st.summary;
+  const setSum = document.getElementById("setLicSummary");
+  if (setSum) setSum.textContent = st.summary;
+  setTimeout(() => {
+    const m = document.getElementById("licenseModal");
+    if (m) m.style.display = "none";
+  }, 900);
+}
+
+async function startWebVerifiedTrial(mode = "telegram") {
+  haptic(20);
+  const nm = (document.getElementById("licTrialName")?.value || "").trim();
+  const ph = (document.getElementById("licTrialWaPhone")?.value || document.getElementById("licPhoneInput")?.value || "").trim();
+  const btn = document.getElementById(mode === "whatsapp" ? "webWaTrialBtn" : "webTgTrialBtn");
+  if (btn) btn.disabled = true;
+  setLicFeedback(mode === "whatsapp" ? "جارٍ تسجيل طلب التجربة عبر واتساب..." : "جارٍ تجهيز رابط التحقق عبر بوت تيليغرام...", "#38BDF8");
+
+  const res = await Sas4License.startVerifiedTrial(nm, mode, ph);
+  if (btn) btn.disabled = false;
+
+  if (res.ok && res.restoredDirect) {
+    await applyWebTrialUnlock(res.message);
+    return;
+  }
+  if (res.ok) {
+    const info = { code: res.sessionCode, mode, name: nm, phone: res.phone || ph, tgUrl: res.tgUrl || "" };
+    showWebTrialWaitState(info);
+    setLicFeedback(mode === "whatsapp" ? "افتح واتساب وأرسل الرسالة الجاهزة من رقمك الحقيقي." : "تم تجهيز البوت؛ اضغط «تأكيد رقم هاتفي» في تيليغرام ثم ارجع هنا.", "#38BDF8");
+    const opened = _webTrialOpenUrl ? window.open(_webTrialOpenUrl, "_blank") : null;
+    if (!opened && _webTrialOpenUrl) {
+      setLicFeedback("اضغط على زر الفتح الأزرق أعلاه للانتقال إلى " + (mode === "whatsapp" ? "واتساب" : "تيليغرام"), "#FBBF24");
+    }
+  } else {
+    setLicFeedback(res.message || "تعذر بدء التجربة المجانية", "#FCA5A5");
+  }
+}
+
+async function pollWebTrialNow(silentWaiting = false) {
+  const pend = Sas4License.getPendingTrial();
+  if (!pend || !pend.code || _webTrialPollBusy) return;
+  _webTrialPollBusy = true;
+  const chkBtn = document.getElementById("webTrialCheckBtn");
+  if (chkBtn) chkBtn.disabled = true;
+  if (!silentWaiting) setLicFeedback("جارٍ التحقق من التفعيل...", "#38BDF8");
+
+  const res = await Sas4License.pollVerifiedTrial(pend.code);
+  _webTrialPollBusy = false;
+  if (chkBtn) chkBtn.disabled = false;
+
+  if (res.ok) {
+    await applyWebTrialUnlock(res.message);
+  } else if (res.code === "WAITING_TG" || res.code === "WAITING_ADMIN") {
+    if (!silentWaiting) setLicFeedback(res.message, "#FBBF24");
+  } else {
+    setLicFeedback(res.message || "تعذر التفعيل", "#FCA5A5");
+    if (!Sas4License.getPendingTrial()) {
+      const wBox = document.getElementById("webTrialWaitBox");
+      if (wBox) wBox.style.display = "none";
+    }
+  }
+}
+
+async function submitCloudTrial() {
+  return startWebVerifiedTrial("telegram");
 }
 
 function toggleWaylPayBox() {
@@ -868,6 +1138,28 @@ function initLicenseGate() {
       return origRefresh.apply(this, arguments);
     };
   }
+  const autoPollOnReturn = () => {
+    const m = document.getElementById("licenseModal");
+    if (!document.hidden && m && m.style.display === "flex" && Sas4License.getPendingTrial()) {
+      pollWebTrialNow(true);
+    }
+  };
+  document.addEventListener("visibilitychange", autoPollOnReturn);
+  window.addEventListener("focus", autoPollOnReturn);
+
+  try {
+    const savedPortalUrl = localStorage.getItem("sas4_api_base") || localStorage.getItem("sas4_login_url") || "";
+    const savedPortalUser = localStorage.getItem("sas4_user") || "";
+    if (savedPortalUrl && savedPortalUser) {
+      Sas4License.reportPortalLogin(savedPortalUrl, savedPortalUser).then(r => {
+        if (r && r.revoked) {
+          setLicFeedback(r.message, "#FCA5A5");
+          openLicenseModal(false);
+        }
+      });
+    }
+  } catch (_) {}
+
   Sas4License.syncInBackground(false);
   enforceLicenseGate();
 }

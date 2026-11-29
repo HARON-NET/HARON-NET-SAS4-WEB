@@ -331,10 +331,25 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     <button type="button" class="btn" style="margin-bottom:8px" onclick="submitLicenseKey(false)">تفعيل / تحديث الاشتراك السحابي</button>
 
     <button id="licTrialToggleBtn" type="button" class="btn btn-ghost" style="margin-bottom:8px;border-color:#34D39966;color:#34D399" onclick="toggleCloudTrialBox()">بدء تجربة سحابية مجانية (7 أيام)</button>
-    <div id="cloudTrialBox" style="display:none;background:#0F172A;border:1px solid #1E293B;border-radius:10px;padding:10px;margin-bottom:10px">
-      <label>الاسم الكامل للتجربة</label>
-      <input id="licTrialName" type="text" placeholder="اسمك أو اسم الشبكة">
-      <button type="button" class="btn btn-green" onclick="submitCloudTrial()">تأكيد بدء التجربة السحابية</button>
+    <div id="cloudTrialBox" style="display:none;background:#0F172A;border:1px solid #1E293B;border-radius:12px;padding:12px;margin-bottom:10px">
+      <div style="font-size:12px;color:#94A3B8;line-height:1.6;margin-bottom:8px">لتفعيل التجربة المجانية (7 أيام)، أكّد رقم موبايلك الحقيقي مرة واحدة عبر بوت تيليغرام الرسمي (تفعيل فوري) أو عبر واتساب.</div>
+      <label>الاسم أو اسم البرج / الشبكة</label>
+      <input id="licTrialName" type="text" placeholder="مثال: شبكة النور - هارون">
+
+      <div id="webTrialWaitBox" style="display:none;background:#0B1E2E;border:1px solid #244E70;border-radius:10px;padding:10px;margin:8px 0">
+        <div id="webTrialWaitTitle" style="font-size:13px;font-weight:700;color:#38BDF8;margin-bottom:4px">⏳ بانتظار تأكيد رقمك في تيليغرام...</div>
+        <div id="webTrialWaitSub" style="font-size:11.5px;color:#CBD5E1;line-height:1.5;margin-bottom:8px">اضغط «تأكيد رقم هاتفي» داخل البوت ثم ارجع للمتصفح وسيُفعّل تلقائياً.</div>
+        <button id="webTrialCheckBtn" type="button" class="btn btn-green" style="margin-bottom:6px" onclick="pollWebTrialNow(false)">✓ تم التأكيد — فحص التفعيل الآن</button>
+        <button id="webTrialReopenBtn" type="button" class="btn btn-ghost" onclick="reopenWebTrialLink()">✈️ فتح رابط التحقق مجدداً</button>
+      </div>
+
+      <button id="webTgTrialBtn" type="button" class="btn" style="margin-bottom:8px" onclick="startWebVerifiedTrial('telegram')">✈️ تفعيل فوري عبر تيليغرام (7 أيام مجاناً)</button>
+      <button type="button" class="btn btn-ghost" style="margin-bottom:8px;border-color:#10B98166;color:#34D399" onclick="toggleWebWaTrialBox()">💬 لا أملك تيليغرام · تفعيل عبر واتساب</button>
+      <div id="webWaTrialWrap" style="display:none;background:#0B111A;border:1px solid #1E293B;border-radius:10px;padding:10px;margin-top:4px">
+        <label>رقم الموبايل العراقي (المرتبط بواتساب)</label>
+        <input id="licTrialWaPhone" type="tel" dir="ltr" placeholder="07701234567">
+        <button id="webWaTrialBtn" type="button" class="btn btn-green" onclick="startWebVerifiedTrial('whatsapp')">إرسال طلب التجربة عبر واتساب</button>
+      </div>
     </div>
 
     <button type="button" class="btn btn-ghost" style="margin-bottom:8px;border-color:#38BDF866;color:#38BDF8" onclick="toggleWaylPayBox()">الدفع الإلكتروني الفوري (زين كاش / ماستر كارد)</button>

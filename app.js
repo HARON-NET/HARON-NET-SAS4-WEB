@@ -175,6 +175,14 @@ async function doLogin(silent = false) {
         ss("sas4_api_base", base);
         ss("sas4_login_url", epLogin);
         if (typeof upsertSavedPage === "function") upsertSavedPage(epLogin, base, user, pass, "sas4");
+        if (typeof Sas4License !== "undefined" && typeof Sas4License.reportPortalLogin === "function") {
+          Sas4License.reportPortalLogin(base || epLogin, user).then(pr => {
+            if (pr && pr.revoked && typeof openLicenseModal === "function") {
+              if (typeof setLicFeedback === "function") setLicFeedback(pr.message, "#FCA5A5");
+              openLicenseModal(false);
+            }
+          });
+        }
         if (typeof updatePortalBrandBadge === "function") updatePortalBrandBadge();
         if (!silent) {
           document.getElementById("loginView").style.display = "none";
@@ -575,7 +583,34 @@ async function openHistory() {
   document.getElementById("detailModal").style.display = "flex";
   const r = await sasReq("POST", "index/activations", { page: 1, count: 30, sortBy: "id", direction: "desc", search: "", columns: ["created_at","username","firstname","lastname","username","name","price","user_price","old_expiration","new_expiration","activation_method","user_activations_count","refunded"] });
   if (r.ok && r.json && Array.isArray(r.json.data) && r.json.data.length) {
-    b.innerHTML = r.json.data.map(o => `<div class="box"><b dir="ltr" style="color:#38BDF8">@${(o.user_details && o.user_details.username) || '—'}</b> • <b>${(o.profile_details && o.profile_details.name) || '—'}</b><br>السعر: <b>${o.price || '0'}</b> • الانتهاء: <span dir="ltr">${o.new_expiration || '—'}</span><br><small style="color:#64748B" dir="ltr">${o.created_at || ''}</small></div>`).join("");
+    const esc = (typeof escHtml === "function") ? escHtml : (s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])));
+    const byUser = {};
+    if (Array.isArray(allSubs)) allSubs.forEach(s => { if (s && s.username) byUser[String(s.username).trim().toLowerCase()] = s; });
+    b.innerHTML = r.json.data.map(o => {
+      const ud = o.user_details || {};
+      const uname = String(ud.username || o.username || "—").trim();
+      const fn = [ud.firstname, ud.lastname].filter(x => x && x !== "null" && x !== "فارغ").join(" ").trim()
+        || (byUser[uname.toLowerCase()] ? [byUser[uname.toLowerCase()].firstname, byUser[uname.toLowerCase()].lastname].filter(Boolean).join(" ").trim() : "");
+      const title = fn || uname;
+      const showSub = fn && fn.toLowerCase() !== uname.toLowerCase();
+      const mRaw = String(o.activation_method || "").toLowerCase();
+      const mAr = mRaw === "credit" ? "خصم رصيد" : (mRaw === "reward_points" ? "نقاط مكافآت" : (o.activation_method || "تفعيل"));
+      const pClean = String(o.price || "0").replace(/IQD/ig, "").trim();
+      return `<div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div>
+            <b style="color:#F8FAFC;font-size:14px">${esc(title)}</b>
+            ${showSub ? `<div dir="ltr" style="color:#94A3B8;font-size:12px;margin-top:2px">@${esc(uname)}</div>` : ""}
+          </div>
+          <span style="background:#152030;border:1px solid #24364E;color:#38BDF8;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700;white-space:nowrap">${esc((o.profile_details && o.profile_details.name) || "—")}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <span class="meta">${esc(mAr)}</span>
+          <b dir="ltr" style="color:${mRaw === "credit" ? "#F87171" : "#FBBF24"};font-size:15px">${mRaw === "credit" ? "- " : ""}${esc(pClean)} IQD</b>
+        </div>
+        <div style="font-size:11px;color:#64748B;margin-top:6px" dir="ltr">${esc(String(o.created_at || ""))} → ${esc(String(o.new_expiration || "—").slice(0, 10))}</div>
+      </div>`;
+    }).join("");
   } else b.textContent = "لا توجد تفعيلات حديثة.";
 }
 
