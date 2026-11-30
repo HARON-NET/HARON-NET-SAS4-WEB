@@ -522,6 +522,12 @@ const Sas4License = (() => {
   async function loginWithGoogle(idToken, forceReplace = false) {
     const dev = await deviceCode();
     if (!idToken) return { ok: false, code: "NO_TOKEN", message: "تعذر استلام رمز الدخول من Google" };
+    const curTok = (await LicVault.get(cloudTokKey)) || "";
+    const curInfo = await getSavedCloudInfo();
+    const typedPhone = (typeof document !== "undefined" && document.getElementById("licPhoneInput")?.value) || "";
+    const typedKey = (typeof document !== "undefined" && document.getElementById("licKeyInput")?.value) || "";
+    const linkPhone = normalizePhone(typedPhone || curInfo.phone || "");
+    const linkKey = normalizeKey(typedKey || curInfo.key || "");
     try {
       const r = await fetch(CLOUD_LIC_WORKER + "/api/auth/google", {
         method: "POST",
@@ -530,13 +536,26 @@ const Sas4License = (() => {
           idToken,
           deviceId: dev,
           deviceName: getWebDeviceLabel(),
-          forceReplace: !!forceReplace
+          forceReplace: !!forceReplace,
+          currentToken: curTok,
+          linkPhone,
+          linkKey
         })
       });
       const resp = await r.json().catch(() => ({}));
       if (resp.ok && resp.token) {
         const parsed = await verifyCloudToken(resp.token, dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة السحابية" };
+        if (parsed.isTrial && curTok) {
+          const prevParsed = await verifyCloudToken(curTok, dev);
+          if (prevParsed && !prevParsed.isTrial && daysBetween(Date.now(), prevParsed.expiry) >= 0) {
+            return {
+              ok: false,
+              code: "ACTIVE_SUB_PROTECTED",
+              message: `اشتراكك المدفوع سارٍ حتى ${prevParsed.expiry} — تم منع استبداله بحساب تجريبي.`
+            };
+          }
+        }
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Number(resp.maxDevices || parsed.maxDevices || 2);
         const accId = resp.phone || parsed.phone || resp.email || "";
