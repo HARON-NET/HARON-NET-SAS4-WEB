@@ -167,7 +167,9 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <summary style="cursor:pointer">إعدادات بوابة السيرفر</summary>
         <div style="margin-top:8px">
           <input id="proxyUrl" type="hidden" value="https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev">
-          <label>رابط بوابة SAS4</label>
+          <label>اسم الشركة</label>
+          <input id="customCompanyName" type="text" placeholder="مثال: الجزيرة، هالة سات، إيرثلنك..." oninput="localStorage.setItem('web_company_name', this.value)">
+          <label>عنوان الساس (الرابط أو IP)</label>
           <input id="loginUrl" type="url" dir="ltr" value="https://reseller.nbtel.iq/api.php?action=login">
         </div>
       </details>
@@ -277,6 +279,8 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <b style="font-size:14px">الاشتراك</b>
       <div id="setLicSummary" class="meta" style="margin:5px 0 10px">جاري التحقق...</div>
       <button type="button" class="btn btn-ghost" style="color:#38BDF8" onclick="openLicenseModal(true)">إدارة الاشتراك وإدخال مفتاح</button>
+      <button type="button" class="btn btn-ghost" style="margin-top:8px;border-color:#10B98166;color:#6EE7B7;display:flex;justify-content:center;align-items:center;gap:8px" onclick="openSupportChat()">💬 تواصل مع المطور / بلاغ خطأ <span id="haronChatBadge" style="display:none;background:#EF4444;color:#fff;padding:1px 7px;border-radius:9px;font-size:11px"></span></button>
+      <button type="button" class="btn btn-ghost" style="margin-top:8px;border-color:#F59E0B55;color:#FBBF24" onclick="openWebOwnerPanel()">👑 لوحة المالك (الساسات · الرسائل · المحافظ)</button>
     </div>
     <div class="box" style="margin-bottom:0">
       <b style="font-size:14px;display:block;margin-bottom:8px">ضبط الاتصال وبيانات الدخول المحفوظة</b>
@@ -455,6 +459,7 @@ function toggleFullScreen() {
 }
   </script>
   
+  <script src="./web_upgrades.js?v=20261201"></script>
 </body>
 </html>
 
