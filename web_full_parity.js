@@ -334,29 +334,93 @@
     window.addEventListener("mousemove", (e) => { if (scrubbing) scrubAtY(e.clientY); });
     window.addEventListener("mouseup", stopScrub);
 
+    if (!document.getElementById("haronFabStyle")) {
+      const st = document.createElement("style");
+      st.id = "haronFabStyle";
+      st.textContent = `
+        #haronScrollFab{position:fixed;bottom:22px;left:50%;z-index:52;width:44px;height:44px;border-radius:50%;background:rgba(20,28,43,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(148,163,184,.24);box-shadow:0 6px 20px rgba(0,0,0,.48);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:0;pointer-events:none;transform:translate3d(-50%,16px,0) scale(.8);transition:opacity .22s ease,transform .28s cubic-bezier(.22,1,.36,1),background .15s ease;will-change:transform,opacity;-webkit-tap-highlight-color:transparent}
+        #haronScrollFab.show{opacity:1;pointer-events:auto;transform:translate3d(-50%,0,0) scale(1)}
+        #haronScrollFab.show:active{transform:translate3d(-50%,0,0) scale(.88);background:rgba(30,41,59,.96)}
+        #haronScrollFab .fab-ic{display:flex;align-items:center;justify-content:center;transition:transform .32s cubic-bezier(.34,1.5,.64,1);will-change:transform}
+        #haronScrollFab.down .fab-ic{transform:rotate(180deg)}
+      `;
+      document.head.appendChild(st);
+    }
+
     const fab = document.createElement("button");
     fab.id = "haronScrollFab";
     fab.type = "button";
-    fab.textContent = "↓";
-    fab.style.cssText =
-      "display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;width:38px;height:38px;border-radius:19px;background:#111827;color:#38BDF8;border:1.5px solid #38BDF8;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);";
+    fab.setAttribute("aria-label", "التمرير السريع");
+    fab.innerHTML = `<span class="fab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E2E8F0" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span>`;
+
+    let lastY = window.scrollY || 0;
+    let dirAccum = 0;
+    let fabDir = "down";
+    let hideTimer = null;
+    let lockDirUntil = 0;
+
+    function setFabDir(dir) {
+      fabDir = dir;
+      fab.classList.toggle("down", dir === "down");
+    }
+    function showFab() {
+      fab.classList.add("show");
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { fab.classList.remove("show"); }, 1350);
+    }
+
     fab.onclick = () => {
-      const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 250);
-      window.scrollTo({ top: nearBottom ? 0 : document.body.scrollHeight, behavior: "smooth" });
+      lockDirUntil = Date.now() + 650;
+      const targetTop = fabDir === "up" ? 0 : document.body.scrollHeight;
+      window.scrollTo({ top: targetTop, behavior: "smooth" });
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { fab.classList.remove("show"); }, 700);
     };
+
     window.addEventListener("scroll", () => {
       const appVis = document.getElementById("appView")?.style.display !== "none";
-      const scrollable = document.body.offsetHeight > window.innerHeight + 250;
-      fab.style.display = appVis && scrollable ? "block" : "none";
+      const maxScroll = Math.max(0, document.body.offsetHeight - window.innerHeight);
+      const scrollable = maxScroll > 250;
+      const curY = window.scrollY || 0;
+
       rail.style.display = appVis && scrollable ? "flex" : "none";
-      const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 250);
-      fab.textContent = nearBottom ? "↑" : "↓";
       if (!scrubbing && scrollable) {
-        const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, document.body.offsetHeight - window.innerHeight)));
+        const p = Math.max(0, Math.min(1, curY / Math.max(1, maxScroll)));
         const thumb = document.getElementById("haronAlphaThumb");
         if (thumb) thumb.style.top = Math.round(p * (rail.clientHeight - 36)) + "px";
       }
-    });
+
+      if (!appVis || !scrollable) {
+        fab.classList.remove("show");
+        lastY = curY;
+        return;
+      }
+
+      const dy = curY - lastY;
+      lastY = curY;
+
+      if (Date.now() > lockDirUntil) {
+        if ((dy > 0 && dirAccum < 0) || (dy < 0 && dirAccum > 0)) dirAccum = 0;
+        dirAccum += dy;
+
+        if (curY <= 40) {
+          setFabDir("down");
+          fab.classList.remove("show");
+          return;
+        } else if (curY >= maxScroll - 40) {
+          setFabDir("up");
+        } else if (dirAccum > 14) {
+          setFabDir("down");
+          dirAccum = 0;
+        } else if (dirAccum < -14) {
+          setFabDir("up");
+          dirAccum = 0;
+        }
+
+        if (Math.abs(dy) >= 2) showFab();
+      }
+    }, { passive: true });
+
     document.body.appendChild(fab);
   }
 
