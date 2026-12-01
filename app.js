@@ -4,7 +4,8 @@ window.onerror = function(m) {
 };
 
 const SAS4_KEY = "abcdefghijuklmno0123456789012345";
-let allSubs = [], currentFilter = "online", sortMode = "default", sortDir = "desc", profilesCache = [], octetSnaps = {}, liveTimer = null;
+var allSubs = [];
+let  currentFilter = "online", sortMode = "default", sortDir = "desc", profilesCache = [], octetSnaps = {}, liveTimer = null;
 const gs = (k, d = "") => localStorage.getItem(k) || d;
 const ss = (k, v) => localStorage.setItem(k, v);
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => (c === "x" ? Math.random() * 16 | 0 : (Math.random() * 16 | 0) & 3 | 8).toString(16));

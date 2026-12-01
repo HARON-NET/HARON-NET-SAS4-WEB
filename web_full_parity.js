@@ -226,7 +226,8 @@
     }
 
     const entries = Array.from(fatMap.values()).sort((a, b) => compareFatNaturally(a.label, b.label));
-    if (!entries.length) {
+    const isFetchingOfficial = Object.keys(window._ftthZoneFatsLoading || {}).length > 0;
+    if (!entries.length && !isFetchingOfficial) {
       if (oldBar) oldBar.remove();
       return;
     }
@@ -248,7 +249,8 @@
     }
 
     const activeKey = normFatKey(window.ftthSelectedFat || "");
-    const allChip = `<button type="button" onclick="window.__haronSelectFat('')" style="flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;background:${!activeKey ? "#10B981" : "#111827"};color:${!activeKey ? "#04131D" : "#E2E8F0"};border:1px solid ${!activeKey ? "#10B981" : "#1E293B"}">كل الـ FAT (${entries.length} فات · ${totalWithFat})</button>`;
+    const allLabel = entries.length ? `كل الـ FAT (${entries.length} فات · ${totalWithFat})` : "⏳ جاري جلب الفاتات...";
+    const allChip = `<button type="button" onclick="window.__haronSelectFat('')" style="flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;background:${!activeKey ? "#10B981" : "#111827"};color:${!activeKey ? "#04131D" : "#E2E8F0"};border:1px solid ${!activeKey ? "#10B981" : "#1E293B"}">${allLabel}</button>`;
     const chips = entries.map(e => {
       const on = activeKey === normFatKey(e.label);
       return `<button type="button" onclick="window.__haronSelectFat('${esc(e.label)}')" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;background:${on ? "#10B981" : "#111827"};color:${on ? "#04131D" : "#CBD5E1"};border:1px solid ${on ? "#10B981" : "#1E293B"}">${esc(e.label)} (${e.count})</button>`;
@@ -719,7 +721,7 @@
         if (nextKey && nextKey !== lastPortalKey) {
           lastPortalKey = nextKey;
           if (typeof window.allSubs !== "undefined") window.allSubs = [];
-          restorePortalSubsCache();
+          restorePortalSubsCache(); if (isFtth() && !window.__haronBootMetaStarted && Array.isArray(window.allSubs) && window.allSubs.length) { window.__haronBootMetaStarted = true; if (window.ftthHydrateCachedMeta) window.ftthHydrateCachedMeta(); if (window.renderList) window.renderList(); if (window.ftthEnsureOfficialFats) window.ftthEnsureOfficialFats(''); if (window.ftthStartMetaIndexer) window.ftthStartMetaIndexer(); }
         }
         return await origLogin.apply(this, args);
       };
@@ -755,7 +757,7 @@
     // استعادة فورية لكاش الصفحة الحالية عند فتح الموقع
     setTimeout(() => {
       lastPortalKey = getActivePortalKey();
-      restorePortalSubsCache();
+      restorePortalSubsCache(); if (isFtth() && !window.__haronBootMetaStarted && Array.isArray(window.allSubs) && window.allSubs.length) { window.__haronBootMetaStarted = true; if (window.ftthHydrateCachedMeta) window.ftthHydrateCachedMeta(); if (window.renderList) window.renderList(); if (window.ftthEnsureOfficialFats) window.ftthEnsureOfficialFats(''); if (window.ftthStartMetaIndexer) window.ftthStartMetaIndexer(); }
     }, 300);
   });
 })();
