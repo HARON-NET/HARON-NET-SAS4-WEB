@@ -301,7 +301,7 @@ async function loadSubs(silent = false) {
       traffic: (u.daily_traffic_details && u.daily_traffic_details.traffic) || 0,
       loan: Number(u.loan_balance || 0),
       rad: lv ? lv.rad : 0, ip: lv ? lv.ip : "", mac: lv ? lv.mac : "", nas: lv ? lv.nas : "",
-      uptime: lv ? lv.uptime : 0, dn: lv ? lv.dn : 0, up: lv ? lv.up : 0
+      uptime: lv ? lv.uptime : 0, dn: lv ? lv.dn : 0, up: lv ? lv.up : 0, phone: String(u.phone || u.mobile || u.phone_number || "").trim(), address: String(u.address || "").trim(), fat: String(u.fat || "").trim()
     };
   });
   const debtors = allSubs.filter(x => x.loan > 0);
@@ -411,83 +411,152 @@ function toggleSearch() {
   if (show) sb.focus(); else { sb.value = ""; renderList(); }
 }
 
+function normalizeSearchQuery(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function onSmartSearchInput() {
+  const sb = document.getElementById("searchBox");
+  const cb = document.getElementById("searchClearBtn");
+  if (cb && sb) cb.style.display = sb.value.trim() ? "block" : "none";
+  renderList();
+}
+
+function clearSmartSearch() {
+  const sb = document.getElementById("searchBox");
+  const cb = document.getElementById("searchClearBtn");
+  if (sb) { sb.value = ""; sb.focus(); }
+  if (cb) cb.style.display = "none";
+  renderList();
+}
+
+function normalizeFatKeyJS(raw) {
+  return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+const _arCollator = (typeof Intl !== "undefined" && Intl.Collator)
+  ? new Intl.Collator("ar", { sensitivity: "base", numeric: true })
+  : null;
+
 function renderList() {
-  const q = (document.getElementById("searchBox")?.value || "").trim().toLowerCase();
+  const rawQ = document.getElementById("searchBox")?.value || "";
+  const qNorm = normalizeSearchQuery(rawQ);
+  const qDigits = qNorm.replace(/\D/g, "");
+  const qDigitsNoZero = (qDigits.length >= 9 && qDigits.startsWith("0")) ? qDigits.slice(1) : "";
+  const isPhoneLike = qDigits.length >= 4 && /^[0-9\s+\-()]+$/.test(qNorm);
+
   const isF = (typeof isFtthMode === "function" && isFtthMode());
+  const selZone = (window.ftthSelectedZone || "").trim();
+  const selFatKey = normalizeFatKeyJS(window.ftthSelectedFat || "");
+
+  function fieldMatches(rawField) {
+    if (rawField == null || rawField === "") return false;
+    const fNorm = normalizeSearchQuery(String(rawField));
+    if (!fNorm) return false;
+    if (fNorm.includes(qNorm)) return true;
+    if (isPhoneLike) {
+      const fDigits = fNorm.replace(/\D/g, "");
+      if (fDigits) {
+        if (fDigits.includes(qDigits)) return true;
+        if (qDigitsNoZero && fDigits.includes(qDigitsNoZero)) return true;
+      }
+    }
+    return false;
+  }
+
   let list = allSubs.filter(s => {
     if (currentFilter === "online" && !s.isOnline) return false;
     if (currentFilter === "offline" && (!s.isActive || s.isOnline)) return false;
     if (currentFilter === "active" && !s.isActive) return false;
     if (currentFilter === "expired" && s.isActive) return false;
     if (currentFilter === "expiring" && (!s.isActive || s.days > 3)) return false;
-    if (currentFilter === "debts" && s.loan <= 0) return false;
-    if (isF && window.ftthSelectedZone && s.nas !== window.ftthSelectedZone) return false;
-    if (!q) return true;
-    return String(s.username || "").toLowerCase().includes(q)
-      || String(s.fullName || "").toLowerCase().includes(q)
-      || String(s.profile || "").toLowerCase().includes(q)
-      || String(s.nas || "").toLowerCase().includes(q)
-      || String(s.ip || "").toLowerCase().includes(q)
-      || String(s.mac || "").toLowerCase().includes(q);
+    if (currentFilter === "debts" && Number(s.loan || 0) <= 0) return false;
+    if (isF && selZone && String(s.nas || "").trim() !== selZone) return false;
+    if (isF && selFatKey && normalizeFatKeyJS(s.fat || "") !== selFatKey) return false;
+    if (!qNorm) return true;
+    const fields = [
+      s.fullName, s.phone, s.username, String(s.id || ""),
+      s.rad ? String(s.rad) : "", s.onuSerial, s.profile,
+      s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration
+    ];
+    return fields.some(fieldMatches);
   });
 
-  const dir = (sortDir === "desc") ? -1 : 1;
+  // ترتيب أبجدي تلقائي من الألف إلى الياء مطابق تماماً للتطبيق
   list.sort((a, b) => {
-    let diff = 0;
-    if (sortMode === "down") diff = ((a.dn || 0) - (b.dn || 0)) * dir;
-    else if (sortMode === "up") diff = ((a.up || 0) - (b.up || 0)) * dir;
-    else if (sortMode === "debt") diff = ((a.loan || 0) - (b.loan || 0)) * dir;
-    else if (sortMode === "days") diff = ((a.days || 0) - (b.days || 0)) * dir;
-    else return (b.isOnline - a.isOnline) || (b.isActive - a.isActive) || String(a.username || "").localeCompare(String(b.username || ""), undefined, { numeric: true });
-    return diff || String(a.username || "").localeCompare(String(b.username || ""), undefined, { numeric: true });
+    const nameA = String(a.fullName || a.username || "").trim();
+    const nameB = String(b.fullName || b.username || "").trim();
+    const c = _arCollator ? _arCollator.compare(nameA, nameB) : nameA.localeCompare(nameB, "ar");
+    return c !== 0 ? c : (Number(a.id || 0) - Number(b.id || 0));
   });
 
   const el = document.getElementById("subsList");
   if (!el) return;
   if (!list.length) {
-    el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">لا توجد نتائج مطابقة</div>';
+    el.innerHTML = `<div class="card" style="text-align:center;color:#94A3B8;padding:22px">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا توجد نتائج مطابقة"}</div>`;
     return;
   }
-  const esc = (typeof escHtml === "function") ? escHtml : (v => String(v == null ? "" : v));
-  const fBytes = (typeof fmtBytes === "function") ? fmtBytes : (typeof ftthSafeBytes === "function" ? ftthSafeBytes : (v => String(v || 0)));
 
+  const esc = (typeof escHtml === "function") ? escHtml : (v => String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"));
   el.innerHTML = list.map(s => {
     const avCls = s.isOnline ? "av-on" : (s.isActive ? "av-act" : "av-exp");
     const stCls = s.isOnline ? "st-on" : (s.isActive ? "st-act" : "st-exp");
-    const stTxt = s.isOnline ? "● متصل" : (s.isActive ? "● فعال" : "● منتهي");
+    const stTxt = s.isOnline ? "متصل" : (s.isActive ? "فعال" : "منتهي");
     const dCls = !s.isActive ? "d-exp" : (s.days <= 3 ? "d-warn" : "d-ok");
-    const dTxt = !s.isActive ? "منتهي" : `متبقي ${s.days} يوم`;
+    const dTxt = !s.isActive ? "منتهي" : `${s.days} يوم`;
     const expDate = (s.expiration || "—").slice(0, 10);
     const dn = Number(s.dn || 0), up = Number(s.up || 0);
-    let midCenterHtml = `<span dir="ltr" style="font-weight:700"><span style="color:#38BDF8">↓ ${dn.toFixed(1)}</span> &nbsp;<span style="color:#A78BFA">↑ ${up.toFixed(1)}</span> <small style="color:#64748B">Mbps</small></span>`;
-    if (isF && dn === 0 && up === 0) {
-      if (s.isOnline && Number(s.traffic || 0) > 0) {
-        midCenterHtml = `<span dir="ltr" style="font-weight:700;color:#38BDF8;font-size:12px">⬇ ${esc(fBytes(s.traffic))}</span>`;
+
+    // عرض رقم الهاتف بدل اليوزر مثل التطبيق تماماً
+    const phoneTxt = String(s.phone || "").trim();
+    const subLineHtml = phoneTxt
+      ? `<div style="font-size:12.5px;color:#34D399;margin-top:2px;font-weight:700" dir="ltr">📞 ${esc(phoneTxt)}</div>`
+      : `<div style="font-size:12px;color:#94A3B8;margin-top:2px" dir="ltr">${esc(s.username || "—")}</div>`;
+
+    let midCenterHtml = `<span dir="ltr" style="font-weight:700"><span style="color:#38BDF8">↓ ${dn.toFixed(1)}</span> · <span style="color:#4ADE80">↑ ${up.toFixed(1)}</span></span>`;
+    if (isF) {
+      const fatClean = String(s.fat || "").trim();
+      if (fatClean) {
+        midCenterHtml = `<span style="font-size:12px;font-weight:800;color:#38BDF8;background:#0F172A;border:1px solid #1E293B;padding:3px 10px;border-radius:9px" dir="ltr">${esc(fatClean)}</span>`;
       } else if (s.nas) {
         midCenterHtml = `<span style="font-size:11.5px;color:#94A3B8">${esc(s.nas)}</span>`;
       } else {
         midCenterHtml = `<span style="font-size:11.5px;color:#64748B">FTTH</span>`;
       }
     }
+
+    const debtHtml = Number(s.loan || 0) > 0
+      ? `<span style="font-size:11px;font-weight:800;color:#FBBF24;background:#2A1F0A;padding:2px 8px;border-radius:8px">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
+      : "";
+
     return `<div class="sub-card" onclick="openDetails(${s.id})">
       <div class="sub-top">
         <div class="sub-user">
-          <div class="avatar ${avCls}">${esc(s.initial)}</div>
+          <div class="avatar ${avCls}">${esc(s.initial || "م")}</div>
           <div>
-            <div style="font-size:15px;font-weight:800;color:#F8FAFC">${esc(s.fullName)}</div>
-            <div style="font-size:12px;color:#94A3B8;margin-top:1px" dir="ltr">${esc(s.username)}</div>
+            <div style="font-size:15px;font-weight:800;color:#F8FAFC">${esc(s.fullName || s.username || "—")}</div>
+            ${subLineHtml}
           </div>
         </div>
         <span class="st-badge ${stCls}">${stTxt}</span>
       </div>
       <div class="sub-mid">
-        <span class="prof-pill">${esc(s.profile)}</span>
+        <span class="prof-pill">${esc(s.profile || "—")}</span>
         ${midCenterHtml}
-        <span class="days-pill ${dCls}">${dTxt}</span>
+        <span class="days-badge ${dCls}">${dTxt}</span>
       </div>
-      <div class="sub-bot">
-        <span>ينتهي: <span dir="ltr">${esc(expDate)}</span>${(!isF && s.loan > 0) ? ' • دين: <b style="color:#FBBF24">' + s.loan + '</b>' : (isF && s.nas ? ' • ' + esc(s.nas) : '')}</span>
-        <span style="color:#38BDF8;font-weight:700">التفاصيل ‹</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid #1E293B;font-size:11.5px;color:#94A3B8">
+        <span>ينتهي ${esc(expDate)}${s.nas ? " · " + esc(s.nas) : ""}</span>
+        <div style="display:flex;align-items:center;gap:6px">${debtHtml}<span style="color:#38BDF8;font-weight:700">التفاصيل ›</span></div>
       </div>
     </div>`;
   }).join("");

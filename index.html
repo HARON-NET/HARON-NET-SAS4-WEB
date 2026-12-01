@@ -229,18 +229,12 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       </div>
     </div>
 
-    <!-- Search & Sort Pills -->
-    <div class="bar-row">
-      <button type="button" class="search-btn" onclick="toggleSearch()">🔍</button>
-      <div class="sort-scroll">
-        <div class="sort-pill on" onclick="setSort('default',this)">✦ الافتراضي</div>
-        <div class="sort-pill" onclick="setSort('down',this)">↓ التنزيل</div>
-        <div class="sort-pill" onclick="setSort('up',this)">↓ الرفع</div>
-        <div class="sort-pill" onclick="setSort('debt',this)" id="sortDebtPill">↓ الديون</div>
-        <div class="sort-pill" onclick="setSort('days',this)">↓ المتبقي</div>
-      </div>
+    <!-- Permanent Smart Search Bar (Android Parity) -->
+    <div id="haronFatBarMount"></div>
+    <div id="searchWrap" style="position:relative;margin:8px 0 10px">
+      <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="🔍 ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:11px 14px 11px 36px;border-radius:14px;background:#111827;border:1px solid #1E293B;color:#F8FAFC;font-size:13.5px">
+      <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#38BDF8;font-size:16px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
     </div>
-    <input id="searchBox" type="search" style="display:none" placeholder="بحث بالاسم، اليوزر، الباقة، أو IP..." oninput="renderList()">
 
     <div id="subsList"></div>
   </div>
@@ -414,7 +408,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js", "app.js", "license.js", "details.js"];
+  const files = ["ftth.js?v=20261201c", "app.js?v=20261201c", "license.js", "details.js"];
   let idx = 0;
 
   function loadNext() {
@@ -460,10 +454,10 @@ function toggleFullScreen() {
   </script>
   
   <script src="./web_upgrades.js?v=20261201"></script>
-  <script src="./web_full_parity.js?v=20261201"></script>
-  <script src="./web_sas_actions.js?v=20261201"></script>
-  <script src="./web_atomic_cache.js?v=20261201"></script>
-  <script src="./web_debts_sync.js?v=20261201"></script>
+  <script src="./web_full_parity.js?v=20261201c"></script>
+  <script src="./web_sas_actions.js?v=20261201c"></script>
+  <script src="./web_atomic_cache.js?v=20261201c"></script>
+  <script src="./web_debts_sync.js?v=20261201c"></script>
 </body>
 </html>
 

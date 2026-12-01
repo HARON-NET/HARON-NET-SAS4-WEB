@@ -146,9 +146,8 @@
     if (compEl) compEl.focus();
   };
 
-  // ==================== 3. التمرير الأبجدي السلس باللمس (مطابق للأندرويد) + فلاتر FAT ====================
-  const AR_LETTERS = ["أ","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي"];
-  window.ftthSelectedFat = "";
+  // ==================== 3. التمرير الأبجدي السلس باللمس (بدون أزرار حروف) + شريط الفاتات التسلسلي ====================
+  window.ftthSelectedFat = window.ftthSelectedFat || "";
 
   function normalizeFirstChar(text) {
     const s = String(text || "").trim();
@@ -158,104 +157,148 @@
     return ch;
   }
 
-  function extractSubFat(sub) {
-    const raw = String(sub.fat || sub.fatName || sub.fat_name || sub.splitter || sub.box || "").trim();
-    if (raw) return raw.toUpperCase().replace(/\s+/g, "");
-    const m = String(sub.address || sub.notes || "").match(/\bFAT\s*[-_#:]?\s*(\d+[A-Z]?)\b/i);
-    return m ? ("FAT" + m[1].toUpperCase()) : "";
+  function normFatKey(raw) {
+    return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function compareFatNaturally(a, b) {
+    const sa = String(a || "").trim().toUpperCase();
+    const sb = String(b || "").trim().toUpperCase();
+    const ma = sa.match(/^([A-Z]+)?\s*0*(\d+)(.*)$/);
+    const mb = sb.match(/^([A-Z]+)?\s*0*(\d+)(.*)$/);
+    if (ma && mb) {
+      const pa = ma[1] || "", pb = mb[1] || "";
+      if (pa !== pb) return pa.localeCompare(pb);
+      const na = parseInt(ma[2], 10), nb = parseInt(mb[2], 10);
+      if (na !== nb) return na - nb;
+      return (ma[3] || "").localeCompare(mb[3] || "");
+    }
+    return sa.localeCompare(sb, undefined, { numeric: true });
   }
 
   function renderFtthFatBar() {
+    const mount = document.getElementById("haronFatBarMount");
     const oldBar = document.getElementById("haronFtthFatBar");
     if (!isFtth() || !Array.isArray(window.allSubs) || !window.allSubs.length) {
       if (oldBar) oldBar.remove();
       return;
     }
-    const selZone = (window.ftthSelectedZone || "").trim();
-    const scoped = selZone ? window.allSubs.filter(s => (s.nas || s.zone || "") === selZone) : window.allSubs;
 
-    const fatCounts = new Map();
+    const selZone = (window.ftthSelectedZone || "").trim();
+    const selZoneKey = selZone.toLowerCase();
+    if (typeof window.ftthEnsureOfficialFats === "function") {
+      window.ftthEnsureOfficialFats(selZone);
+    }
+
+    const scoped = selZone
+      ? window.allSubs.filter(s => String(s.nas || "").trim() === selZone)
+      : window.allSubs;
+
+    const fatMap = new Map(); // key -> { label, count }
+
+    // 1) إدراج جميع الفاتات الرسمية للمنطقة المختارة (أو كافة المناطق عند اختيار الكل)
+    const officialStore = window._ftthOfficialFatsByZone || {};
+    if (selZoneKey) {
+      (officialStore[selZoneKey] || []).forEach(nm => {
+        const k = normFatKey(nm);
+        if (k && !fatMap.has(k)) fatMap.set(k, { label: nm, count: 0 });
+      });
+    } else {
+      Object.values(officialStore).forEach(list => {
+        (list || []).forEach(nm => {
+          const k = normFatKey(nm);
+          if (k && !fatMap.has(k)) fatMap.set(k, { label: nm, count: 0 });
+        });
+      });
+    }
+
+    // 2) عدّ المشتركين الفعليين على كل FAT
     let totalWithFat = 0;
     for (const s of scoped) {
-      const f = extractSubFat(s);
-      if (f) {
-        totalWithFat++;
-        fatCounts.set(f, (fatCounts.get(f) || 0) + 1);
-      }
+      const f = String(s.fat || "").trim();
+      if (!f || f === "—") continue;
+      const k = normFatKey(f);
+      if (!k) continue;
+      totalWithFat++;
+      const prev = fatMap.get(k);
+      if (prev) prev.count += 1;
+      else fatMap.set(k, { label: f, count: 1 });
     }
-    if (!fatCounts.size) {
+
+    const entries = Array.from(fatMap.values()).sort((a, b) => compareFatNaturally(a.label, b.label));
+    if (!entries.length) {
       if (oldBar) oldBar.remove();
       return;
     }
 
-    const sortedFats = Array.from(fatCounts.entries()).sort((a, b) => {
-      const na = parseInt(a[0].replace(/\D/g, "") || "9999", 10);
-      const nb = parseInt(b[0].replace(/\D/g, "") || "9999", 10);
-      return na !== nb ? na - nb : a[0].localeCompare(b[0]);
-    });
+    if (window.ftthSelectedFat && !entries.some(e => normFatKey(e.label) === normFatKey(window.ftthSelectedFat))) {
+      window.ftthSelectedFat = "";
+    }
 
     let bar = oldBar;
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "haronFtthFatBar";
-      bar.style.cssText = "display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;margin-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;";
-      const subsEl = document.getElementById("subsList");
-      const searchEl = document.getElementById("searchBox") || document.getElementById("searchInput");
-      const anchor = (searchEl && searchEl.parentElement) || subsEl;
-      if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(bar, anchor);
+      bar.style.cssText = "display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;margin-top:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;";
+      if (mount) mount.appendChild(bar);
+      else {
+        const sw = document.getElementById("searchWrap") || document.getElementById("subsList");
+        if (sw && sw.parentElement) sw.parentElement.insertBefore(bar, sw);
+      }
     }
 
-    const activeFat = window.ftthSelectedFat || "";
-    const allChip = `<button type="button" onclick="window.__haronSelectFat('')" style="flex:0 0 auto;border:none;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;background:${!activeFat ? "#10B981" : "#111827"};color:${!activeFat ? "#04131D" : "#E2E8F0"};border:1px solid ${!activeFat ? "#10B981" : "#1E293B"}">كل الـ FAT (${sortedFats.length} فات · ${totalWithFat})</button>`;
-    const chips = sortedFats.map(([fat, cnt]) => {
-      const on = activeFat === fat;
-      return `<button type="button" onclick="window.__haronSelectFat('${esc(fat)}')" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;background:${on ? "#10B981" : "#111827"};color:${on ? "#04131D" : "#CBD5E1"};border:1px solid ${on ? "#10B981" : "#1E293B"}">${esc(fat)} (${cnt})</button>`;
+    const activeKey = normFatKey(window.ftthSelectedFat || "");
+    const allChip = `<button type="button" onclick="window.__haronSelectFat('')" style="flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;background:${!activeKey ? "#10B981" : "#111827"};color:${!activeKey ? "#04131D" : "#E2E8F0"};border:1px solid ${!activeKey ? "#10B981" : "#1E293B"}">كل الـ FAT (${entries.length} فات · ${totalWithFat})</button>`;
+    const chips = entries.map(e => {
+      const on = activeKey === normFatKey(e.label);
+      return `<button type="button" onclick="window.__haronSelectFat('${esc(e.label)}')" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;background:${on ? "#10B981" : "#111827"};color:${on ? "#04131D" : "#CBD5E1"};border:1px solid ${on ? "#10B981" : "#1E293B"}">${esc(e.label)} (${e.count})</button>`;
     }).join("");
     bar.innerHTML = allChip + chips;
   }
 
+  window.__haronRefreshFatBar = renderFtthFatBar;
   window.__haronSelectFat = function (fat) {
     window.ftthSelectedFat = fat || "";
-    applyFatFilterAndCleanPager();
     renderFtthFatBar();
+    if (typeof window.renderList === "function") window.renderList();
   };
 
-  function applyFatFilterAndCleanPager() {
-    const pager = document.getElementById("haronPagerBar");
-    if (pager) pager.remove();
-    const el = document.getElementById("subsList");
-    if (!el) return;
-    const activeFat = (window.ftthSelectedFat || "").trim().toUpperCase();
-    Array.from(el.children).forEach((card) => {
-      if (!activeFat) {
-        card.style.display = "";
-      } else {
-        const txt = (card.textContent || "").toUpperCase().replace(/\s+/g, "");
-        card.style.display = txt.includes(activeFat) ? "" : "none";
-      }
-    });
-  }
+  // عند تغيير المنطقة، نصفر الـ FAT المختار ونجلب فاتات المنطقة فوراً
+  window.addEventListener("DOMContentLoaded", () => {
+    if (typeof window.setFtthZone === "function") {
+      const origSetZone = window.setFtthZone;
+      window.setFtthZone = function (z, ...rest) {
+        window.ftthSelectedFat = "";
+        const out = origSetZone.call(this, z, ...rest);
+        if (typeof window.ftthEnsureOfficialFats === "function") window.ftthEnsureOfficialFats(z || "");
+        setTimeout(renderFtthFatBar, 60);
+        return out;
+      };
+    }
+  });
 
   function injectAlphaScrollerAndNav() {
+    // إزالة أي شريط حروف قديم
+    const oldAlpha = document.getElementById("haronAlphaBar");
+    if (oldAlpha) oldAlpha.remove();
     if (document.getElementById("haronAlphaRail")) return;
 
     const bubble = document.createElement("div");
     bubble.id = "haronAlphaBubble";
     bubble.style.cssText =
-      "display:none;position:fixed;left:34px;top:50%;transform:translateY(-50%);z-index:60;width:54px;height:54px;border-radius:27px;background:#38BDF8;color:#04131D;font-size:24px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(56,189,248,.45);pointer-events:none;";
+      "display:none;position:fixed;left:28px;top:50%;transform:translateY(-50%);z-index:60;width:54px;height:54px;border-radius:27px;background:#38BDF8;color:#04131D;font-size:24px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(56,189,248,.45);pointer-events:none;";
     document.body.appendChild(bubble);
 
     const rail = document.createElement("div");
     rail.id = "haronAlphaRail";
     rail.style.cssText =
-      "display:none;position:fixed;left:4px;top:14vh;height:72vh;width:20px;z-index:55;border-radius:12px;background:rgba(15,23,42,.55);border:1px solid rgba(56,189,248,.22);touch-action:none;user-select:none;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;";
+      "display:none;position:fixed;left:3px;top:16vh;height:68vh;width:16px;z-index:55;border-radius:10px;background:rgba(15,23,42,.45);touch-action:none;user-select:none;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;";
 
-    // نقاط أنيقة مثل الأندرويد
     let dotsHtml = "";
-    for (let i = 0; i < 14; i++) {
-      dotsHtml += `<span style="width:3px;height:3px;border-radius:2px;background:#475569;pointer-events:none"></span>`;
+    for (let i = 0; i < 12; i++) {
+      dotsHtml += `<span style="width:2.5px;height:2.5px;border-radius:2px;background:#475569;pointer-events:none"></span>`;
     }
-    rail.innerHTML = dotsHtml + `<div id="haronAlphaThumb" style="position:absolute;left:3px;top:8px;width:12px;height:34px;border-radius:8px;background:#38BDF8;box-shadow:0 0 10px rgba(56,189,248,.6);pointer-events:none;transition:top .05s linear"></div>`;
+    rail.innerHTML = dotsHtml + `<div id="haronAlphaThumb" style="position:absolute;left:3px;top:8px;width:10px;height:32px;border-radius:8px;background:#38BDF8;pointer-events:none;transition:top .05s linear"></div>`;
     document.body.appendChild(rail);
 
     let scrubbing = false;
@@ -263,29 +306,25 @@
       const rect = rail.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
       const thumb = document.getElementById("haronAlphaThumb");
-      if (thumb) thumb.style.top = Math.round(ratio * (rect.height - 38)) + "px";
-
+      if (thumb) thumb.style.top = Math.round(ratio * (rect.height - 36)) + "px";
       const el = document.getElementById("subsList");
       if (!el) return;
-      const cards = Array.from(el.children).filter(c => c.style.display !== "none");
+      const cards = el.children;
       if (!cards.length) return;
-
       const idx = Math.min(cards.length - 1, Math.floor(ratio * cards.length));
       const target = cards[idx];
       if (target) {
         target.scrollIntoView({ behavior: "auto", block: "start" });
-        const ch = normalizeFirstChar(target.textContent);
-        bubble.textContent = ch || "•";
+        bubble.textContent = normalizeFirstChar(target.textContent) || "•";
         bubble.style.top = Math.max(70, Math.min(window.innerHeight - 70, clientY)) + "px";
         bubble.style.display = "flex";
       }
     }
-
     function stopScrub() {
       if (!scrubbing) return;
       scrubbing = false;
       clearTimeout(bubble._t);
-      bubble._t = setTimeout(() => { bubble.style.display = "none"; }, 450);
+      bubble._t = setTimeout(() => { bubble.style.display = "none"; }, 400);
     }
 
     rail.addEventListener("touchstart", (e) => { scrubbing = true; scrubAtY(e.touches[0].clientY); }, { passive: true });
@@ -300,7 +339,7 @@
     fab.type = "button";
     fab.textContent = "↓";
     fab.style.cssText =
-      "display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;width:40px;height:40px;border-radius:20px;background:#111827;color:#38BDF8;border:1.5px solid #38BDF8;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);";
+      "display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;width:38px;height:38px;border-radius:19px;background:#111827;color:#38BDF8;border:1.5px solid #38BDF8;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);";
     fab.onclick = () => {
       const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 250);
       window.scrollTo({ top: nearBottom ? 0 : document.body.scrollHeight, behavior: "smooth" });
@@ -315,14 +354,15 @@
       if (!scrubbing && scrollable) {
         const p = Math.max(0, Math.min(1, window.scrollY / Math.max(1, document.body.offsetHeight - window.innerHeight)));
         const thumb = document.getElementById("haronAlphaThumb");
-        if (thumb) thumb.style.top = Math.round(p * (rail.clientHeight - 38)) + "px";
+        if (thumb) thumb.style.top = Math.round(p * (rail.clientHeight - 36)) + "px";
       }
     });
     document.body.appendChild(fab);
   }
 
   function applyPaginationToSubsList() {
-    applyFatFilterAndCleanPager();
+    const pager = document.getElementById("haronPagerBar");
+    if (pager) pager.remove();
     renderFtthFatBar();
   }
 
