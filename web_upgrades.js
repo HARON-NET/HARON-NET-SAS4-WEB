@@ -588,7 +588,7 @@
         phone: chatTargetAgent, text: txt, urgent: chatOwnerUrgent, imageBase64: chatPendingImgB64 || undefined,
       }, chatAdminSecret);
     } else {
-      const mode = localStorage.getItem("portal_type") === "ftth" ? "FTTH" : "SAS4";
+      const mode = localStorage.getItem("sas4_portal_type") === "ftth" ? "FTTH" : "SAS4";
       res = await apiWorker("/api/chat/send", "POST", {
         ...getAgentCreds(), text: txt, kind: chatSelectedKind, meta: "Web · " + mode, imageBase64: chatPendingImgB64 || undefined,
       });

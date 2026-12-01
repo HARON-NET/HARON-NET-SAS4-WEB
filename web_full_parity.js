@@ -1,0 +1,589 @@
+// HARON NET SAS4 WEB — Full Android Parity (Isolated Cache, Instant Metrics, Company Cards, Alpha Scroller, Pagination, FTTH Team, Inline SAS4 Edit)
+(function () {
+  let pageSize = 50;
+  let currentPage = 1;
+  let lastPortalKey = "";
+  let cacheSaveTimer = null;
+
+  function isFtth() {
+    return (localStorage.getItem("sas4_portal_type") || "sas4") === "ftth";
+  }
+
+  function esc(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function toast(msg) {
+    let el = document.getElementById("haronWebToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "haronWebToast";
+      el.style.cssText =
+        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 2600);
+  }
+
+  // ==================== 1. عزل كاش المشتركين لكل صفحة + الحساب الفوري للبطاقات ====================
+  function getActivePortalKey() {
+    const type = localStorage.getItem("sas4_portal_type") || "sas4";
+    const user = (document.getElementById("username")?.value || localStorage.getItem("sas4_user") || "").trim().toLowerCase();
+    const url = (document.getElementById("loginUrl")?.value || localStorage.getItem("sas4_login_url") || "").trim().toLowerCase();
+    const host = url.replace(/^https?:\/\//, "").split(/[/?#]/)[0];
+    if (!user) return "";
+    return `${type}_${host || "default"}_${user}`.replace(/[^a-z0-9._:@-]/g, "_");
+  }
+
+  function syncInstantMetricCards(subs) {
+    if (!Array.isArray(subs)) return;
+    const total = subs.length;
+    let online = 0, offline = 0, expired = 0, soon = 0;
+    const now = Date.now();
+    for (const s of subs) {
+      const isExp = Boolean(s.expired || s.isExpired || (s.status && String(s.status).toLowerCase() === "expired"));
+      const isOn = Boolean(s.isOnline || s.online);
+      if (isExp) expired++;
+      else if (isOn) online++;
+      else offline++;
+      if (!isExp && s.expiration) {
+        const t = Date.parse(String(s.expiration).replace(" ", "T"));
+        if (Number.isFinite(t) && t > now && (t - now) <= 3 * 86400000) soon++;
+      }
+    }
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    if (total > 0) {
+      set("mTotal", total);
+      set("mOnline", online);
+      set("mOffline", offline);
+      set("mExpired", expired);
+      const elSoon = document.getElementById("mSoon");
+      if (elSoon) elSoon.textContent = String(soon);
+    }
+  }
+
+  function savePortalSubsCache(subs) {
+    const pk = getActivePortalKey();
+    if (!pk || !Array.isArray(subs) || !subs.length) return;
+    clearTimeout(cacheSaveTimer);
+    cacheSaveTimer = setTimeout(() => {
+      try {
+        const slim = subs.slice(0, 1500);
+        localStorage.setItem("haron_subs_cache_" + pk, JSON.stringify({ at: Date.now(), subs: slim }));
+      } catch {}
+    }, 500);
+  }
+
+  function restorePortalSubsCache() {
+    const pk = getActivePortalKey();
+    if (!pk) return false;
+    try {
+      const raw = localStorage.getItem("haron_subs_cache_" + pk);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.subs) && parsed.subs.length && typeof window.allSubs !== "undefined") {
+        window.allSubs = parsed.subs;
+        syncInstantMetricCards(parsed.subs);
+        if (typeof window.renderList === "function") window.renderList();
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  // ==================== 2. بطاقات الشركات في شاشة الدخول ====================
+  function injectCompanyCards() {
+    const loginCard = document.querySelector("#loginView .card") || document.getElementById("loginView");
+    const loginUrlInp = document.getElementById("loginUrl");
+    if (!loginCard || !loginUrlInp || document.getElementById("haronCompanyCards")) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "haronCompanyCards";
+    wrap.style.cssText = "margin-bottom:12px;";
+    wrap.innerHTML = `
+      <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">اختر الشركة</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px">
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الجزيرة تيليكوم','https://reseller.jazira.iq/api.php?action=login','sas4',this)">
+          <span style="font-size:16px">🔵</span><span style="font-size:11px;font-weight:700">الجزيرة تيليكوم</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">
+          <span style="font-size:16px">🟠</span><span style="font-size:11px;font-weight:700">NBtel</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الوطني من ايرثلنك','https://admin.ftth.iq','ftth',this)">
+          <span style="font-size:16px">🟢</span><span style="font-size:11px;font-weight:700">الوطني FTTH</span>
+        </button>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" style="width:100%;border-color:#38BDF866;color:#38BDF8" onclick="window.__haronToggleCustomCompany()">🔗 شركة أخرى / إدخال رابط مخصص</button>
+    `;
+
+    const firstLabel = loginCard.querySelector("label");
+    if (firstLabel) loginCard.insertBefore(wrap, firstLabel);
+    else loginCard.prepend(wrap);
+  }
+
+  window.__haronPickCompany = function (name, url, mode, btn) {
+    const urlEl = document.getElementById("loginUrl");
+    const compEl = document.getElementById("customCompanyName");
+    if (urlEl) urlEl.value = url;
+    if (compEl) { compEl.value = name; localStorage.setItem("web_company_name", name); }
+    localStorage.setItem("sas4_portal_type", mode);
+    document.querySelectorAll("#haronCompanyCards button").forEach((b) => { b.style.borderColor = "#1E293B"; });
+    if (btn) btn.style.borderColor = "#38BDF8";
+    toast("✓ تم اختيار: " + name);
+  };
+
+  window.__haronToggleCustomCompany = function () {
+    const det = document.querySelector("#loginView details");
+    if (det) det.open = !det.open;
+    const compEl = document.getElementById("customCompanyName");
+    if (compEl) compEl.focus();
+  };
+
+  // ==================== 3. التمرير الأبجدي الجانبي + زر الصعود/النزول + تقسيم الصفحات ====================
+  const AR_LETTERS = ["أ","ب","ت","ث","ج","ح","خ","د","ر","ز","س","ش","ص","ض","ط","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي","#"];
+
+  function normalizeFirstChar(text) {
+    const s = String(text || "").trim();
+    if (!s) return "#";
+    const ch = s[0];
+    if ("أإآا".includes(ch)) return "أ";
+    if (AR_LETTERS.includes(ch)) return ch;
+    return "#";
+  }
+
+  function injectAlphaScrollerAndNav() {
+    if (document.getElementById("haronAlphaBar")) return;
+
+    const bubble = document.createElement("div");
+    bubble.id = "haronAlphaBubble";
+    bubble.style.cssText =
+      "display:none;position:fixed;left:42px;top:50%;transform:translateY(-50%);z-index:55;width:54px;height:54px;border-radius:27px;background:#38BDF8;color:#04131D;font-size:24px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none;";
+    document.body.appendChild(bubble);
+
+    const bar = document.createElement("div");
+    bar.id = "haronAlphaBar";
+    bar.style.cssText =
+      "display:none;position:fixed;left:3px;top:52%;transform:translateY(-50%);z-index:50;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border-radius:12px;background:rgba(15,23,42,.78);border:1px solid #1E293B;user-select:none;";
+    bar.innerHTML = AR_LETTERS.map(
+      (l) => `<div data-l="${l}" style="font-size:9.5px;line-height:13px;width:16px;text-align:center;color:#94A3B8;cursor:pointer;font-weight:700">${l}</div>`
+    ).join("");
+    bar.onclick = (e) => {
+      const l = e.target?.getAttribute?.("data-l");
+      if (!l) return;
+      bubble.textContent = l;
+      bubble.style.display = "flex";
+      clearTimeout(bubble._t);
+      bubble._t = setTimeout(() => { bubble.style.display = "none"; }, 700);
+      const cards = document.querySelectorAll("#subsList > *");
+      for (const c of cards) {
+        if (normalizeFirstChar(c.textContent) === l) {
+          c.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+      }
+      toast("لا يوجد مشترك ظاهر يبدأ بحرف (" + l + ") في هذه الصفحة");
+    };
+    document.body.appendChild(bar);
+
+    const fab = document.createElement("button");
+    fab.id = "haronScrollFab";
+    fab.type = "button";
+    fab.textContent = "↓";
+    fab.style.cssText =
+      "display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:45;width:40px;height:40px;border-radius:20px;background:#111827;color:#38BDF8;border:1.5px solid #38BDF8;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);";
+    fab.onclick = () => {
+      const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 250);
+      window.scrollTo({ top: nearBottom ? 0 : document.body.scrollHeight, behavior: "smooth" });
+    };
+    window.addEventListener("scroll", () => {
+      const appVis = document.getElementById("appView")?.style.display !== "none";
+      fab.style.display = appVis && document.body.offsetHeight > window.innerHeight + 300 ? "block" : "none";
+      bar.style.display = appVis ? "flex" : "none";
+      const nearBottom = (window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 250);
+      fab.textContent = nearBottom ? "↑" : "↓";
+    });
+    document.body.appendChild(fab);
+  }
+
+  function applyPaginationToSubsList() {
+    const el = document.getElementById("subsList");
+    if (!el) return;
+    const items = Array.from(el.children);
+    const total = items.length;
+    let pager = document.getElementById("haronPagerBar");
+    if (!pager) {
+      pager = document.createElement("div");
+      pager.id = "haronPagerBar";
+      pager.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-top:10px;background:#111827;border:1px solid #1E293B;border-radius:14px;";
+      el.parentElement.insertBefore(pager, el.nextSibling);
+    }
+    if (total <= 25) {
+      pager.style.display = "none";
+      items.forEach((c) => { c.style.display = ""; });
+      return;
+    }
+    pager.style.display = "flex";
+    const effSize = pageSize === 0 ? total : pageSize;
+    const totalPages = Math.max(1, Math.ceil(total / effSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const start = (currentPage - 1) * effSize;
+    const end = start + effSize;
+
+    items.forEach((c, idx) => {
+      c.style.display = (idx >= start && idx < end) ? "" : "none";
+    });
+
+    pager.innerHTML = `
+      <div style="display:flex;gap:4px">
+        ${[25, 50, 100, 0].map((sz) => {
+          const on = pageSize === sz;
+          return `<button type="button" onclick="window.__haronSetPageSize(${sz})" class="btn btn-sm btn-ghost" style="width:auto;padding:4px 9px;background:${on ? "#38BDF8" : "#0B1120"};color:${on ? "#04131D" : "#94A3B8"};border-color:${on ? "#38BDF8" : "#1E293B"};font-weight:800">${sz === 0 ? "الكل" : sz}</button>`;
+        }).join("")}
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 10px" ${currentPage <= 1 ? "disabled" : ""} onclick="window.__haronGoPage(${currentPage - 1})">السابق</button>
+        <span style="font-size:12px;color:#E2E8F0;font-weight:700">${currentPage} / ${totalPages}</span>
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 10px" ${currentPage >= totalPages ? "disabled" : ""} onclick="window.__haronGoPage(${currentPage + 1})">التالي</button>
+      </div>
+    `;
+  }
+
+  window.__haronSetPageSize = (sz) => { pageSize = sz; currentPage = 1; applyPaginationToSubsList(); };
+  window.__haronGoPage = (p) => { currentPage = Math.max(1, p); applyPaginationToSubsList(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+  // ==================== 4. شاشة «فريقي» (FTTH Team Management) ====================
+  async function ftthTeamReq(method, path, body = null) {
+    const proxy = (localStorage.getItem("sas4_proxy") || "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev").replace(/\/+$/, "");
+    const tok = (localStorage.getItem("sas4_token") || "").replace(/^Bearer\s+/i, "").trim();
+    const target = "https://admin.ftth.iq/api/" + path.replace(/^\/+/, "");
+    const headers = {
+      "X-Target-URL": target,
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+    };
+    if (tok) headers["Authorization"] = "Bearer " + tok;
+    const res = await fetch(proxy + "/proxy", {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+    const txt = await res.text();
+    let json = {};
+    try { json = JSON.parse(txt || "{}"); } catch {}
+    return { ok: res.ok, status: res.status, json };
+  }
+
+  window.openFtthTeamModal = async function () {
+    if (!isFtth()) {
+      toast("شاشة «فريقي» خاصة بحسابات الوطني FTTH");
+      return;
+    }
+    let m = document.getElementById("haronTeamModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "haronTeamModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "88";
+      m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div><b style="font-size:16px;color:#F8FAFC">👥 فريقي</b><div style="font-size:11px;color:#94A3B8">إدارة أعضاء الفريق والصلاحيات والمحافظ</div></div>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronTeamModal').style.display='none'">✕</button>
+      </div>
+      <div id="haronTeamBody" style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل أعضاء الفريق...</div>
+    </div>`;
+    m.style.display = "flex";
+
+    const res = await ftthTeamReq("GET", "teams/members?pageNumber=1&pageSize=50");
+    const items = (res.json && (res.json.items || res.json.data)) || [];
+    const totalWallet = items.reduce((acc, x) => acc + Number(x.wallet?.balance || 0), 0);
+    const body = document.getElementById("haronTeamBody");
+    if (!body) return;
+
+    body.style.textAlign = "right";
+    body.style.padding = "0";
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#111827;border:1px solid #1E293B;border-radius:12px;margin-bottom:10px">
+        <span style="font-size:13px;font-weight:700;color:#F8FAFC">عدد الأعضاء: ${items.length}</span>
+        <span style="font-size:12px;font-weight:700;color:#4ADE80;background:#0D261D;padding:4px 9px;border-radius:9px">إجمالي المحافظ: ${totalWallet.toLocaleString("en-US")} IQD</span>
+      </div>
+      <button type="button" class="btn" style="background:#38BDF8;color:#04131D;font-weight:800;margin-bottom:10px" onclick="window.openAddTeamMemberModal()">+ إضافة عضو إلى الفريق</button>
+      <input id="teamSearchInp" type="text" placeholder="🔍 ابحث بالاسم أو اليوزر أو الوظيفة..." style="width:100%;margin-bottom:10px" oninput="window.__haronFilterTeam(this.value)">
+      <div id="teamMembersList">
+        ${items.map((mb) => {
+          const full = [mb.firstName || "", mb.lastName || ""].join(" ").trim() || mb.username || "—";
+          const role = mb.role?.name || mb.role || "عضو";
+          const wal = mb.wallet && mb.wallet.hasWallet !== false ? `${Number(mb.wallet.balance || 0).toLocaleString("en-US")} IQD` : "بدون محفظة";
+          return `<div class="team-row" data-q="${esc((full + " " + mb.username + " " + role).toLowerCase())}" style="padding:11px;background:#111827;border:1px solid #1E293B;border-radius:14px;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <div><b style="color:#F8FAFC;font-size:14px">${esc(full)}</b><div dir="ltr" style="font-size:11.5px;color:#94A3B8">@${esc(mb.username)}</div></div>
+              <span style="font-size:11px;font-weight:700;color:#C4B5FD;background:#2E1065;padding:3px 9px;border-radius:9px">${esc(role)}</span>
+            </div>
+            <div style="font-size:11.5px;color:#86EFAC;margin-bottom:8px">💳 ${esc(wal)}${mb.phoneNumber ? " · 📞 " + esc(mb.phoneNumber) : ""}</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-sm btn-ghost" style="flex:1;border-color:#38BDF855;color:#38BDF8" onclick="window.__haronRenameTeamMember('${esc(mb.id)}','${esc(mb.firstName || "")}','${esc(mb.lastName || "")}')">✏️ تعديل الاسم</button>
+              <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 12px;border-color:#EF444455;color:#F87171" onclick="window.__haronDeleteTeamMember('${esc(mb.id)}')">🗑️ حذف</button>
+            </div>
+          </div>`;
+        }).join("") || `<div style="text-align:center;color:#94A3B8;padding:16px">لا يوجد أعضاء بعد.</div>`}
+      </div>
+    `;
+  };
+
+  window.__haronFilterTeam = (q) => {
+    const n = String(q || "").trim().toLowerCase();
+    document.querySelectorAll("#teamMembersList .team-row").forEach((el) => {
+      el.style.display = (!n || (el.getAttribute("data-q") || "").includes(n)) ? "" : "none";
+    });
+  };
+
+  window.__haronRenameTeamMember = async (id, fn, ln) => {
+    const nextFirst = prompt("الاسم الأول:", fn);
+    if (nextFirst === null) return;
+    const nextLast = prompt("الاسم الأخير:", ln) || "";
+    const r = await ftthTeamReq("PUT", "teams/members/" + encodeURIComponent(id), { firstName: nextFirst.trim(), lastName: nextLast.trim() });
+    if (r.ok) { toast("✓ تم التحديث بنجاح"); window.openFtthTeamModal(); }
+    else toast("✗ تعذر التحديث");
+  };
+
+  window.__haronDeleteTeamMember = async (id) => {
+    if (!confirm("هل أنت متأكد من حذف هذا العضو من الفريق؟")) return;
+    const r = await ftthTeamReq("DELETE", "teams/members/" + encodeURIComponent(id));
+    if (r.ok) { toast("✓ تم حذف العضو بنجاح"); window.openFtthTeamModal(); }
+    else toast("✗ تعذر حذف العضو");
+  };
+
+  window.openAddTeamMemberModal = async function () {
+    const rolesRes = await ftthTeamReq("GET", "teams/roles");
+    const roles = (rolesRes.json && (rolesRes.json.items || rolesRes.json.data || rolesRes.json)) || [];
+    let m = document.getElementById("haronAddTeamModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "haronAddTeamModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "92";
+      m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `<div class="card" style="width:min(95vw,470px);max-height:88vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:15.5px;color:#F8FAFC">+ إضافة عضو إلى الفريق</b>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronAddTeamModal').style.display='none'">✕</button>
+      </div>
+      <label style="font-size:12px;color:#94A3B8">اسم المستخدم *</label>
+      <input id="tm_user" type="text" dir="ltr" placeholder="ahmed_ftth" style="width:100%;margin-bottom:8px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <div><label style="font-size:12px;color:#94A3B8">الاسم الأول</label><input id="tm_fn" type="text" style="width:100%"></div>
+        <div><label style="font-size:12px;color:#94A3B8">الاسم الأخير</label><input id="tm_ln" type="text" style="width:100%"></div>
+      </div>
+      <label style="font-size:12px;color:#94A3B8">رقم الهاتف</label>
+      <input id="tm_phone" type="tel" dir="ltr" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:#94A3B8">الوظيفة / الصلاحية *</label>
+      <select id="tm_role" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:#111827;color:#F8FAFC;border:1px solid #242C3C">
+        ${Array.isArray(roles) ? roles.map((r) => `<option value="${esc(r.id || r.name)}">${esc(r.name || r.id)}</option>`).join("") : `<option value="">—</option>`}
+      </select>
+      <label style="font-size:12px;color:#94A3B8">كلمة المرور * (12 حرفاً على الأقل: رقم + حرف صغير + حرف كبير)</label>
+      <input id="tm_pw" type="password" dir="ltr" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:#94A3B8">تأكيد كلمة المرور *</label>
+      <input id="tm_pw2" type="password" dir="ltr" style="width:100%;margin-bottom:10px">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#E2E8F0;margin-bottom:6px;cursor:pointer">
+        <input id="tm_wal_on" type="checkbox" style="width:auto;margin:0"> تفعيل محفظة للعضو (Wallet)
+      </label>
+      <input id="tm_wal_bal" type="number" dir="ltr" value="0" style="width:100%;margin-bottom:12px">
+      <button id="tm_submit" type="button" class="btn btn-green" onclick="window.__haronSubmitTeamMember()">إنشاء حساب العضو</button>
+    </div>`;
+    m.style.display = "flex";
+  };
+
+  window.__haronSubmitTeamMember = async function () {
+    const username = (document.getElementById("tm_user")?.value || "").trim();
+    const firstName = (document.getElementById("tm_fn")?.value || "").trim();
+    const lastName = (document.getElementById("tm_ln")?.value || "").trim();
+    const phoneNumber = (document.getElementById("tm_phone")?.value || "").trim();
+    const role = (document.getElementById("tm_role")?.value || "").trim();
+    const password = document.getElementById("tm_pw")?.value || "";
+    const pw2 = document.getElementById("tm_pw2")?.value || "";
+    const hasWallet = Boolean(document.getElementById("tm_wal_on")?.checked);
+    const balance = Math.max(0, Number(document.getElementById("tm_wal_bal")?.value || 0));
+
+    if (!username || !role) { toast("أدخل اسم المستخدم واختر الصلاحية"); return; }
+    if (password.length < 12 || !/[0-9]/.test(password) || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || password !== pw2) {
+      toast("كلمة المرور يجب أن تكون 12+ حرفاً وتحتوي رقم وحرف كبير وصغير ومتطابقة");
+      return;
+    }
+    const btn = document.getElementById("tm_submit");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري الإنشاء..."; }
+    const res = await ftthTeamReq("POST", "teams/members", {
+      username,
+      firstName: firstName || null,
+      lastName: lastName || null,
+      phoneNumber: phoneNumber || null,
+      password,
+      zoneIds: [],
+      role,
+      accessibleLOBs: ["Ftth"],
+      walletSetup: { hasWallet, balance: hasWallet ? balance : 0 },
+    });
+    if (btn) { btn.disabled = false; btn.textContent = "إنشاء حساب العضو"; }
+    if (res.ok) {
+      document.getElementById("haronAddTeamModal").style.display = "none";
+      toast("✓ تم إنشاء حساب العضو بنجاح");
+      window.openFtthTeamModal();
+    } else {
+      toast("✗ " + (res.json?.message || res.json?.title || "تعذر إنشاء العضو"));
+    }
+  };
+
+  // ==================== 5. التعديل الفوري داخل تفاصيل مشترك SAS4 ====================
+  function injectInlineSas4EditCard(uid) {
+    if (isFtth() || !uid) return;
+    const body = document.getElementById("modalBody");
+    if (!body || document.getElementById("haronInlineEditCard")) return;
+    const card = document.createElement("div");
+    card.id = "haronInlineEditCard";
+    card.style.cssText = "margin-top:12px;padding:11px;background:#0F172A;border:1px solid #1E293B;border-radius:14px;";
+    card.innerHTML = `
+      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:8px">معلومات الحساب (تعديل فوري)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+        <div>
+          <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">اسم المشترك</div>
+          <div style="display:flex;gap:4px">
+            <input id="ie_name_${uid}" type="text" placeholder="الاسم..." style="flex:1;margin:0;padding:7px">
+            <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:6px 9px" onclick="window.__haronQuickSaveField(${uid},'fullName','ie_name_${uid}')">حفظ</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">عنوان المشترك</div>
+          <div style="display:flex;gap:4px">
+            <input id="ie_addr_${uid}" type="text" placeholder="العنوان..." style="flex:1;margin:0;padding:7px">
+            <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:6px 9px" onclick="window.__haronQuickSaveField(${uid},'address','ie_addr_${uid}')">حفظ</button>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">كلمة السر</div>
+      <div style="display:flex;gap:5px">
+        <input id="ie_pass_${uid}" type="password" dir="ltr" placeholder="كلمة السر الجديدة..." style="flex:1;margin:0;padding:7px">
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 9px" onclick="const i=document.getElementById('ie_pass_${uid}');i.type=i.type==='password'?'text':'password'">إظهار</button>
+        <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:6px 10px" onclick="window.__haronQuickSaveField(${uid},'password','ie_pass_${uid}')">حفظ</button>
+      </div>
+    `;
+    body.appendChild(card);
+
+    if (typeof window.sasReq === "function") {
+      window.sasReq("GET", "user/" + uid).then((r) => {
+        const d = (r && r.data) || r || {};
+        const nEl = document.getElementById("ie_name_" + uid);
+        const aEl = document.getElementById("ie_addr_" + uid);
+        if (nEl) nEl.value = [d.firstname || "", d.lastname || ""].join(" ").trim();
+        if (aEl) aEl.value = d.address || "";
+      }).catch(() => {});
+    }
+  }
+
+  window.__haronQuickSaveField = async function (uid, field, inpId) {
+    const val = (document.getElementById(inpId)?.value || "").trim();
+    if (field === "password" && !val) { toast("أدخل كلمة السر الجديدة"); return; }
+    try {
+      const r = await window.sasReq("GET", "user/" + uid);
+      const payload = Object.assign({}, (r && r.data) || r || { id: uid });
+      if (field === "fullName") {
+        const pts = val.split(/\s+/).filter(Boolean);
+        payload.firstname = pts[0] || "";
+        payload.lastname = pts.length > 1 ? pts.slice(1).join(" ") : "";
+      } else if (field === "password") {
+        payload.password = val;
+        payload.confirm_password = val;
+      } else {
+        payload[field] = val;
+      }
+      if (field !== "password" && payload.password && !payload.confirm_password) {
+        payload.confirm_password = payload.password;
+      }
+      const res = await window.sasReq("PUT", "user/" + uid, payload);
+      if (Number((res && res.status) || 200) <= 201) {
+        toast("✓ تم الحفظ بنجاح");
+        if (typeof window.refreshAll === "function") window.refreshAll();
+      } else {
+        toast("✗ تعذر الحفظ");
+      }
+    } catch {
+      toast("✗ تعذر الحفظ");
+    }
+  };
+
+  // ==================== 6. ربط الأحداث عند التحميل ====================
+  window.addEventListener("DOMContentLoaded", () => {
+    injectCompanyCards();
+    injectAlphaScrollerAndNav();
+
+    // إضافة زر "فريقي" في الإعدادات
+    const setLicBtn = document.querySelector('#settingsModal button[onclick="openLicenseModal(true)"]');
+    if (setLicBtn && !document.getElementById("haronTeamSettingsBtn")) {
+      const tb = document.createElement("button");
+      tb.id = "haronTeamSettingsBtn";
+      tb.type = "button";
+      tb.className = "btn btn-ghost";
+      tb.style.cssText = "margin-bottom:8px;border-color:#A78BFA66;color:#C4B5FD;";
+      tb.textContent = "👥 فريقي (إدارة أعضاء فريق FTTH)";
+      tb.onclick = () => window.openFtthTeamModal();
+      setLicBtn.parentElement.insertBefore(tb, setLicBtn);
+    }
+
+    // ربط doLogin لعزل المشتركين فوراً عند تبديل الصفحة
+    if (typeof window.doLogin === "function") {
+      const origLogin = window.doLogin;
+      window.doLogin = async function (...args) {
+        const nextKey = getActivePortalKey();
+        if (nextKey && nextKey !== lastPortalKey) {
+          lastPortalKey = nextKey;
+          if (typeof window.allSubs !== "undefined") window.allSubs = [];
+          restorePortalSubsCache();
+        }
+        return await origLogin.apply(this, args);
+      };
+    }
+
+    // ربط renderList لحفظ الكاش المعزول وتطبيق تقسيم الصفحات والبطاقات الفورية
+    if (typeof window.renderList === "function") {
+      const origRender = window.renderList;
+      window.renderList = function (...args) {
+        const out = origRender.apply(this, args);
+        if (Array.isArray(window.allSubs) && window.allSubs.length) {
+          syncInstantMetricCards(window.allSubs);
+          savePortalSubsCache(window.allSubs);
+        }
+        applyPaginationToSubsList();
+        return out;
+      };
+    
+
+    }
+
+    // ربط openDetails لإظهار التعديل الفوري داخل تفاصيل مشترك SAS4
+    if (typeof window.openDetails === "function") {
+      const origOpen = window.openDetails;
+      window.openDetails = async function (uid, ...rest) {
+        const out = await origOpen.call(this, uid, ...rest);
+        setTimeout(() => injectInlineSas4EditCard(uid), 400);
+        setTimeout(() => injectInlineSas4EditCard(uid), 1150);
+        return out;
+      };
+    }
+
+    // استعادة فورية لكاش الصفحة الحالية عند فتح الموقع
+    setTimeout(() => {
+      lastPortalKey = getActivePortalKey();
+      restorePortalSubsCache();
+    }, 300);
+  });
+})();
