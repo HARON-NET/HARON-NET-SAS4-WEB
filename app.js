@@ -465,10 +465,7 @@ function renderList() {
     if (fNorm.includes(qNorm)) return true;
     if (isPhoneLike) {
       const fDigits = fNorm.replace(/\D/g, "");
-      if (fDigits) {
-        if (fDigits.includes(qDigits)) return true;
-        if (qDigitsNoZero && fDigits.includes(qDigitsNoZero)) return true;
-      }
+      if (fDigits && (fDigits.includes(qDigits) || (qDigitsNoZero && fDigits.includes(qDigitsNoZero)))) return true;
     }
     return false;
   }
@@ -483,15 +480,9 @@ function renderList() {
     if (isF && selZone && String(s.nas || "").trim() !== selZone) return false;
     if (isF && selFatKey && normalizeFatKeyJS(s.fat || "") !== selFatKey) return false;
     if (!qNorm) return true;
-    const fields = [
-      s.fullName, s.phone, s.username, String(s.id || ""),
-      s.rad ? String(s.rad) : "", s.onuSerial, s.profile,
-      s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration
-    ];
-    return fields.some(fieldMatches);
+    return [s.fullName, s.phone, s.username, String(s.id || ""), s.rad ? String(s.rad) : "", s.onuSerial, s.profile, s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration].some(fieldMatches);
   });
 
-  // ترتيب أبجدي تلقائي من الألف إلى الياء مطابق تماماً للتطبيق
   list.sort((a, b) => {
     const nameA = String(a.fullName || a.username || "").trim();
     const nameB = String(b.fullName || b.username || "").trim();
@@ -507,56 +498,71 @@ function renderList() {
   }
 
   const esc = (typeof escHtml === "function") ? escHtml : (v => String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"));
+  const fmtExp = (raw) => {
+    const m = String(raw || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : (raw ? String(raw).slice(0, 10) : "—");
+  };
+  const calcExpDays = (raw) => {
+    const t = Date.parse(String(raw || "").replace(" ", "T"));
+    if (!Number.isFinite(t)) return 0;
+    return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+  };
+  const fmtFatLines = (rawFat) => {
+    const f = String(rawFat || "").trim();
+    if (!f || f === "—") return `<span style="color:#64748B;font-size:13px">—</span>`;
+    const m = f.match(/^(FAT)\s*[-_:]?\s*(.+)$/i);
+    if (m) return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">FAT</span><span style="font-size:15px;font-weight:900;color:#38BDF8" dir="ltr">${esc(m[2])}</span>`;
+    return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">${esc(f)}</span>`;
+  };
+
   el.innerHTML = list.map(s => {
     const avCls = s.isOnline ? "av-on" : (s.isActive ? "av-act" : "av-exp");
     const stCls = s.isOnline ? "st-on" : (s.isActive ? "st-act" : "st-exp");
     const stTxt = s.isOnline ? "متصل" : (s.isActive ? "فعال" : "منتهي");
-    const dCls = !s.isActive ? "d-exp" : (s.days <= 3 ? "d-warn" : "d-ok");
-    const dTxt = !s.isActive ? "منتهي" : `${s.days} يوم`;
-    const expDate = (s.expiration || "—").slice(0, 10);
+    const expNice = fmtExp(s.expiration);
     const dn = Number(s.dn || 0), up = Number(s.up || 0);
 
-    // عرض رقم الهاتف بدل اليوزر مثل التطبيق تماماً
-    const phoneTxt = String(s.phone || "").trim();
-    const subLineHtml = phoneTxt
-      ? `<div style="font-size:12.5px;color:#34D399;margin-top:2px;font-weight:700" dir="ltr">📞 ${esc(phoneTxt)}</div>`
-      : `<div style="font-size:12px;color:#94A3B8;margin-top:2px" dir="ltr">${esc(s.username || "—")}</div>`;
+    const phoneClean = String(s.phone || "").trim();
+    const phoneHtml = phoneClean
+      ? `<div data-sub-phone="${s.id}" style="font-size:13px;color:#34D399;margin-top:3px;font-weight:700" dir="ltr">📞 ${esc(phoneClean)}</div>`
+      : `<div data-sub-phone="${s.id}" style="font-size:12px;color:#64748B;margin-top:3px" dir="ltr">📞 —</div>`;
 
-    let midCenterHtml = `<span dir="ltr" style="font-weight:700"><span style="color:#38BDF8">↓ ${dn.toFixed(1)}</span> · <span style="color:#4ADE80">↑ ${up.toFixed(1)}</span></span>`;
-    if (isF) {
-      const fatClean = String(s.fat || "").trim();
-      if (fatClean) {
-        midCenterHtml = `<span style="font-size:12px;font-weight:800;color:#38BDF8;background:#0F172A;border:1px solid #1E293B;padding:3px 10px;border-radius:9px" dir="ltr">${esc(fatClean)}</span>`;
-      } else if (s.nas) {
-        midCenterHtml = `<span style="font-size:11.5px;color:#94A3B8">${esc(s.nas)}</span>`;
-      } else {
-        midCenterHtml = `<span style="font-size:11.5px;color:#64748B">FTTH</span>`;
-      }
+    const centerBoxHtml = isF
+      ? `<div class="sub-bento-box" data-sub-fat="${s.id}">${fmtFatLines(s.fat)}</div>`
+      : `<div class="sub-bento-box" dir="ltr"><span style="font-size:12.5px;font-weight:800;color:#38BDF8">↓ ${dn.toFixed(1)}</span><span style="font-size:12px;font-weight:700;color:#4ADE80">↑ ${up.toFixed(1)}</span></div>`;
+
+    let leftBoxHtml = "";
+    if (!s.isActive) {
+      const ed = calcExpDays(s.expiration);
+      leftBoxHtml = `<div class="sub-bento-box"><span style="font-size:13.5px;font-weight:800;color:#F87171">منتهي</span>${ed > 0 ? `<span style="font-size:12.5px;font-weight:800;color:#F87171">${ed} يوم</span>` : ""}</div>`;
+    } else {
+      const col = s.days <= 3 ? "#FBBF24" : "#34D399";
+      leftBoxHtml = `<div class="sub-bento-box"><span style="font-size:12px;font-weight:700;color:${col}">متبقي</span><span style="font-size:14px;font-weight:900;color:${col}">${s.days} يوم</span></div>`;
     }
 
     const debtHtml = Number(s.loan || 0) > 0
-      ? `<span style="font-size:11px;font-weight:800;color:#FBBF24;background:#2A1F0A;padding:2px 8px;border-radius:8px">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
+      ? `<span style="font-size:11.5px;font-weight:800;color:#FBBF24;background:#2A1F0A;padding:2px 9px;border-radius:9px">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
       : "";
 
     return `<div class="sub-card" onclick="openDetails(${s.id})">
       <div class="sub-top">
         <div class="sub-user">
           <div class="avatar ${avCls}">${esc(s.initial || "م")}</div>
-          <div>
-            <div style="font-size:15px;font-weight:800;color:#F8FAFC">${esc(s.fullName || s.username || "—")}</div>
-            ${subLineHtml}
+          <div style="min-width:0">
+            <div style="font-size:15.5px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw">${esc(s.fullName || s.username || "—")}</div>
+            ${phoneHtml}
           </div>
         </div>
         <span class="st-badge ${stCls}">${stTxt}</span>
       </div>
-      <div class="sub-mid">
-        <span class="prof-pill">${esc(s.profile || "—")}</span>
-        ${midCenterHtml}
-        <span class="days-badge ${dCls}">${dTxt}</span>
+      <div class="sub-bento3">
+        <div class="sub-bento-box"><span style="font-size:14px;font-weight:800;color:#38BDF8">${esc(s.profile || "—")}</span></div>
+        ${centerBoxHtml}
+        ${leftBoxHtml}
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid #1E293B;font-size:11.5px;color:#94A3B8">
-        <span>ينتهي ${esc(expDate)}${s.nas ? " · " + esc(s.nas) : ""}</span>
-        <div style="display:flex;align-items:center;gap:6px">${debtHtml}<span style="color:#38BDF8;font-weight:700">التفاصيل ›</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;font-weight:700;color:${s.isActive ? "#94A3B8" : "#F87171"}">
+        <span>ينتهي ${esc(expNice)}</span>
+        <div>${debtHtml}</div>
       </div>
     </div>`;
   }).join("");

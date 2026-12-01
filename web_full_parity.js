@@ -265,7 +265,7 @@
 
   // عند تغيير المنطقة، نصفر الـ FAT المختار ونجلب فاتات المنطقة فوراً
   window.addEventListener("DOMContentLoaded", () => {
-    if (typeof window.setFtthZone === "function") {
+    if (typeof window.setFtthZoneFilter === "function") {
       const origSetZone = window.setFtthZone;
       window.setFtthZone = function (z, ...rest) {
         window.ftthSelectedFat = "";

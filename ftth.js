@@ -546,68 +546,72 @@ function updatePortalBrandBadge() {
 
 function renderFtthChrome() {
   const box = document.getElementById("ftthDashChrome");
+  const zMount = document.getElementById("ftthZonesMount");
   if (!box) return;
-  if (!isFtthMode()) { box.style.display = "none"; return; }
+  if (!isFtthMode()) {
+    box.style.display = "none";
+    if (zMount) zMount.innerHTML = "";
+    return;
+  }
   box.style.display = "block";
-  const ex = ftthLastExtra;
+  const ex = ftthLastExtra || {};
   const badge = (n, col) => n > 0 ? `<span class="ftth-badge" style="background:${col}">${n}</span>` : "";
-  const zonesHtml = (ex.zones && ex.zones.length)
-    ? `<div class="ftth-zones-row">
-        <button type="button" class="ftth-zchip ${!window.ftthSelectedZone ? 'on' : ''}" onclick="setFtthZoneFilter('')">الكل (${allSubs.length})</button>
-        ${ex.zones.map(z => {
-          const cnt = allSubs.filter(s => (s.nas || "") === z.name).length;
-          const active = window.ftthSelectedZone === z.name ? "on" : "";
-          return `<button type="button" class="ftth-zchip ${active}" onclick="setFtthZoneFilter('${z.name.replace(/'/g, "\\'")}')">${escHtml(z.name)}${cnt ? " (" + cnt + ")" : ""}</button>`;
-        }).join("")}
-      </div>`
-    : "";
 
   const _ftthAnyErr = window._ftthLastError || window._ftthMetricsError;
   const errHtml = _ftthAnyErr
     ? `<div style="background:#450A0A;border:1px solid #EF444466;border-radius:12px;padding:10px;margin-bottom:8px;font-size:12px;color:#FCA5A5">
         <div style="font-weight:800;margin-bottom:6px">⚠ ${escHtml(_ftthAnyErr)}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button type="button" class="btn btn-sm btn-amber" onclick="window._ftthLastError='';window._ftthMetricsError='';refreshAll()">إعادة المحاولة</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="logout();location.reload()">تسجيل الدخول مجدداً</button>
+          <button type="button" class="btn btn-sm btn-amber" onclick="window._ftthLastError='';window._ftthMetricsError='';refreshAll()">↻ إعادة المحاولة</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="logout();location.reload()">تسجيل الخروج</button>
         </div>
       </div>`
     : "";
+
+  const openT = Number(ex.openTasks || 0);
+  const doneT = Number(ex.completedTasks || 0);
+  const openR = Number(ex.openRequests || 0);
+  const comm = Math.round(Number(ex.commission || 0)).toLocaleString("en-US");
+
   box.innerHTML = errHtml + `
-    <div class="ftth-hero-strip">
-      <div>
-        <div style="font-size:13px;font-weight:800;color:#F8FAFC">${escHtml(ex.partnerName || "بوابة وكيل FTTH")}</div>
-        <div style="font-size:11px;color:#94A3B8;margin-top:2px">إيرادات الشهر: <b style="color:#4ADE80" dir="ltr">${fmtIqdNum(ex.monthlyRevenue, ex.currency)}</b> • الائتمان المتبقي: <b style="color:#38BDF8" dir="ltr">${fmtIqdNum(ex.remainingCredit, ex.currency)}</b></div>
-      </div>
-      <span style="font-size:11px;background:#064E3B;color:#34D399;border:1px solid #10B98155;padding:3px 8px;border-radius:99px;font-weight:700">FTTH</span>
+    <div class="ftth-info-strip">المهام المفتوحة: <b>${openT}</b> (مكتملة ${doneT}) · الطلبات: <b>${openR}</b> · العمولة: <b dir="ltr">${comm} IQD</b></div>
+    <div class="ftth-pills-row">
+      <button type="button" class="ftth-act-pill" onclick="openFtthOnboardingModal()"><span>＋</span><span>إضافة مشترك</span></button>
+      <button type="button" class="ftth-act-pill" onclick="openFtthTasksModal()"><span>🔧</span><span>مهام التوصيل</span>${badge(openT, "#0284C7")}</button>
+      <button type="button" class="ftth-act-pill" onclick="openFtthTicketsModal()"><span>🎫</span><span>التذاكر</span></button>
+      <button type="button" class="ftth-act-pill" onclick="openFtthRequestsModal()"><span>📋</span><span>الطلبات</span>${badge(openR, "#9333EA")}</button>
+      <button type="button" class="ftth-act-pill" onclick="openFtthWalletModal()"><span>💳</span><span>المحفظة</span></button>
+      <button type="button" class="ftth-act-pill" onclick="openFtthNotifModal()"><span>🔔</span><span>الإشعارات</span>${badge(ex.unreadNotif, "#E11D48")}</button>
+      <button type="button" class="ftth-act-pill" onclick="if(window.openFtthTeamModal)openFtthTeamModal()"><span>👥</span><span>فريقي</span></button>
     </div>
-    <div class="ftth-tiles-grid">
-      <button type="button" class="ftth-tile" style="border-color:#10B98155" onclick="openFtthOnboardingModal()">
-        <span class="ftth-tile-ic" style="color:#34D399">＋</span><span>مشترك جديد</span>
-      </button>
-      <button type="button" class="ftth-tile" style="border-color:#38BDF855" onclick="openFtthTasksModal()">
-        ${badge(ex.openTasks, "#0284C7")}<span class="ftth-tile-ic" style="color:#38BDF8">⚙</span><span>مهام الربط</span>
-      </button>
-      <button type="button" class="ftth-tile" style="border-color:#F59E0B55" onclick="openFtthTicketsModal()">
-        <span class="ftth-tile-ic" style="color:#FBBF24">🎫</span><span>التذاكر</span>
-      </button>
-      <button type="button" class="ftth-tile" style="border-color:#A855F755" onclick="openFtthRequestsModal()">
-        ${badge(ex.openRequests, "#9333EA")}<span class="ftth-tile-ic" style="color:#C084FC">📋</span><span>الطلبات</span>
-      </button>
-      <button type="button" class="ftth-tile" style="border-color:#22C55E55" onclick="openFtthWalletModal()">
-        <span class="ftth-tile-ic" style="color:#4ADE80">💳</span><span>المحفظة</span>
-      </button>
-      <button type="button" class="ftth-tile" style="border-color:#F43F5E55" onclick="openFtthNotifModal()">
-        ${badge(ex.unreadNotif, "#E11D48")}<span class="ftth-tile-ic" style="color:#FB7185">🔔</span><span>الإشعارات</span>
-      </button>
-    </div>
-    ${zonesHtml}
   `;
+
+  if (zMount) {
+    const zones = Array.isArray(ex.zones) ? ex.zones : [];
+    if (zones.length) {
+      const totalCnt = Array.isArray(allSubs) ? allSubs.length : 0;
+      zMount.innerHTML = `<div class="ftth-zones-row" style="margin:6px 0 4px">
+        <button type="button" class="ftth-zchip ${!window.ftthSelectedZone ? 'on' : ''}" onclick="setFtthZoneFilter('')">كل المناطق (${totalCnt})</button>
+        ${zones.map(z => {
+          const cnt = allSubs.filter(s => (s.nas || "") === z.name).length;
+          const active = window.ftthSelectedZone === z.name ? "on" : "";
+          return `<button type="button" class="ftth-zchip ${active}" onclick="setFtthZoneFilter('${escHtml(z.name)}')">${escHtml(z.name)} (${cnt})</button>`;
+        }).join("")}
+      </div>`;
+    } else {
+      zMount.innerHTML = "";
+    }
+  }
 }
 
 function setFtthZoneFilter(zName) {
   window.ftthSelectedZone = zName || "";
+  window.ftthSelectedFat = "";
   renderFtthChrome();
   if (typeof renderList === "function") renderList();
+  if (typeof window.ftthEnsureOfficialFats === "function") window.ftthEnsureOfficialFats(window.ftthSelectedZone);
+  if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
+  if (typeof window.ftthStartMetaIndexer === "function") window.ftthStartMetaIndexer();
 }
 
 window._ftthMetricsError = "";
@@ -944,7 +948,9 @@ async function ftthLoadSubs(silent = false) {
 
   if (out.length > 0) window._ftthLastError = "";
   allSubs = out;
+  window.ftthHydrateCachedMeta();
   ftthSyncMetricsFromSubs(out);
+  setTimeout(() => { if(window.ftthEnsureOfficialFats) window.ftthEnsureOfficialFats(''); if(window.ftthStartMetaIndexer) window.ftthStartMetaIndexer(); }, 250);
   renderFtthChrome();
   renderList();
 

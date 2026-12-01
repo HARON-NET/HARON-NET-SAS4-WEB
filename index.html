@@ -142,6 +142,20 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 .bento-tri-div{width:1px;height:28px;background:#1E293B}
 .bento-form-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#38BDF8;margin-bottom:9px}
 
+
+/* EXACT ANDROID UI PARITY */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 8px}
+.top-pages-btn{background:#111827;color:#38BDF8;border:1px solid #243044;border-radius:14px;padding:7px 14px;font-size:13px;font-weight:800;cursor:pointer}
+.app-status-strip{display:flex;align-items:center;justify-content:center;gap:6px;background:#0F141E;border:1px solid #1E293B;border-radius:14px;padding:9px 12px;margin-bottom:8px;font-size:12.5px;color:#CBD5E1;cursor:pointer}
+.ftth-info-strip{background:#0F141E;border:1px solid #1E293B;border-radius:14px;padding:9px 12px;margin-bottom:8px;font-size:12px;color:#CBD5E1;text-align:center}
+.ftth-pills-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ftth-pills-row::-webkit-scrollbar{display:none}
+.ftth-act-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:#111827;border:1px solid #1F2937;color:#F1F5F9;border-radius:18px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;position:relative}
+.ftth-act-pill .ftth-badge{position:static;margin-right:2px;font-size:10.5px;padding:1px 6px;border-radius:99px}
+.sub-bento3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:11px}
+.sub-bento-box{background:#161D29;border:1px solid #1F293B;border-radius:14px;padding:12px 6px;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px}
+.sub-card{background:#0F1520;border:1px solid #1E293B;border-radius:20px;padding:14px;margin-bottom:10px}
+
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -190,22 +204,21 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   <!-- Main Dashboard View -->
   <div id="appView" style="display:none">
         <div class="topbar">
-      <div>
-        <div class="brand-row">
-          <span class="brand-title">HARON NET • SAS4</span>
-          <span id="livePill" class="live-pill" onclick="toggleLive()">● مباشر</span>
-        </div>
-        <div class="bal-line">الرصيد: <b id="mBalance" dir="ltr" style="color:#38BDF8">—</b> &nbsp;•&nbsp; <b id="mPoints" style="color:#FBBF24">—</b> <span id="mPointsUnit">نقطة</span></div>
-      </div>
-      <div class="icon-grp">
-        <button id="fsBtn" type="button" class="icon-btn" title="ملء الشاشة" onclick="toggleFullScreen()">⛶</button>
-        <button type="button" class="icon-btn" title="تحديث" onclick="refreshAll()">↻</button>
-        <button type="button" class="icon-btn" title="سجل التفعيلات" onclick="openHistory()">💰</button>
+      <div class="brand-title" style="font-size:17px;font-weight:900;letter-spacing:.3px">HARON NET • SAS4</div>
+      <div class="icon-grp" style="gap:6px">
+        <button type="button" class="top-pages-btn" onclick="openPagesSwitcherModal()">الصفحات</button>
+        <button type="button" class="icon-btn" title="السجل" onclick="openHistory()">≡</button>
         <button type="button" class="icon-btn" title="الضبط" onclick="openSettingsModal()">⚙️</button>
+        <button type="button" class="icon-btn" title="تحديث" onclick="refreshAll()">↻</button>
       </div>
     </div>
-
-
+    <div class="app-status-strip" onclick="toggleLive()">
+      <span id="livePill" style="color:#4ADE80;font-weight:800">● مباشر</span>
+      <span style="color:#475569">·</span>
+      <span>الرصيد: <b id="mBalance" dir="ltr" style="color:#E2E8F0">—</b></span>
+      <span style="color:#475569">·</span>
+      <span id="mPointsWrap"><b id="mPoints">0</b> نقطة</span>
+    </div>
     <!-- 6 Stats Cards -->
     <div class="grid6">
       <div id="fc-all" class="stat-card" onclick="setFilter('all')"><b id="mTotal" style="color:#F8FAFC">—</b><small>الإجمالي</small></div>
@@ -230,6 +243,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     </div>
 
     <!-- Permanent Smart Search Bar (Android Parity) -->
+    <div id="ftthZonesMount"></div>
     <div id="haronFatBarMount"></div>
     <div id="searchWrap" style="position:relative;margin:8px 0 10px">
       <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="🔍 ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:11px 14px 11px 36px;border-radius:14px;background:#111827;border:1px solid #1E293B;color:#F8FAFC;font-size:13.5px">
@@ -408,7 +422,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261201c", "app.js?v=20261201c", "license.js", "details.js"];
+  const files = ["ftth.js?v=20261201e", "app.js?v=20261201e", "license.js", "details.js"];
   let idx = 0;
 
   function loadNext() {
@@ -454,10 +468,10 @@ function toggleFullScreen() {
   </script>
   
   <script src="./web_upgrades.js?v=20261201"></script>
-  <script src="./web_full_parity.js?v=20261201c"></script>
-  <script src="./web_sas_actions.js?v=20261201c"></script>
-  <script src="./web_atomic_cache.js?v=20261201c"></script>
-  <script src="./web_debts_sync.js?v=20261201c"></script>
+  <script src="./web_full_parity.js?v=20261201e"></script>
+  <script src="./web_sas_actions.js?v=20261201e"></script>
+  <script src="./web_atomic_cache.js?v=20261201e"></script>
+  <script src="./web_debts_sync.js?v=20261201e"></script>
 </body>
 </html>
 
