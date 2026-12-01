@@ -539,7 +539,7 @@ function updatePortalBrandBadge() {
   const ptsUnit = document.getElementById("mPointsUnit");
   const debtPill = document.getElementById("sortDebtPill");
   if (chrome) chrome.style.display = isF ? "block" : "none";
-  if (debt) debt.style.display = isF ? "none" : "flex";
+  if (debt) debt.style.display = "flex";
   if (ptsUnit) ptsUnit.style.display = isF ? "none" : "inline";
   if (debtPill) debtPill.style.display = isF ? "none" : "";
 }
@@ -547,6 +547,8 @@ function updatePortalBrandBadge() {
 function renderFtthChrome() {
   const box = document.getElementById("ftthDashChrome");
   const zMount = document.getElementById("ftthZonesMount");
+  const debtEl = document.getElementById("debtCard");
+  if (debtEl) debtEl.style.display = "flex";
   if (!box) return;
   if (!isFtthMode()) {
     box.style.display = "none";
@@ -572,9 +574,17 @@ function renderFtthChrome() {
   const doneT = Number(ex.completedTasks || 0);
   const openR = Number(ex.openRequests || 0);
   const comm = Math.round(Number(ex.commission || 0)).toLocaleString("en-US");
+  const rev = Math.round(Number(ex.monthRevenue || 0)).toLocaleString("en-US");
+  const pName = ex.partnerName || "بوابة وكيل FTTH";
 
   box.innerHTML = errHtml + `
-    <div class="ftth-info-strip">المهام المفتوحة: <b>${openT}</b> (مكتملة ${doneT}) · الطلبات: <b>${openR}</b> · العمولة: <b dir="ltr">${comm} IQD</b></div>
+    <div class="ftth-info-strip" style="text-align:right;padding:10px 12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <span style="font-size:13px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🌐 ${escHtml(pName)}</span>
+        <span style="flex:0 0 auto;font-size:11.5px;font-weight:800;background:#064E3B;color:#34D399;border:1px solid #10B98155;padding:3px 9px;border-radius:99px" dir="ltr">إيراد الشهر: ${rev} IQD</span>
+      </div>
+      <div style="font-size:11.5px;color:#94A3B8;text-align:center">المهام المفتوحة: <b style="color:#E2E8F0">${openT}</b> (مكتملة ${doneT}) · الطلبات: <b style="color:#E2E8F0">${openR}</b> · العمولة: <b style="color:#E2E8F0" dir="ltr">${comm} IQD</b></div>
+    </div>
     <div class="ftth-pills-row">
       <button type="button" class="ftth-act-pill" onclick="openFtthOnboardingModal()"><span>＋</span><span>إضافة مشترك</span></button>
       <button type="button" class="ftth-act-pill" onclick="openFtthTasksModal()"><span>🔧</span><span>مهام التوصيل</span>${badge(openT, "#0284C7")}</button>
@@ -582,20 +592,28 @@ function renderFtthChrome() {
       <button type="button" class="ftth-act-pill" onclick="openFtthRequestsModal()"><span>📋</span><span>الطلبات</span>${badge(openR, "#9333EA")}</button>
       <button type="button" class="ftth-act-pill" onclick="openFtthWalletModal()"><span>💳</span><span>المحفظة</span></button>
       <button type="button" class="ftth-act-pill" onclick="openFtthNotifModal()"><span>🔔</span><span>الإشعارات</span>${badge(ex.unreadNotif, "#E11D48")}</button>
+      <button type="button" class="ftth-act-pill" onclick="if(typeof openFtthBundlesModal==='function')openFtthBundlesModal();else if(typeof openFtthOnboardingModal==='function')openFtthOnboardingModal()"><span>⚡</span><span>باقات FTTH</span></button>
       <button type="button" class="ftth-act-pill" onclick="if(window.openFtthTeamModal)openFtthTeamModal()"><span>👥</span><span>فريقي</span></button>
     </div>
   `;
 
   if (zMount) {
-    const zones = Array.isArray(ex.zones) ? ex.zones : [];
-    if (zones.length) {
+    const zCounts = new Map();
+    if (Array.isArray(ex.zones)) ex.zones.forEach(z => { if (z?.name) zCounts.set(z.name, 0); });
+    if (Array.isArray(allSubs)) {
+      allSubs.forEach(s => {
+        const zn = String(s.nas || "").trim();
+        if (zn) zCounts.set(zn, (zCounts.get(zn) || 0) + 1);
+      });
+    }
+    const sortedZones = Array.from(zCounts.entries()).sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]));
+    if (sortedZones.length) {
       const totalCnt = Array.isArray(allSubs) ? allSubs.length : 0;
       zMount.innerHTML = `<div class="ftth-zones-row" style="margin:6px 0 4px">
         <button type="button" class="ftth-zchip ${!window.ftthSelectedZone ? 'on' : ''}" onclick="setFtthZoneFilter('')">كل المناطق (${totalCnt})</button>
-        ${zones.map(z => {
-          const cnt = allSubs.filter(s => (s.nas || "") === z.name).length;
-          const active = window.ftthSelectedZone === z.name ? "on" : "";
-          return `<button type="button" class="ftth-zchip ${active}" onclick="setFtthZoneFilter('${escHtml(z.name)}')">${escHtml(z.name)} (${cnt})</button>`;
+        ${sortedZones.map(([zName, cnt]) => {
+          const active = window.ftthSelectedZone === zName ? "on" : "";
+          return `<button type="button" class="ftth-zchip ${active}" onclick="setFtthZoneFilter('${escHtml(zName)}')">${escHtml(zName)} (${cnt})</button>`;
         }).join("")}
       </div>`;
     } else {
@@ -712,7 +730,7 @@ async function ftthLoadMetrics() {
       const bEl = document.getElementById("mBalance");
       const pEl = document.getElementById("mPoints");
       if (bEl) bEl.textContent = fmtIqdNum(bal, cur);
-      if (pEl) pEl.textContent = comm.toLocaleString("en-US") + " عمولة";
+      if (pEl) pEl.textContent = "0";
     } else if (!accId) {
       const bEl = document.getElementById("mBalance");
       if (bEl && bEl.textContent.trim() === "—") bEl.textContent = "—";
@@ -974,8 +992,8 @@ async function ftthLoadSubs(silent = false) {
           }
           return "";
         };
-        const cPhone = _pkC(c, ["mobile","phoneNumber","phone","primaryPhone","contactNumber","mobileNumber"]);
-        const cFat = _pkC(c.deviceDetails, ["fat","fatInfo","fatName","fatCode"]) || _pkC(c, ["fat","fatInfo","fatName","fatCode"]) || _pkC(c.address, ["fat","fatInfo","fatName"]);
+        const cPhone = (typeof ftthExtractPhoneDeep === "function" ? ftthExtractPhoneDeep(c) : "") || _pkC(c, ["mobile","phoneNumber","phone","primaryPhone","contactNumber","mobileNumber"]);
+        const cFat = (typeof ftthExtractFatDeep === "function" ? ftthExtractFatDeep(c) : "") || _pkC(c.deviceDetails, ["fat","fatInfo","fatName","fatCode"]) || _pkC(c, ["fat","fatInfo","fatName","fatCode"]);
         const cAddr = _pkC(c, ["address","addressText","location"]);
         if (seenCust.has(cid)) {
           const ex = allSubs.find(x => Number(x.id) === cid);
@@ -1000,7 +1018,7 @@ async function ftthLoadSubs(silent = false) {
         });
         added++;
       });
-      if (added > 0) { renderFtthChrome(); renderList(); }
+      if (added > 0) { if (window.ftthHydrateCachedMeta) window.ftthHydrateCachedMeta(); renderFtthChrome(); renderList(); if (window.__haronRefreshFatBar) window.__haronRefreshFatBar(); } if (window.ftthStartMetaIndexer) window.ftthStartMetaIndexer();
     }).catch(() => {});
 }
 function openFtthSheet(title, subtitle, bodyHtml) {
@@ -2676,21 +2694,90 @@ function ftthSaveMetaMap(map) {
   if (!k) return;
   try { localStorage.setItem(k, JSON.stringify(map)); } catch {}
 }
-function ftthExtractPhoneDeep(obj) {
-  if (!obj || typeof obj !== "object") return "";
-  const m = obj.model || obj.data || obj;
-  const keys = ["primaryPhone","phoneNumber","mobile","phone","contactNumber","mobileNumber","secondaryPhone","telephone"];
-  for (const src of [m, m.customer, m.contact, m.profile, obj]) {
-    if (!src || typeof src !== "object") continue;
-    for (const k of keys) {
-      const v = src[k];
-      if (!v) continue;
-      const s = typeof v === "string" ? v : (v.value || v.number || v.phoneNumber || v.displayValue || "");
-      const clean = String(s).trim();
-      if (clean && clean !== "—" && clean !== "null" && /\d{7,}/.test(clean)) return clean;
-    }
+function ftthExtractPhoneDeep(root) {
+  if (!root || typeof root !== "object") return "";
+  const keysPriority = [
+    "mobile", "primaryPhone", "phoneNumber", "phone",
+    "mobileNumber", "contactNumber", "contactPhone",
+    "secondaryPhone", "altPhone", "whatsapp", "telephone"
+  ];
+  function cleanPhone(raw) {
+    if (raw == null) return "";
+    const s = String(raw).trim();
+    if (!s || s.toLowerCase() === "null" || s === "—" || s === "0") return "";
+    const digits = s.replace(/\D/g, "");
+    return digits.length >= 7 ? s : "";
   }
-  return "";
+  function checkObj(o) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return "";
+    for (const k of keysPriority) {
+      const v = o[k];
+      if (v == null) continue;
+      if (typeof v === "object" && !Array.isArray(v)) {
+        const nested = cleanPhone(v.value ?? v.number ?? v.phoneNumber ?? v.displayValue ?? v.mobile);
+        if (nested) return nested;
+      } else if (typeof v !== "object") {
+        const c = cleanPhone(v);
+        if (c) return c;
+      }
+    }
+    return "";
+  }
+  function scanDeep(node, depth) {
+    if (node == null || depth > 4) return "";
+    if (Array.isArray(node)) {
+      const lim = Math.min(node.length, 12);
+      for (let i = 0; i < lim; i++) {
+        const r = scanDeep(node[i], depth + 1);
+        if (r) return r;
+      }
+      return "";
+    }
+    if (typeof node === "object") {
+      const direct = checkObj(node);
+      if (direct) return direct;
+      for (const [k, v] of Object.entries(node)) {
+        if (v == null) continue;
+        const kl = k.toLowerCase();
+        if (typeof v === "string" && (kl.includes("phone") || kl.includes("mobile") || kl.includes("contact") || kl.includes("tel") || kl.includes("whatsapp"))) {
+          const c = cleanPhone(v);
+          if (c) return c;
+        } else if (typeof v === "object") {
+          const r = scanDeep(v, depth + 1);
+          if (r) return r;
+        }
+      }
+    }
+    return "";
+  }
+  const m = root.model || root.data;
+  if (m && typeof m === "object") {
+    const p1 = scanDeep(m, 0);
+    if (p1) return p1;
+  }
+  return scanDeep(root, 0);
+}
+
+function ftthExtractFatDeep(root) {
+  if (!root || typeof root !== "object") return "";
+  const fatKeys = ["fat", "fatInfo", "fatName", "fatCode"];
+  function scan(node, depth) {
+    if (!node || typeof node !== "object" || depth > 3) return "";
+    for (const k of fatKeys) {
+      const v = node[k];
+      if (!v) continue;
+      const s = typeof v === "string" ? v.trim() : String(v.displayValue || v.name || v.code || "").trim();
+      if (s && s !== "—" && s.toLowerCase() !== "null") return s;
+    }
+    for (const subK of ["model", "data", "deviceDetails", "device", "networkElement", "networkElements", "address"]) {
+      if (node[subK] && typeof node[subK] === "object") {
+        const r = scan(node[subK], depth + 1);
+        if (r) return r;
+      }
+    }
+    return "";
+  }
+  return scan(root, 0);
 }
 
 window.ftthHydrateCachedMeta = function () {
@@ -2704,42 +2791,22 @@ window.ftthHydrateCachedMeta = function () {
   }
 };
 
+window._ftthIndexingActive = false;
+window._ftthIndexingPortal = "";
+
 window.ftthStartMetaIndexer = async function () {
   if (!isFtthMode() || !Array.isArray(allSubs) || !allSubs.length) return;
   window.ftthHydrateCachedMeta();
+  const portalKey = ftthMetaStoreKey();
+  if (window._ftthIndexingActive && window._ftthIndexingPortal === portalKey) return;
+
   const myGen = ++window._ftthMetaIndexGen;
+  window._ftthIndexingActive = true;
+  window._ftthIndexingPortal = portalKey;
+
   const map = ftthLoadMetaMap();
-  const selZone = (window.ftthSelectedZone || "").trim();
-  const filt = typeof currentFilter !== "undefined" ? currentFilter : "online";
-
-  // ترتيب الأولوية: الظاهرون حالياً على الشاشة (أ ← ي) أولاً ليظهروا خلال ثانية واحدة
   const coll = (typeof Intl !== "undefined" && Intl.Collator) ? new Intl.Collator("ar", { sensitivity: "base", numeric: true }) : null;
-  const matchesCurView = (s) => {
-    if (selZone && String(s.nas || "").trim() !== selZone) return false;
-    if (filt === "online") return !!s.isOnline;
-    if (filt === "offline") return !!(s.isActive && !s.isOnline);
-    if (filt === "active") return !!s.isActive;
-    if (filt === "expired") return !s.isActive;
-    if (filt === "expiring") return !!(s.isActive && s.days <= 3);
-    if (filt === "debts") return Number(s.loan || 0) > 0;
-    return true;
-  };
 
-  const missing = allSubs.filter(s => (!selZone || String(s.nas || "").trim() === selZone) && (!s.fat || !s.phone));
-  if (!missing.length) {
-    if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
-    return;
-  }
-  missing.sort((a, b) => {
-    const va = matchesCurView(a) ? 0 : 1;
-    const vb = matchesCurView(b) ? 0 : 1;
-    if (va !== vb) return va - vb;
-    const na = String(a.fullName || a.username || "").trim();
-    const nb = String(b.fullName || b.username || "").trim();
-    return coll ? coll.compare(na, nb) : na.localeCompare(nb, "ar");
-  });
-
-  let idx = 0, doneCount = 0;
   const updateCardDom = (s) => {
     const pEl = document.querySelector(`[data-sub-phone="${s.id}"]`);
     if (pEl && s.phone) { pEl.style.color = "#34D399"; pEl.style.fontWeight = "700"; pEl.textContent = "📞 " + s.phone; }
@@ -2752,51 +2819,131 @@ window.ftthStartMetaIndexer = async function () {
     }
   };
 
-  async function worker() {
-    while (idx < missing.length && myGen === window._ftthMetaIndexGen) {
-      const s = missing[idx++];
-      const sid = String(s.id);
-      const entry = map[sid] || {};
-      let changed = false;
+  try {
+    const missing = allSubs.filter(s => !s.fat || !s.phone);
+    if (!missing.length) {
+      if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
+      return;
+    }
 
-      const fetchFatTask = async () => {
-        if (s.fat) return;
-        let subId = String(s.ftthSubId || (typeof ftthSubIdMap !== "undefined" && ftthSubIdMap[s.id]) || s.rad || "").trim();
-        if (!subId) {
-          const rs = await ftthApiGet(`customers/subscriptions?customerId=${encodeURIComponent(sid)}`).catch(() => null);
-          const it = rs?.ok && rs.json?.items?.[0];
-          if (it?.self?.id) { subId = String(it.self.id); s.ftthSubId = subId; }
+    const selZone = (window.ftthSelectedZone || "").trim();
+    const filt = typeof currentFilter !== "undefined" ? currentFilter : "online";
+    const isVisibleNow = (s) => {
+      if (selZone && String(s.nas || "").trim() !== selZone) return false;
+      if (filt === "online") return !!s.isOnline;
+      if (filt === "offline") return !!(s.isActive && !s.isOnline);
+      if (filt === "active") return !!s.isActive;
+      if (filt === "expired") return !s.isActive;
+      if (filt === "expiring") return !!(s.isActive && s.days <= 3);
+      return true;
+    };
+    missing.sort((a, b) => {
+      const va = isVisibleNow(a) ? 0 : 1;
+      const vb = isVisibleNow(b) ? 0 : 1;
+      if (va !== vb) return va - vb;
+      const na = String(a.fullName || a.username || "").trim();
+      const nb = String(b.fullName || b.username || "").trim();
+      return coll ? coll.compare(na, nb) : na.localeCompare(nb, "ar");
+    });
+
+    let idx = 0, doneCount = 0;
+    async function worker() {
+      while (idx < missing.length && myGen === window._ftthMetaIndexGen) {
+        const s = missing[idx++];
+        const sid = String(s.id);
+        const entry = map[sid] || {};
+        let changed = false;
+
+        const fetchPhoneAndFallbackFat = async () => {
+          if (s.phone) return;
+          const rc = await ftthApiGet(`customers/${encodeURIComponent(sid)}`).catch(() => null);
+          if (rc && rc.ok && rc.json) {
+            const ph = ftthExtractPhoneDeep(rc.json);
+            if (ph) { s.phone = ph; entry.p = ph; changed = true; }
+            if (!s.fat) {
+              const cf = ftthExtractFatDeep(rc.json);
+              if (cf) { s.fat = cf; entry.f = cf; changed = true; }
+            }
+          }
+        };
+
+        const fetchFatTask = async () => {
+          if (s.fat) return;
+          let subId = String(s.ftthSubId || (typeof ftthSubIdMap !== "undefined" && ftthSubIdMap[s.id]) || s.rad || "").trim();
+          if (!subId) {
+            const rs = await ftthApiGet(`customers/subscriptions?customerId=${encodeURIComponent(sid)}`).catch(() => null);
+            const it = rs?.ok && (rs.json?.items?.[0] || rs.json?.model?.items?.[0]);
+            if (it?.self?.id) { subId = String(it.self.id); s.ftthSubId = subId; }
+            if (it && !s.fat) {
+              const sf = ftthExtractFatDeep(it);
+              if (sf) { s.fat = sf; entry.f = sf; changed = true; return; }
+            }
+          }
+          if (subId) {
+            const rd = await ftthApiGet(`subscriptions/${encodeURIComponent(subId)}/device`).catch(() => null);
+            if (rd && rd.ok && rd.json) {
+              const fn = ftthExtractFatDeep(rd.json);
+              if (fn) { s.fat = fn; entry.f = fn; changed = true; }
+            }
+          }
+        };
+
+        await Promise.all([fetchPhoneAndFallbackFat(), fetchFatTask()]);
+        if (changed) {
+          map[sid] = entry;
+          updateCardDom(s);
         }
-        if (subId) {
-          const rd = await ftthApiGet(`subscriptions/${encodeURIComponent(subId)}/device`).catch(() => null);
-          const m = rd?.ok && (rd.json?.model || rd.json);
-          const fn = String(m?.fat?.displayValue || m?.fat?.name || m?.fatName || "").trim();
-          if (fn && fn !== "—" && fn !== "null") { s.fat = fn; entry.f = fn; changed = true; }
+        doneCount++;
+        if (doneCount % 8 === 0 || doneCount === missing.length) {
+          ftthSaveMetaMap(map);
+          if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
         }
-      };
-
-      const fetchPhoneTask = async () => {
-        if (s.phone) return;
-        const rc = await ftthApiGet(`customers/${encodeURIComponent(sid)}`).catch(() => null);
-        const ph = rc?.ok ? ftthExtractPhoneDeep(rc.json) : "";
-        if (ph) { s.phone = ph; entry.p = ph; changed = true; }
-      };
-
-      await Promise.all([fetchFatTask(), fetchPhoneTask()]);
-
-      if (changed) {
-        map[sid] = entry;
-        updateCardDom(s);
-      }
-      doneCount++;
-      if (doneCount % 6 === 0 || doneCount === missing.length) {
-        ftthSaveMetaMap(map);
-        if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
       }
     }
+
+    await Promise.all(Array.from({ length: 8 }, () => worker()));
+    ftthSaveMetaMap(map);
+    if (window.HaronAtomicCache?.saveNow) window.HaronAtomicCache.saveNow();
+  } finally {
+    if (myGen === window._ftthMetaIndexGen) {
+      window._ftthIndexingActive = false;
+      if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
+    }
   }
-  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
-  ftthSaveMetaMap(map);
-  if (typeof window.__haronRefreshFatBar === "function") window.__haronRefreshFatBar();
 };
 
+
+window.openPagesSwitcherModal = function () {
+  let m = document.getElementById("haronPagesModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronPagesModal";
+    m.className = "modal-bg";
+    m.style.zIndex = "95";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+  const pages = (typeof getSavedPages === "function") ? getSavedPages() : JSON.parse(localStorage.getItem("sas4_saved_pages") || "[]");
+  const curUser = (localStorage.getItem("sas4_user") || "").toLowerCase();
+  m.innerHTML = `<div class="card" style="width:min(95vw,440px);max-height:82vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <b style="font-size:16px;color:#F8FAFC">📑 الصفحات المحفوظة</b>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronPagesModal').style.display='none'">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+      ${pages.length ? pages.map(pg => {
+        const isCur = String(pg.username || "").toLowerCase() === curUser;
+        const badge = pg.portalType === "ftth" ? `<span style="font-size:10.5px;background:#064E3B;color:#34D399;padding:2px 7px;border-radius:7px">FTTH</span>` : `<span style="font-size:10.5px;background:#0C2D48;color:#38BDF8;padding:2px 7px;border-radius:7px">SAS4</span>`;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#111827;border:1px solid ${isCur ? "#38BDF8" : "#1E293B"};border-radius:14px">
+          <div style="flex:1;cursor:pointer" onclick="document.getElementById('haronPagesModal').style.display='none';if(typeof switchToSavedPage==='function')switchToSavedPage('${escHtml(pg.id)}')">
+            <div style="display:flex;align-items:center;gap:6px"><b style="color:#F8FAFC;font-size:14px">${escHtml(pg.label || pg.username)}</b>${badge}</div>
+            <div dir="ltr" style="font-size:11.5px;color:#94A3B8;margin-top:2px">${escHtml(pg.username)}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" style="width:auto;color:#F87171;border-color:#EF444444" onclick="if(typeof deleteSavedPage==='function')deleteSavedPage('${escHtml(pg.id)}');openPagesSwitcherModal()">🗑️</button>
+        </div>`;
+      }).join("") : `<div style="text-align:center;color:#94A3B8;padding:14px">لا توجد صفحات محفوظة بعد</div>`}
+    </div>
+    <button type="button" class="btn" style="background:#38BDF8;color:#04131D;font-weight:800" onclick="document.getElementById('haronPagesModal').style.display='none';if(typeof logout==='function')logout()">＋ إضافة / دخول صفحة جديدة</button>
+  </div>`;
+  m.style.display = "flex";
+};

@@ -24,8 +24,9 @@
       total: g("mTotal"),
       online: g("mOnline"),
       offline: g("mOffline"),
+      active: g("mActive"),
       expired: g("mExpired"),
-      soon: g("mSoon"),
+      expiring: g("mExpiring"),
     };
   }
 
@@ -38,26 +39,27 @@
     s("mTotal", m.total);
     s("mOnline", m.online);
     s("mOffline", m.offline);
+    s("mActive", m.active);
     s("mExpired", m.expired);
-    s("mSoon", m.soon);
+    s("mExpiring", m.expiring ?? m.soon);
   }
 
   function computeMetrics(subs) {
     if (!Array.isArray(subs) || !subs.length) return null;
-    let online = 0, offline = 0, expired = 0, soon = 0;
-    const now = Date.now();
+    let online = 0, offline = 0, active = 0, expired = 0, expiring = 0;
     for (const u of subs) {
-      const isExp = Boolean(u.expired || u.isExpired || String(u.status || "").toLowerCase() === "expired");
+      const isAct = (u.isActive !== undefined) ? Boolean(u.isActive) : !(u.expired || u.isExpired);
       const isOn = Boolean(u.isOnline || u.online);
-      if (isExp) expired++;
-      else if (isOn) online++;
-      else offline++;
-      if (!isExp && u.expiration) {
-        const t = Date.parse(String(u.expiration).replace(" ", "T"));
-        if (Number.isFinite(t) && t > now && (t - now) <= 3 * 86400000) soon++;
+      if (isOn) online++;
+      if (isAct) {
+        active++;
+        if (!isOn) offline++;
+        if (Number(u.days || 0) <= 3) expiring++;
+      } else {
+        expired++;
       }
     }
-    return { total: subs.length, online, offline, expired, soon };
+    return { total: subs.length, online, offline, active, expired, expiring };
   }
 
   function saveAtomicSnapshot(portalKey, subs, metricsOverride = null) {
@@ -98,7 +100,7 @@
 
   function clearUiForPageSwitch() {
     if (typeof window.allSubs !== "undefined") window.allSubs = [];
-    paintMetricsToDom({ total: "0", online: "0", offline: "0", expired: "0", soon: "0" });
+    paintMetricsToDom({ total: "0", online: "0", offline: "0", active: "0", expired: "0", expiring: "0" });
     const listEl = document.getElementById("subsList");
     if (listEl) listEl.innerHTML = `<div style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل الصفحة...</div>`;
   }

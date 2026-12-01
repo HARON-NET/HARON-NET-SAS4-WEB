@@ -249,7 +249,8 @@
     }
 
     const activeKey = normFatKey(window.ftthSelectedFat || "");
-    const allLabel = entries.length ? `كل الـ FAT (${entries.length} فات · ${totalWithFat})` : "⏳ جاري جلب الفاتات...";
+    const idxProg = (window._ftthIndexingActive && totalWithFat < scoped.length) ? `${totalWithFat}/${scoped.length}` : `${totalWithFat}`;
+    const allLabel = entries.length ? `كل الـ FAT (${entries.length} فات · ${idxProg})` : "⏳ جاري جلب الفاتات...";
     const allChip = `<button type="button" onclick="window.__haronSelectFat('')" style="flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;cursor:pointer;background:${!activeKey ? "#10B981" : "#111827"};color:${!activeKey ? "#04131D" : "#E2E8F0"};border:1px solid ${!activeKey ? "#10B981" : "#1E293B"}">${allLabel}</button>`;
     const chips = entries.map(e => {
       const on = activeKey === normFatKey(e.label);
