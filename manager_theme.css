@@ -1,0 +1,550 @@
+/* HARON NET PRO WEB — Exact HARON NET MANAGER Visual Identity (Dark + Light + Cairo + Bento) */
+:root {
+  --m-bg: #080D14;
+  --m-card: #101722;
+  --m-card-soft: #131C2A;
+  --m-field: #151F2E;
+  --m-border: #1F2B3E;
+  --m-divider: #1C2738;
+  --m-text: #F8FAFC;
+  --m-text-sub: #CBD5E1;
+  --m-muted: #7D8CA3;
+  --m-sky: #38BDF8;
+  --m-sky-g1: #0EA5E9;
+  --m-sky-g2: #2DD4BF;
+  --m-green: #34D399;
+  --m-green-btn: #53E29C;
+  --m-green-bg: rgba(52, 211, 153, 0.14);
+  --m-green-glass: #0E231D;
+  --m-green-glass-b: #1D5642;
+  --m-red: #F87171;
+  --m-red-bg: rgba(248, 113, 113, 0.14);
+  --m-amber: #FBBF24;
+  --m-amber-bg: rgba(251, 191, 36, 0.14);
+  --m-on-btn: #051622;
+  --m-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="light"] {
+  --m-bg: #EFF3F8;
+  --m-card: #FFFFFF;
+  --m-card-soft: #F8FAFD;
+  --m-field: #F1F5F9;
+  --m-border: #E2E8F0;
+  --m-divider: #E8EEF5;
+  --m-text: #0F172A;
+  --m-text-sub: #334155;
+  --m-muted: #64748B;
+  --m-sky: #0EA5E9;
+  --m-sky-g1: #0284C7;
+  --m-sky-g2: #14B8A6;
+  --m-green: #16A34A;
+  --m-green-btn: #22C55E;
+  --m-green-bg: #DCFCE7;
+  --m-green-glass: #ECFDF5;
+  --m-green-glass-b: #A7F3D0;
+  --m-red: #EF4444;
+  --m-red-bg: #FEE2E2;
+  --m-amber: #D97706;
+  --m-amber-bg: #FEF3C7;
+  --m-on-btn: #FFFFFF;
+  --m-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
+}
+
+* {
+  font-family: "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+
+html, body {
+  background: var(--m-bg) !important;
+  color: var(--m-text) !important;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.card, .box, .status {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  color: var(--m-text) !important;
+  box-shadow: var(--m-shadow);
+}
+.box {
+  background: var(--m-field) !important;
+  border-radius: 16px !important;
+  box-shadow: none;
+}
+
+input, select, textarea {
+  background: var(--m-field) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text) !important;
+  border-radius: 14px !important;
+  font-weight: 600;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--m-sky) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+label, .sub, .bal-line { color: var(--m-muted) !important; }
+
+/* Topbar & Hero Status Strip */
+.topbar { margin-bottom: 10px !important; }
+.brand-title {
+  color: var(--m-text) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.2px !important;
+}
+.top-pages-btn {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-sky) !important;
+  border-radius: 14px !important;
+  padding: 0 13px !important;
+  height: 38px !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+  box-shadow: var(--m-shadow);
+  cursor: pointer;
+}
+.icon-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 13px !important;
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text-sub) !important;
+  box-shadow: var(--m-shadow);
+}
+
+.app-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: linear-gradient(145deg, var(--m-card-soft), var(--m-card)) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  padding: 13px 16px !important;
+  margin-bottom: 12px !important;
+  box-shadow: var(--m-shadow);
+  cursor: pointer;
+}
+.app-status-strip #mBalance {
+  color: var(--m-text) !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+}
+.app-status-strip #mPointsWrap {
+  color: var(--m-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 700;
+}
+
+/* Glowing Bento Stat Cards */
+.grid6 {
+  gap: 10px !important;
+  margin-bottom: 12px !important;
+}
+.stat-card {
+  position: relative;
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  padding: 16px 8px 18px !important;
+  box-shadow: var(--m-shadow);
+  transition: transform 0.14s cubic-bezier(.22,1,.36,1), border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+.stat-card b {
+  font-size: 27px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  margin-bottom: 4px !important;
+}
+.stat-card small {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: var(--m-muted) !important;
+}
+.stat-card.on {
+  border: 1.6px solid var(--m-sky) !important;
+  box-shadow: 0 0 0 1px rgba(56,189,248,0.22), 0 10px 26px rgba(56,189,248,0.22) !important;
+}
+.stat-card.on small { color: var(--m-text) !important; }
+.stat-card.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--m-sky);
+}
+#fc-all b { color: var(--m-text) !important; }
+#fc-online b { color: var(--m-green) !important; }
+#fc-offline b, #fc-expired b { color: var(--m-red) !important; }
+#fc-active b { color: var(--m-sky) !important; }
+#fc-expiring b { color: var(--m-amber) !important; }
+
+/* Debt Banner */
+.debt-banner {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  padding: 13px 16px !important;
+  margin-bottom: 12px !important;
+  box-shadow: var(--m-shadow);
+}
+.debt-banner.on {
+  border: 1.6px solid var(--m-amber) !important;
+  box-shadow: 0 0 0 1px rgba(251,191,36,0.2), 0 10px 24px rgba(251,191,36,0.18) !important;
+}
+.debt-pill {
+  background: var(--m-amber-bg) !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+  color: var(--m-amber) !important;
+}
+
+/* Search Bar */
+#searchBox {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 18px !important;
+  color: var(--m-text) !important;
+  padding: 12px 15px 12px 38px !important;
+  box-shadow: var(--m-shadow);
+}
+
+/* Gradient Sort Pills */
+.sort-pill {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text) !important;
+  border-radius: 999px !important;
+  padding: 8px 15px !important;
+  font-weight: 700 !important;
+  box-shadow: var(--m-shadow);
+}
+.sort-pill.on {
+  background: linear-gradient(90deg, var(--m-sky-g1), var(--m-sky-g2)) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.34) !important;
+}
+
+/* HARON NET MANAGER Subscriber Card with Curved Right Accent Stripe */
+.sub-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  padding: 14px 18px 12px 15px !important;
+  margin-bottom: 12px !important;
+  box-shadow: var(--m-shadow);
+  transition: transform 0.14s cubic-bezier(.22,1,.36,1), box-shadow 0.2s ease !important;
+}
+.sub-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 0 22px 22px 0;
+  background: var(--stripe-col, var(--m-sky));
+}
+.sub-card.stripe-green { --stripe-col: var(--m-green); }
+.sub-card.stripe-amber { --stripe-col: var(--m-amber); }
+.sub-card.stripe-red { --stripe-col: var(--m-red); }
+
+.mgr-sub-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mgr-sub-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.mgr-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.mgr-avatar.green { background: var(--m-green-bg); color: var(--m-green); }
+.mgr-avatar.amber { background: var(--m-amber-bg); color: var(--m-amber); }
+.mgr-avatar.red { background: var(--m-red-bg); color: var(--m-red); }
+
+.mgr-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--m-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgr-subline {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgr-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.mgr-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.mgr-pill.green { background: var(--m-green-bg); color: var(--m-green); }
+.mgr-pill.red { background: var(--m-red-bg); color: var(--m-red); }
+.mgr-pill.amber { background: var(--m-amber-bg); color: var(--m-amber); }
+
+.mgr-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 11px 0 10px;
+}
+.mgr-prof-pill {
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  color: var(--m-text-sub);
+  border-radius: 10px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  max-width: 36%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgr-speed {
+  flex: 1;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgr-divider {
+  height: 1px;
+  background: var(--m-divider);
+  margin-bottom: 8px;
+}
+.mgr-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-muted);
+}
+.mgr-chevron {
+  color: var(--m-sky);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Primary & Secondary Buttons */
+.btn {
+  background: var(--m-sky) !important;
+  color: var(--m-on-btn) !important;
+  border-radius: 15px !important;
+  padding: 12px 14px !important;
+  font-weight: 800 !important;
+  min-height: 46px;
+}
+.btn-sm {
+  min-height: 36px !important;
+  padding: 7px 12px !important;
+  border-radius: 12px !important;
+}
+.btn-green {
+  background: var(--m-green-btn) !important;
+  color: #051622 !important;
+}
+.btn-ghost {
+  background: var(--m-field) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text) !important;
+}
+.btn-red {
+  background: var(--m-red-bg) !important;
+  border: 1px solid rgba(248, 113, 113, 0.35) !important;
+  color: var(--m-red) !important;
+}
+.btn-amber {
+  background: var(--m-amber-bg) !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+  color: var(--m-amber) !important;
+}
+
+/* Earthlink & FTTH Portal Hub Chrome */
+.el-hero-card, .ftth-info-strip, .ftth-hero-strip {
+  background: linear-gradient(145deg, var(--m-card-soft), var(--m-card)) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 22px !important;
+  padding: 13px 15px !important;
+  margin-bottom: 10px !important;
+  color: var(--m-text) !important;
+  box-shadow: var(--m-shadow);
+}
+.el-pills-row, .ftth-pills-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.el-pills-row::-webkit-scrollbar { display: none; }
+.el-act-pill, .ftth-act-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text) !important;
+  border-radius: 16px !important;
+  padding: 9px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  box-shadow: var(--m-shadow);
+  transition: transform 0.12s ease;
+}
+.el-act-pill:active, .ftth-act-pill:active { transform: scale(0.96); }
+
+/* Glass Emerald Days Hero Box (Detail Screen) */
+.mgr-glass-days {
+  background: var(--m-green-glass);
+  border: 1.2px solid var(--m-green-glass-b);
+  border-radius: 18px;
+  padding: 16px;
+  text-align: center;
+  margin: 12px 0;
+}
+.mgr-glass-days .big-num {
+  font-size: 34px;
+  font-weight: 800;
+  color: var(--m-green);
+  line-height: 1.1;
+}
+.mgr-prog-track {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.2);
+  margin: 10px 0 6px;
+  overflow: hidden;
+}
+.mgr-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--m-amber), var(--m-green));
+}
+
+/* Tabs & Modals */
+.det-tabs {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  padding: 4px !important;
+}
+.det-tab { color: var(--m-muted) !important; }
+.det-tab.on {
+  background: var(--m-sky) !important;
+  color: var(--m-on-btn) !important;
+}
+.modal-bg { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ftth-kv, .kv-row { border-bottom-color: var(--m-divider) !important; }
+.ftth-kv span, .kv-row span { color: var(--m-muted) !important; }
+.ftth-kv b, .kv-row b { color: var(--m-text) !important; }
+.ftth-plan-card {
+  background: var(--m-field) !important;
+  border-color: var(--m-border) !important;
+  color: var(--m-text) !important;
+}
+.ftth-plan-card.on {
+  border-color: var(--m-sky) !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+
+/* Theme Segmented Selector */
+.mgr-theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.mgr-theme-btn {
+  min-height: 44px;
+  border-radius: 13px;
+  border: 1px solid var(--m-border);
+  background: var(--m-card);
+  color: var(--m-text-sub);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.mgr-theme-btn:active { transform: scale(0.96); }
+.mgr-theme-btn.on {
+  background: var(--m-sky);
+  border-color: var(--m-sky);
+  color: var(--m-on-btn);
+}
+
+/* Light-mode safety for modals with legacy dark inline styles */
+:root[data-theme="light"] #ftthModalTitle,
+:root[data-theme="light"] #modalTitle,
+:root[data-theme="light"] #renewTitle { color: var(--m-text) !important; }
+:root[data-theme="light"] #googleAuthBox,
+:root[data-theme="light"] #cloudTrialBox,
+:root[data-theme="light"] #waylPayBox {
+  background: var(--m-field) !important;
+  border-color: var(--m-border) !important;
+}
+:root[data-theme="light"] #googleUserName { color: var(--m-text) !important; }
+
+/* Gentle Bento Enter Motion */
+@keyframes mgrCardIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sub-card, .stat-card, .debt-banner, .app-status-strip {
+  animation: mgrCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sub-card, .stat-card, .debt-banner, .app-status-strip { animation: none !important; }
+  * { transition: none !important; }
+}

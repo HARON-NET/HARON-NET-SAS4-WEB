@@ -193,7 +193,7 @@
     const nextAmt = Math.max(0, cur + Number(deltaAmount || 0));
     recordLocalDebtState(userId, nextAmt, note);
 
-    if (!isFtthMode() && typeof window.sasReq === "function") {
+    if (!isFtthMode() && !(typeof isEarthlinkMode === "function" && isEarthlinkMode()) && typeof window.sasReq === "function") {
       try {
         await window.sasReq("POST", deltaAmount < 0 ? "user/payLoan" : "user/loan", {
           user_id: String(userId),

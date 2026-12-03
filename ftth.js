@@ -55,7 +55,7 @@ function getPortalType() { return localStorage.getItem("sas4_portal_type") || "s
 function isFtthMode() { return getPortalType() === "ftth"; }
 function isFtthUrl(raw) {
   const s = String(raw || "").trim().toLowerCase();
-  return s.includes("ftth.iq") || s === "ftth" || s.includes("earthlink");
+  return s.includes("ftth.iq") || s === "ftth";
 }
 function normalizeFtthBase(raw) {
   let s = String(raw || "").trim();
@@ -158,10 +158,10 @@ function upsertSavedPage(loginUrl, apiBase, username, password, portalType) {
   const id = (host + "|" + cleanUser).toLowerCase();
   const list = getSavedPages().filter(x => x.id !== id);
   list.unshift({
-    id, label: (portalType === "ftth" ? "FTTH • " : "") + host,
+    id, label: (portalType === "ftth" ? "FTTH • " : portalType === "earthlink" ? "EL • " : "") + host,
     loginUrl: cleanUrl, apiBase: apiBase || "",
     username: cleanUser, password: password || "",
-    portalType: portalType || (isFtthUrl(cleanUrl) ? "ftth" : "sas4"),
+    portalType: portalType || (isFtthUrl(cleanUrl) ? "ftth" : (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(cleanUrl) ? "earthlink" : "sas4")),
     ts: Date.now()
   });
   localStorage.setItem("sas4_saved_pages", JSON.stringify(list.slice(0, 15)));
@@ -199,9 +199,10 @@ function renderSavedPagesUI() {
       `<div style="display:flex;flex-wrap:wrap;gap:6px">` +
       list.map(p => {
         const isF = p.portalType === "ftth";
+        const isE = p.portalType === "earthlink";
         const bCol = isF ? "#34D399" : "#38BDF8";
         return `<div onclick="switchToSavedPage('${p.id.replace(/'/g, "\\'")}')" style="display:inline-flex;align-items:center;gap:6px;background:#0F172A;border:1px solid ${bCol}55;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer">
-          <span style="color:${bCol};font-weight:700">${isF ? "FTTH" : "SAS4"}</span>
+          <span style="color:${bCol};font-weight:700">${isF ? "FTTH" : (isE ? "EARTHLINK" : "SAS4")}</span>
           <span style="color:#E2E8F0" dir="ltr">${escHtml(p.username)}</span>
           <span style="color:#64748B;font-size:11px" dir="ltr">${escHtml(extractHostLabel(p.loginUrl))}</span>
           <span onclick="removeSavedPage('${p.id.replace(/'/g, "\\'")}', event)" style="color:#F87171;padding:0 3px;font-weight:800">×</span>
@@ -217,8 +218,14 @@ function selectPortalPreset(kind) {
     lEl.value = FTTH_ORIGIN;
     if (tkBox) tkBox.style.display = "block";
     setStatus("وضع FTTH: أدخل بيانات بوابة admin.ftth.iq (أو الصق التوكن عند تفعيل 2FA)", "#34D399");
+  } else if (kind === "earthlink") {
+    lEl.value = "https://admin.earthlink.iq";
+    if (tkBox) tkBox.style.display = "none";
+    setStatus("وضع إيرثلنك: أدخل اسم الدخول وكلمة المرور لبوابة admin.earthlink.iq", "#FBBF24");
   } else {
-    if (isFtthUrl(lEl.value)) lEl.value = "https://reseller.nbtel.iq/api.php?action=login";
+    if (isFtthUrl(lEl.value) || (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(lEl.value))) {
+      lEl.value = "https://reseller.nbtel.iq/api.php?action=login";
+    }
     if (tkBox) tkBox.style.display = "none";
     setStatus("وضع SAS4: أدخل أي رابط بوابة SAS4 (دومين أو IP)", "#38BDF8");
   }

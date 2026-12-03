@@ -12,6 +12,10 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="haron_sas4_pwa_icon_1024.png">
 <title>HARON NET PRO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./manager_theme.css?v=20261203a">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -187,9 +191,10 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <input id="loginUrl" type="url" dir="ltr" value="https://reseller.nbtel.iq/api.php?action=login">
         </div>
       </details>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-<button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="selectPortalPreset('sas4')">بوابات SAS4 (الكل)</button>
-<button type="button" class="btn btn-sm btn-ghost" style="border-color:#34D399;color:#34D399" onclick="selectPortalPreset('ftth')">بوابة FTTH</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
+<button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="selectPortalPreset('sas4')">SAS4 (الكل)</button>
+<button type="button" class="btn btn-sm btn-ghost" style="border-color:#34D399;color:#34D399" onclick="selectPortalPreset('ftth')">FTTH الوطني</button>
+<button type="button" class="btn btn-sm btn-ghost" style="border-color:#FBBF24;color:#FBBF24" onclick="selectPortalPreset('earthlink')">إيرثلنك</button>
 </div>
 <div id="ftthTokenWrap" style="display:none;margin-bottom:8px">
 <label>توكن FTTH (اختياري — فقط عند تفعيل 2FA)</label>
@@ -231,6 +236,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
     <!-- Debts Banner -->
     <div id="ftthDashChrome" style="display:none;margin-bottom:8px"></div>
+    <div id="elDashChrome" style="display:none;margin-bottom:8px"></div>
 <div id="debtCard" class="debt-banner" onclick="setFilter('debts')">
       <div>
         <div style="font-size:13px;font-weight:700">💳 الديون (غير واصل)</div>
@@ -422,7 +428,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261201i", "app.js?v=20261201i", "license.js", "details.js"];
+  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
   let idx = 0;
 
   function loadNext() {
@@ -431,7 +437,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       return;
     }
     const s = document.createElement("script");
-    s.src = files[idx++] + "?t=" + v;
+    const _f = files[idx++]; s.src = _f + (_f.includes("?") ? "&t=" : "?t=") + v;
     s.onload = loadNext;
     s.onerror = loadNext;
     document.body.appendChild(s);

@@ -125,6 +125,32 @@ async function doLogin(silent = false) {
 
   ss("sas4_user", user); ss("sas4_pass", pass); ss("sas4_proxy", proxy); ss("sas4_login_url", lurl);
 
+  // وضع إيرثلنك تلقائياً عند إدخال رابط admin.earthlink.iq
+  if (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(lurl)) {
+    if (btn) btn.disabled = true;
+    if (!silent) setStatus("جاري الاتصال ببوابة إيرثلنك...", "#FBBF24");
+    try {
+      const er = await elLogin(lurl, user, pass, silent);
+      if (btn) btn.disabled = false;
+      if (er && er.ok) {
+        if (!silent) {
+          document.getElementById("loginView").style.display = "none";
+          document.getElementById("appView").style.display = "block";
+          updateElBrandChrome();
+          refreshAll();
+          startLiveLoop();
+        }
+        return true;
+      }
+      if (!silent) setStatus((er && er.msg) || "فشل الدخول لبوابة إيرثلنك", "#FCA5A5");
+      return false;
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      if (!silent) setStatus("تعذر الاتصال بإيرثلنك: " + e.message, "#FCA5A5");
+      return false;
+    }
+  }
+
   // وضع FTTH تلقائياً عند إدخال رابط ftth.iq
   if (typeof isFtthUrl === "function" && isFtthUrl(lurl)) {
     if (btn) btn.disabled = true;
@@ -230,6 +256,7 @@ async function sasReq(m, p, o = null) {
 function refreshAll() { loadMetrics(); loadSubs(); }
 
 async function loadMetrics() {
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadMetrics();
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadMetrics();
   const ks = ["wd_balance","wd_reward_points","wd_users_count","wd_users_online","wd_users_active_count","wd_users_expired_count","wd_users_expiring_in_3_days"];
   const rs = await Promise.all(ks.map(k => sasReq("GET", "widgetData/internal/" + k)));
@@ -263,6 +290,7 @@ function computeRates(uid, inB, outB, now) {
 }
 
 async function fetchOnlineMap() {
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elFetchOnlineMap();
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthFetchOnlineMap();
   const ro = await sasReq("POST", "index/online", { page: 1, count: 500, sortBy: null, direction: "asc", search: "", columns: ["id","username","framedipaddress","callingstationid","acctsessiontime","acctinputoctets","acctoutputoctets"] });
   const om = {}, now = Date.now() / 1000;
@@ -280,6 +308,7 @@ async function fetchOnlineMap() {
 }
 
 async function loadSubs(silent = false) {
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadSubs(silent);
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadSubs(silent);
   const el = document.getElementById("subsList");
   if (!silent) el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">جاري جلب المشتركين...</div>';
@@ -317,7 +346,7 @@ function startLiveLoop() {
   if (liveTimer) clearInterval(liveTimer);
   const pill = document.getElementById("livePill");
   if (pill) { pill.textContent = "● مباشر"; pill.classList.remove("off"); }
-  const intervalMs = (typeof isFtthMode === "function" && isFtthMode()) ? 15000 : 2000;
+  const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode())) ? 20000 : 2000;
   liveTimer = setInterval(async () => {
     if (liveBusy || document.hidden) return;
     if (!gs("sas4_token")) return;
@@ -517,53 +546,59 @@ function renderList() {
   };
 
   el.innerHTML = list.map(s => {
-    const avCls = s.isOnline ? "av-on" : (s.isActive ? "av-act" : "av-exp");
-    const stCls = s.isOnline ? "st-on" : (s.isActive ? "st-act" : "st-exp");
-    const stTxt = s.isOnline ? "متصل" : (s.isActive ? "فعال" : "منتهي");
+    const isExpSoon = s.isActive && Number(s.days) <= 5;
+    const tone = !s.isActive ? "red" : (isExpSoon ? "amber" : (s.isOnline ? "green" : "red"));
+    const stTone = s.isOnline ? "green" : "red";
+    const stTxt = s.isOnline ? "● متصل" : (s.isActive ? "● غير متصل" : "● منتهي");
     const expNice = fmtExp(s.expiration);
     const dn = Number(s.dn || 0), up = Number(s.up || 0);
 
     const phoneClean = String(s.phone || "").trim();
-    const phoneHtml = phoneClean
-      ? `<div data-sub-phone="${s.id}" style="font-size:13px;color:#34D399;margin-top:3px;font-weight:700" dir="ltr">📞 ${esc(phoneClean)}</div>`
-      : `<div data-sub-phone="${s.id}" style="font-size:12px;color:#64748B;margin-top:3px" dir="ltr">📞 —</div>`;
+    const sublineHtml = isF
+      ? `<div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${phoneClean ? "📞 " + esc(phoneClean) : esc(s.username || "—")}</div>`
+      : `<div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${esc(s.username || phoneClean || "—")}</div>`;
 
-    const centerBoxHtml = isF
-      ? `<div class="sub-bento-box" data-sub-fat="${s.id}">${fmtFatLines(s.fat)}</div>`
-      : `<div class="sub-bento-box" dir="ltr"><span style="font-size:12.5px;font-weight:800;color:#38BDF8">↓ ${dn.toFixed(1)}</span><span style="font-size:12px;font-weight:700;color:#4ADE80">↑ ${up.toFixed(1)}</span></div>`;
+    const midCenterHtml = isF
+      ? `<div class="mgr-speed" data-sub-fat="${s.id}">${s.fat ? esc(s.fat) : "—"}</div>`
+      : `<div class="mgr-speed" dir="ltr">↓ ${dn.toFixed(1)} · ↑ ${up.toFixed(1)} Mbps</div>`;
 
-    let leftBoxHtml = "";
+    let daysText = "", daysTone = "green";
     if (!s.isActive) {
       const ed = calcExpDays(s.expiration);
-      leftBoxHtml = `<div class="sub-bento-box"><span style="font-size:13.5px;font-weight:800;color:#F87171">منتهي</span>${ed > 0 ? `<span style="font-size:12.5px;font-weight:800;color:#F87171">${ed} يوم</span>` : ""}</div>`;
+      daysText = ed > 0 ? `منتهي ${ed} يوم` : "منتهي";
+      daysTone = "red";
     } else {
-      const col = s.days <= 3 ? "#FBBF24" : "#34D399";
-      leftBoxHtml = `<div class="sub-bento-box"><span style="font-size:12px;font-weight:700;color:${col}">متبقي</span><span style="font-size:14px;font-weight:900;color:${col}">${s.days} يوم</span></div>`;
+      daysTone = Number(s.days) <= 5 ? "amber" : "green";
+      daysText = `متبقي ${s.days} يوم`;
     }
 
     const debtHtml = Number(s.loan || 0) > 0
-      ? `<span style="font-size:11.5px;font-weight:800;color:#FBBF24;background:#2A1F0A;padding:2px 9px;border-radius:9px">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
+      ? `<span class="mgr-pill amber">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
       : "";
 
-    return `<div class="sub-card" onclick="openDetails(${s.id})">
-      <div class="sub-top">
-        <div class="sub-user">
-          <div class="avatar ${avCls}">${esc(s.initial || "م")}</div>
+    return `<div class="sub-card stripe-${tone}" onclick="openDetails(${s.id})">
+      <div class="mgr-sub-top">
+        <div class="mgr-sub-id">
+          <div class="mgr-avatar ${tone}">${esc(s.initial || "م")}</div>
           <div style="min-width:0">
-            <div style="font-size:15.5px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw">${esc(s.fullName || s.username || "—")}</div>
-            ${phoneHtml}
+            <div class="mgr-name">${esc(s.fullName || s.username || "—")}</div>
+            ${sublineHtml}
           </div>
         </div>
-        <span class="st-badge ${stCls}">${stTxt}</span>
+        <div class="mgr-badges">
+          <span class="mgr-pill ${stTone}">${stTxt}</span>
+          ${debtHtml}
+        </div>
       </div>
-      <div class="sub-bento3">
-        <div class="sub-bento-box"><span style="font-size:14px;font-weight:800;color:#38BDF8">${esc(s.profile || "—")}</span></div>
-        ${centerBoxHtml}
-        ${leftBoxHtml}
+      <div class="mgr-meta-strip">
+        <span class="mgr-prof-pill">${esc(s.profile || "—")}</span>
+        ${midCenterHtml}
+        <span class="mgr-pill ${daysTone}">${daysText}</span>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;font-weight:700;color:${s.isActive ? "#94A3B8" : "#F87171"}">
-        <span>ينتهي ${esc(expNice)}</span>
-        <div>${debtHtml}</div>
+      <div class="mgr-divider"></div>
+      <div class="mgr-footer">
+        <span style="color:${s.isActive ? "var(--m-muted)" : "var(--m-red)"}">ينتهي: <b dir="ltr">${esc(expNice)}</b></span>
+        <span class="mgr-chevron">‹</span>
       </div>
     </div>`;
   }).join("");
@@ -653,6 +688,7 @@ async function doProf(uid) {
 }
 
 async function openHistory() {
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elOpenPaymentsModal("");
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthOpenHistory();
   document.getElementById("modalTitle").textContent = "سجل التفعيلات";
   const b = document.getElementById("modalBody"); b.textContent = "جاري التحميل...";
@@ -693,7 +729,8 @@ async function openHistory() {
 async function disconnectSub(rad) { if (!confirm("فصل اتصال المشترك؟")) return; await sasReq("GET", "user/disconnect/acctid/" + rad); document.getElementById("detailModal").style.display = "none"; loadSubs(true); }
 function logout() {
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-  ["sas4_token", "ftth_refresh_token", "ftth_refresh_user", "ftth_account_id"].forEach(k => localStorage.removeItem(k));
+  ["sas4_token", "ftth_refresh_token", "ftth_refresh_user", "ftth_account_id", "el_active_cookies"].forEach(k => localStorage.removeItem(k));
+  const _elc = document.getElementById("elDashChrome"); if (_elc) _elc.style.display = "none";
   window.ftthSelectedZone = ""; window._ftthLastError = ""; window._ftthMetricsError = "";
   allSubs = []; profilesCache = []; octetSnaps = {};
   ["mBalance","mPoints","mTotal","mOnline","mActive","mOffline","mExpired","mExpiring"].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = "—"; });
