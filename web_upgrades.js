@@ -30,7 +30,9 @@
   }
 
   function normPhone(raw) {
-    let s = toAsciiDigits(raw).replace(/\D/g, "");
+    const rawStr = String(raw || "").trim();
+    if (rawStr.includes("@")) return rawStr.toLowerCase();
+    let s = toAsciiDigits(rawStr).replace(/\D/g, "");
     if (s.startsWith("00964")) s = "0" + s.slice(5);
     else if (s.startsWith("964") && s.length >= 12) s = "0" + s.slice(3);
     else if (s.startsWith("7") && s.length === 10) s = "0" + s;

@@ -213,6 +213,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <div class="icon-grp" style="gap:6px">
         <button type="button" class="top-pages-btn" onclick="openPagesSwitcherModal()">الصفحات</button>
         <button type="button" class="icon-btn" title="السجل" onclick="openHistory()">≡</button>
+        <button type="button" class="icon-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()">🎁</button>
         <button type="button" class="icon-btn" title="الضبط" onclick="openSettingsModal()">⚙️</button>
         <button type="button" class="icon-btn" title="تحديث" onclick="refreshAll()">↻</button>
       </div>
@@ -293,6 +294,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <b style="font-size:14px">الاشتراك</b>
       <div id="setLicSummary" class="meta" style="margin:5px 0 10px">جاري التحقق...</div>
       <button type="button" class="btn btn-ghost" style="color:#38BDF8" onclick="openLicenseModal(true)">إدارة الاشتراك وإدخال مفتاح</button>
+      <button type="button" class="btn btn-ghost" style="margin-top:8px;border-color:#22C55E66;color:#4ADE80" onclick="document.getElementById('settingsModal').style.display='none';openWebReferralModal()">🎁 المكافآت ودعوة وكيل (+30 يوم)</button>
       <button type="button" class="btn btn-ghost" style="margin-top:8px;border-color:#10B98166;color:#6EE7B7;display:flex;justify-content:center;align-items:center;gap:8px" onclick="openSupportChat()">💬 تواصل مع المطور / بلاغ خطأ <span id="haronChatBadge" style="display:none;background:#EF4444;color:#fff;padding:1px 7px;border-radius:9px;font-size:11px"></span></button>
       <button type="button" class="btn btn-ghost" style="margin-top:8px;border-color:#F59E0B55;color:#FBBF24" onclick="openWebOwnerPanel()">👑 لوحة المالك (الساسات · الرسائل · المحافظ)</button>
     </div>

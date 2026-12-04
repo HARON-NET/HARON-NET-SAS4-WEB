@@ -339,6 +339,9 @@ async function loadSubs(silent = false) {
   document.getElementById("mDebtCount").textContent = debtors.length;
   document.getElementById("mDebtTotal").textContent = debtSum.toLocaleString("en-US") + " IQD";
   renderList();
+  if (allSubs.length > 0 && typeof Sas4License !== "undefined" && typeof Sas4License.claimReferralIfEligible === "function") {
+    Sas4License.claimReferralIfEligible(gs("sas4_api_base") || gs("sas4_login_url"), gs("sas4_user"), allSubs.length);
+  }
 }
 
 let liveBusy = false;

@@ -181,6 +181,14 @@ async function elLogin(loginUrl, user, pass, silent = false) {
     ss("sas4_user", cleanUser);
     ss("sas4_pass", pass);
     if (typeof upsertSavedPage === "function") upsertSavedPage(EL_ORIGIN, EL_ORIGIN, cleanUser, pass, "earthlink");
+    if (typeof Sas4License !== "undefined" && typeof Sas4License.reportPortalLogin === "function") {
+      Sas4License.reportPortalLogin(EL_ORIGIN, cleanUser).then(pr => {
+        if (pr && pr.revoked && typeof openLicenseModal === "function") {
+          if (typeof setLicFeedback === "function") setLicFeedback(pr.message, "#FCA5A5");
+          openLicenseModal(false);
+        }
+      });
+    }
     if (typeof updateElBrandChrome === "function") updateElBrandChrome();
     return { ok: true, msg: "تم تسجيل الدخول إلى بوابة إيرثلنك بنجاح" };
   } catch (e) {
@@ -398,6 +406,9 @@ async function elLoadSubs(silent = false) {
     set("mActive", subs.filter((x) => x.isActive).length);
     set("mExpired", subs.filter((x) => !x.isActive).length);
     set("mExpiring", subs.filter((x) => x.isActive && x.days >= 0 && x.days <= 5).length);
+    if (subs.length > 0 && typeof Sas4License !== "undefined" && typeof Sas4License.claimReferralIfEligible === "function") {
+      Sas4License.claimReferralIfEligible(EL_ORIGIN, gs("sas4_user"), subs.length);
+    }
 
     if (typeof currentFilter !== "undefined" && currentFilter === "online" && subs.length > 0 && subs.every((x) => !x.isOnline)) {
       if (typeof setFilter === "function") setFilter("all");

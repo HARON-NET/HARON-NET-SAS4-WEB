@@ -1026,6 +1026,9 @@ async function ftthLoadSubs(silent = false) {
         added++;
       });
       if (added > 0) { if (window.ftthHydrateCachedMeta) window.ftthHydrateCachedMeta(); renderFtthChrome(); renderList(); if (window.__haronRefreshFatBar) window.__haronRefreshFatBar(); } if (window.ftthStartMetaIndexer) window.ftthStartMetaIndexer();
+      if (allSubs.length > 0 && typeof Sas4License !== "undefined" && typeof Sas4License.claimReferralIfEligible === "function") {
+        Sas4License.claimReferralIfEligible(gs("sas4_api_base") || FTTH_ORIGIN, gs("sas4_user"), allSubs.length);
+      }
     }).catch(() => {});
 }
 function openFtthSheet(title, subtitle, bodyHtml) {
@@ -1739,12 +1742,28 @@ async function openFtthPurchaseModal(uid) {
     zoneId: s.ftthZoneId || ftthZoneIdMap[uid] || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "",
     op: isTrial ? "Purchase" : (s.isActive ? "Extend" : "Renew"),
     months: 1, changeType: FTTH_CFG.changeImmediate, payMethod: FTTH_CFG.payWallet,
-    plans: [], selIdx: 0, lastCalc: null
+    plans: [], selIdx: 0, lastCalc: null,
+    walletBalance: Number(ftthLastExtra.balance || 0),
+    walletCurrency: ftthLastExtra.currency || "IQD",
+    lastPaymentUrl: ""
   };
 
-  openFtthSheet("تفعيل / تجديد اشتراك FTTH", `${s.fullName} • @${s.username}`, `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب الباقات والأسعار...</div>`);
+  openFtthSheet("تفعيل / تجديد اشتراك FTTH", `${s.fullName} • @${s.username}`, `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب الباقات والأسعار ورصيد المحفظة...</div>`);
   const path = subId ? `plans/bundles?includePrices=true&subscriptionId=${encodeURIComponent(subId)}` : "plans/bundles?includePrices=true";
-  const r = await ftthApiGet(path);
+  const accId = (typeof resolveFtthAccountId === "function") ? resolveFtthAccountId() : "";
+  const [r, rWal] = await Promise.all([
+    ftthApiGet(path),
+    accId ? ftthApiGet("partners/" + encodeURIComponent(accId) + "/wallets/balance") : Promise.resolve({ ok: false })
+  ]);
+  if (rWal && rWal.ok && rWal.json && rWal.json.model) {
+    const wm = rWal.json.model;
+    ftthLastExtra.balance = Number(wm.balance || 0);
+    ftthLastExtra.commission = Number(wm.commission || 0);
+    ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
+    ftthLastExtra.currency = wm.currency || "IQD";
+    _ftthPurState.walletBalance = ftthLastExtra.balance;
+    _ftthPurState.walletCurrency = ftthLastExtra.currency;
+  }
   const plans = [];
   if (r.ok && r.json && Array.isArray(r.json.items)) {
     r.json.items.forEach(b => {
@@ -1777,6 +1796,10 @@ function renderFtthPurchaseUI() {
       </div>`).join("")
     : `<div class="meta">لم يتم جلب الباقات من السيرفر</div>`;
 
+  const isWallet = st.payMethod === FTTH_CFG.payWallet;
+  const estTot = Number((st.lastCalc && st.lastCalc.tot) || ((st.plans[st.selIdx] && st.plans[st.selIdx].price || 0) * st.months));
+  const lowWallet = isWallet && estTot > 0 && st.walletBalance < estTot;
+
   body.innerHTML = `
     <div class="box">
       <div class="ftth-sec-hd">نوع العملية</div>
@@ -1802,16 +1825,27 @@ function renderFtthPurchaseUI() {
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
         ${[1, 3, 6, 12].map(m => `<button type="button" class="btn btn-sm btn-ghost" style="${st.months === m ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetPurMonths(${m})">${m} شهر</button>`).join("")}
       </div>
-      <div class="ftth-sec-hd" style="margin-top:10px">طريقة الدفع</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <button type="button" class="btn btn-sm btn-ghost" style="${st.payMethod === FTTH_CFG.payWallet ? 'border-color:#4ADE80;color:#4ADE80' : ''}" onclick="ftthSetPayMethod('${FTTH_CFG.payWallet}')">محفظة الوكيل</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="${st.payMethod === FTTH_CFG.payCard ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetPayMethod('${FTTH_CFG.payCard}')">بطاقة / تبادل</button>
+
+      <div class="ftth-sec-hd" style="margin-top:12px">طريقة الدفع (مطابقة للتطبيق)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div onclick="ftthSetPayMethod('${FTTH_CFG.payWallet}')" style="cursor:pointer;background:${isWallet ? "#0B251B" : "#0B1220"};border:1.5px solid ${isWallet ? "#22C55E" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
+          <div style="font-size:13px;font-weight:800;color:${isWallet ? "#4ADE80" : "#E2E8F0"}">💳 محفظة الوكيل</div>
+          <div style="font-size:11px;color:#94A3B8;margin-top:3px">خصم فوري من الرصيد</div>
+          <div style="font-size:12px;font-weight:800;color:${lowWallet ? "#FBBF24" : "#4ADE80"};margin-top:4px" dir="ltr">${fmtIqdNum(st.walletBalance, st.walletCurrency)}</div>
+        </div>
+        <div onclick="ftthSetPayMethod('${FTTH_CFG.payCard}')" style="cursor:pointer;background:${!isWallet ? "#0C1E33" : "#0B1220"};border:1.5px solid ${!isWallet ? "#38BDF8" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
+          <div style="font-size:13px;font-weight:800;color:${!isWallet ? "#38BDF8" : "#E2E8F0"}">🏦 بوابة تبادل</div>
+          <div style="font-size:11px;color:#94A3B8;margin-top:3px">دفع بالبطاقة الإلكترونية</div>
+          <div style="font-size:11.5px;font-weight:700;color:#38BDF8;margin-top:4px">Tabadul Gateway</div>
+        </div>
       </div>
+      ${lowWallet ? `<div style="margin-top:8px;background:#2A1C0B;border:1px solid #F59E0B66;color:#FBBF24;border-radius:10px;padding:7px 10px;font-size:11.5px">⚠ رصيد المحفظة الحالي أقل من مبلغ الباقة — يمكنك التحويل إلى <b>بوابة تبادل</b> أو تعبئة المحفظة.</div>` : ""}
     </div>
 
     <div id="ftthPriceBox" class="box" style="border-color:#38BDF855;text-align:center">جاري حساب السعر الدقيق...</div>
     <div id="ftthPurMsg" class="status" style="display:none;margin-bottom:10px"></div>
-    <button id="ftthPurSubmitBtn" type="button" class="btn btn-green" onclick="ftthSubmitPurchase()">تأكيد وتنفيذ التفعيل</button>
+    <div id="ftthTabadulActionBox" style="display:none;margin-bottom:10px"></div>
+    <button id="ftthPurSubmitBtn" type="button" class="btn btn-green" onclick="ftthSubmitPurchase()">${isWallet ? "💳 تأكيد وتفعيل عبر المحفظة" : "🏦 متابعة الدفع عبر بوابة تبادل"}</button>
   `;
 }
 
@@ -1819,7 +1853,7 @@ function ftthSelectPlan(i) { _ftthPurState.selIdx = i; renderFtthPurchaseUI(); f
 function ftthSetPurMonths(m) { _ftthPurState.months = m; renderFtthPurchaseUI(); ftthRecalcPrice(); }
 function ftthSetPurOp(op) { _ftthPurState.op = op; renderFtthPurchaseUI(); ftthRecalcPrice(); }
 function ftthSetChangeType(imm) { _ftthPurState.changeType = imm ? FTTH_CFG.changeImmediate : FTTH_CFG.changeNext; renderFtthPurchaseUI(); ftthRecalcPrice(); }
-function ftthSetPayMethod(pm) { _ftthPurState.payMethod = pm; renderFtthPurchaseUI(); }
+function ftthSetPayMethod(pm) { _ftthPurState.payMethod = pm; renderFtthPurchaseUI(); ftthRecalcPrice(); }
 
 async function ftthRecalcPrice() {
   const st = _ftthPurState;
@@ -1854,12 +1888,15 @@ async function ftthSubmitPurchase() {
   if (!st || !st.plans.length) return;
   const plan = st.plans[st.selIdx];
   const simPrice = Math.round((st.lastCalc && st.lastCalc.tot) || (plan.price * st.months) || 0);
-  if (!confirm(`تأكيد تفعيل باقة (${plan.planName}) لمدة ${st.months} شهر بمبلغ ${fmtIqdNum(simPrice)}؟`)) return;
+  const methodLbl = st.payMethod === FTTH_CFG.payWallet ? "محفظة الوكيل" : "بوابة تبادل";
+  if (!confirm(`تأكيد تفعيل باقة (${plan.planName}) لمدة ${st.months} شهر بمبلغ ${fmtIqdNum(simPrice)} عبر ${methodLbl}؟`)) return;
 
   const btn = document.getElementById("ftthPurSubmitBtn");
   const msg = document.getElementById("ftthPurMsg");
+  const tabBox = document.getElementById("ftthTabadulActionBox");
   if (btn) btn.disabled = true;
-  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = "جاري تنفيذ التفعيل على بوابة FTTH..."; }
+  if (tabBox) { tabBox.style.display = "none"; tabBox.innerHTML = ""; }
+  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = `جاري تنفيذ التفعيل عبر ${methodLbl}...`; }
 
   const payDetails = { paymentMethod: st.payMethod };
   if (st.payMethod !== FTTH_CFG.payWallet) {
@@ -1893,12 +1930,32 @@ async function ftthSubmitPurchase() {
 
   if (btn) btn.disabled = false;
   if (r.ok) {
-    const payUrl = r.json && ((r.json.model && r.json.model.paymentUrl) || r.json.paymentUrl);
-    if (payUrl) {
-      if (msg) { msg.style.color = "#4ADE80"; msg.textContent = "تم إنشاء رابط دفع تبادل — جاري الفتح..."; }
-      window.open(payUrl, "_blank");
+    const mObj = (r.json && r.json.model) || r.json || {};
+    const payUrl = String(mObj.paymentUrl || (r.json && r.json.paymentUrl) || "").trim();
+    const orderNum = String(mObj.orderNumber || mObj.orderId || "").trim();
+    if (payUrl && payUrl !== "null") {
+      st.lastPaymentUrl = payUrl;
+      if (msg) {
+        msg.style.color = "#38BDF8";
+        msg.textContent = `✓ تم إنشاء طلب الدفع عبر تبادل${orderNum ? " (#" + orderNum + ")" : ""} — أكمل الدفع ثم اضغط تحديث.`;
+      }
+      const w = window.open(payUrl, "_blank");
+      if (tabBox) {
+        tabBox.style.display = "block";
+        tabBox.innerHTML = `
+          <div class="box" style="border-color:#38BDF888;text-align:center">
+            <div style="font-size:12.5px;color:#E2E8F0;margin-bottom:8px">${w ? "تم فتح صفحة بوابة تبادل في نافذة جديدة" : "اضغط الزر أدناه لفتح صفحة دفع تبادل"}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-sm" style="background:#0284C7;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${escHtml(payUrl)}" target="_blank" rel="noopener">🔗 فتح بوابة تبادل</a>
+              <button type="button" class="btn btn-sm btn-green" onclick="closeFtthSheet();refreshAll()">🔄 تحديث بعد الدفع</button>
+            </div>
+          </div>`;
+      }
     } else {
-      if (msg) { msg.style.color = "#4ADE80"; msg.textContent = "✓ تم تفعيل / تجديد الاشتراك بنجاح!"; }
+      if (msg) {
+        msg.style.color = "#4ADE80";
+        msg.textContent = `✓ تم تفعيل / تجديد الاشتراك بنجاح${orderNum ? " (#" + orderNum + ")" : ""}!`;
+      }
       refreshAll();
     }
   } else {
@@ -2530,7 +2587,58 @@ async function openFtthWalletModal() {
     </div>`;
   }).join("") : (errNote || `<div class="box" style="text-align:center;color:#94A3B8">لا توجد حركات مالية مسجّلة في المحفظة الرئيسية.</div>`);
 
-  document.getElementById("ftthModalBody").innerHTML = hero + (items.length ? listHtml : (errNote + (errNote ? "" : listHtml)));
+  const actionsCard = `<div class="box" style="border-color:#38BDF855">
+    <div class="ftth-sec-hd">إجراءات المحفظة السريعة</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div>
+        <label style="font-size:11.5px">تعبئة المحفظة بكارت</label>
+        <input id="ftthTopUpPinInp" type="text" dir="ltr" placeholder="رقم الكارت (PIN)" style="margin-bottom:6px">
+        <button type="button" class="btn btn-sm btn-green" onclick="ftthTopUpPartnerWalletNow()">💳 تعبئة الكارت</button>
+      </div>
+      <div>
+        <label style="font-size:11.5px">تحويل العمولة للمحفظة</label>
+        <input id="ftthCommAmtInp" type="number" dir="ltr" placeholder="المبلغ" value="${ex.commission > 0 ? Math.floor(ex.commission) : ""}" style="margin-bottom:6px">
+        <button type="button" class="btn btn-sm" style="background:#0284C7;color:#fff" onclick="ftthTransferCommissionNow()">⇄ تحويل العمولة</button>
+      </div>
+    </div>
+    <div id="ftthWalletActMsg" style="display:none;font-size:12px;margin-top:8px;text-align:center"></div>
+  </div>`;
+
+  document.getElementById("ftthModalBody").innerHTML = hero + actionsCard + (items.length ? listHtml : (errNote + (errNote ? "" : listHtml)));
+}
+
+async function ftthTopUpPartnerWalletNow() {
+  const inp = document.getElementById("ftthTopUpPinInp");
+  const msg = document.getElementById("ftthWalletActMsg");
+  const pin = String(inp && inp.value || "").trim();
+  const accId = resolveFtthAccountId();
+  if (pin.length < 4) { if (msg) { msg.style.display = "block"; msg.style.color = "#FBBF24"; msg.textContent = "أدخل رقم الكارت بشكل صحيح"; } return; }
+  if (!accId) { if (msg) { msg.style.display = "block"; msg.style.color = "#FCA5A5"; msg.textContent = "تعذر تحديد معرّف الوكيل"; } return; }
+  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = "⏳ جاري تعبئة المحفظة..."; }
+  const r = await ftthApiPostJson("partners/" + encodeURIComponent(accId) + "/wallets/top-up", { cardPin: pin, partnerId: accId });
+  if (r.ok) {
+    if (msg) { msg.style.color = "#4ADE80"; msg.textContent = "✓ تمت تعبئة المحفظة بنجاح!"; }
+    setTimeout(() => { openFtthWalletModal(); refreshAll(); }, 700);
+  } else {
+    if (msg) { msg.style.color = "#FCA5A5"; msg.textContent = ftthExtractErr(r, "فشل تعبئة الكارت"); }
+  }
+}
+
+async function ftthTransferCommissionNow() {
+  const inp = document.getElementById("ftthCommAmtInp");
+  const msg = document.getElementById("ftthWalletActMsg");
+  const amt = Number(inp && inp.value || 0);
+  const accId = resolveFtthAccountId();
+  if (!(amt > 0)) { if (msg) { msg.style.display = "block"; msg.style.color = "#FBBF24"; msg.textContent = "أدخل مبلغاً صحيحاً أكبر من صفر"; } return; }
+  if (!accId) { if (msg) { msg.style.display = "block"; msg.style.color = "#FCA5A5"; msg.textContent = "تعذر تحديد معرّف الوكيل"; } return; }
+  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = "⏳ جاري تحويل العمولة..."; }
+  const r = await ftthApiPostJson("partners/" + encodeURIComponent(accId) + "/wallets/transfer-commission", { amount: amt });
+  if (r.ok) {
+    if (msg) { msg.style.color = "#4ADE80"; msg.textContent = "✓ تم تحويل العمولة إلى المحفظة بنجاح!"; }
+    setTimeout(() => { openFtthWalletModal(); refreshAll(); }, 700);
+  } else {
+    if (msg) { msg.style.color = "#FCA5A5"; msg.textContent = ftthExtractErr(r, "فشل تحويل العمولة"); }
+  }
 }
 
 async function ftthOpenHistory() {

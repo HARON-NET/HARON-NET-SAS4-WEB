@@ -794,7 +794,7 @@ const Sas4License = (() => {
       if (!rawTok) return { ok: true };
       const dev = await deviceCode();
       const parsed = await verifyCloudToken(rawTok, dev);
-      if (!parsed || !parsed.isTrial) return { ok: true };
+      if (!parsed) return { ok: true };
       const phone = normalizeAccountId(parsed.phone || (await LicVault.get(cloudPhoneKey)) || "");
       if (!phone.includes("@") && phone.length < 9) return { ok: true };
 
@@ -810,8 +810,9 @@ const Sas4License = (() => {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`portal1:${host}|${cleanUser}`));
       const portalHash = bufToHex(buf).toUpperCase().slice(0, 32);
 
+      const bindVal = `${phone}|${portalHash}`;
       try {
-        if (localStorage.getItem(boundPortalKey) === portalHash) return { ok: true };
+        if (localStorage.getItem(boundPortalKey) === bindVal) return { ok: true };
       } catch (_) {}
       if (_portalLockBusy) return { ok: true };
       _portalLockBusy = true;
@@ -824,7 +825,7 @@ const Sas4License = (() => {
         });
         const resp = await r.json().catch(() => ({}));
         if (resp.ok) {
-          try { localStorage.setItem(boundPortalKey, portalHash); } catch (_) {}
+          try { localStorage.setItem(boundPortalKey, bindVal); } catch (_) {}
           return { ok: true };
         }
         if (resp.code === "PORTAL_TRIAL_USED" || resp.code === "SUSPENDED") {
@@ -842,6 +843,156 @@ const Sas4License = (() => {
       }
     } catch (_) {
       return { ok: true };
+    }
+  }
+
+  let _refClaimBusy = false;
+
+  function normalizeReferralCode(raw) {
+    const s = String(raw || "").trim().toUpperCase();
+    if (!s) return "";
+    const m = s.match(/HRN-?[A-Z0-9]{6}/);
+    if (m) {
+      const clean = m[0].replace(/[^A-Z0-9]/g, "");
+      return "HRN-" + clean.slice(3);
+    }
+    const plain = s.replace(/[^A-Z0-9]/g, "");
+    if (/^[A-Z0-9]{6}$/.test(plain)) return "HRN-" + plain;
+    return "";
+  }
+
+  function savePendingReferralCode(raw) {
+    const code = normalizeReferralCode(raw);
+    if (!code) return "";
+    try {
+      if (localStorage.getItem("sas4_ref_claimed") === "1") return "";
+      localStorage.setItem("sas4_pending_ref_code", code);
+    } catch (_) {}
+    return code;
+  }
+
+  function getPendingReferralCode() {
+    try { return (localStorage.getItem("sas4_pending_ref_code") || "").trim(); } catch (_) { return ""; }
+  }
+
+  function isReferralClaimed() {
+    try { return localStorage.getItem("sas4_ref_claimed") === "1"; } catch (_) { return false; }
+  }
+
+  async function currentAccountIdForRef() {
+    try {
+      const rawTok = await LicVault.get(cloudTokKey);
+      if (rawTok) {
+        const dev = await deviceCode();
+        const parsed = await verifyCloudToken(rawTok, dev);
+        if (parsed && parsed.phone) return normalizeAccountId(parsed.phone);
+      }
+      const saved = (await LicVault.get(cloudPhoneKey)) || localStorage.getItem("lic_cloud_phone") || "";
+      return normalizeAccountId(saved);
+    } catch (_) { return ""; }
+  }
+
+  async function fetchReferralInfo() {
+    try {
+      const phone = await currentAccountIdForRef();
+      if (!phone || (!phone.includes("@") && phone.length < 9)) {
+        return { ok: false, error: "سجّل حسابك أولاً لتفعيل نظام المكافآت" };
+      }
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/referral/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp.ok && resp.referralRewarded) {
+        try {
+          localStorage.setItem("sas4_ref_claimed", "1");
+          localStorage.removeItem("sas4_pending_ref_code");
+        } catch (_) {}
+      }
+      return resp;
+    } catch (_) {
+      return { ok: false, error: "تعذر الاتصال بالسيرفر — تحقق من الإنترنت" };
+    }
+  }
+
+  async function bindReferralCode(rawCode) {
+    const code = normalizeReferralCode(rawCode);
+    if (!code) return { ok: false, error: "أدخل كود دعوة صحيح (مثال: HRN-AB12CD)" };
+    const phone = await currentAccountIdForRef();
+    if (!phone || (!phone.includes("@") && phone.length < 9)) {
+      savePendingReferralCode(code);
+      return { ok: true, message: `✓ تم حفظ كود الدعوة (${code}) وسيُفعّل فور تسجيل حسابك` };
+    }
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/referral/bind", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, code })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp.ok) {
+        try {
+          if (resp.alreadyRewarded) {
+            localStorage.setItem("sas4_ref_claimed", "1");
+            localStorage.removeItem("sas4_pending_ref_code");
+          } else {
+            localStorage.setItem("sas4_pending_ref_code", code);
+          }
+        } catch (_) {}
+      }
+      return resp;
+    } catch (_) {
+      return { ok: false, error: "تعذر الاتصال بالسيرفر" };
+    }
+  }
+
+  async function claimReferralIfEligible(portalUrl, username, subscribersCount) {
+    try {
+      if (isReferralClaimed()) return { ok: true, skipped: true };
+      const code = getPendingReferralCode();
+      if (!code) return { ok: true, skipped: true };
+      const phone = await currentAccountIdForRef();
+      if (!phone || (!phone.includes("@") && phone.length < 9)) return { ok: true, skipped: true };
+
+      const cleanUser = String(username || "").trim().toLowerCase();
+      let host = "";
+      try { host = new URL(String(portalUrl || "").trim()).host.toLowerCase(); }
+      catch (_) { host = String(portalUrl || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0]; }
+      if (!host || !cleanUser) return { ok: true, skipped: true };
+
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`portal1:${host}|${cleanUser}`));
+      const portalHash = bufToHex(buf).toUpperCase().slice(0, 32);
+      if (_refClaimBusy) return { ok: true, skipped: true };
+      _refClaimBusy = true;
+      try {
+        const dev = await deviceCode();
+        const r = await fetch(CLOUD_LIC_WORKER + "/api/referral/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone, code, portalHash, deviceId: dev, hwHash: "",
+            subscribersCount: Number(subscribersCount || 0)
+          })
+        });
+        const resp = await r.json().catch(() => ({}));
+        if (resp.ok) {
+          try {
+            localStorage.setItem("sas4_ref_claimed", "1");
+            localStorage.removeItem("sas4_pending_ref_code");
+          } catch (_) {}
+        } else if (!resp.pending) {
+          const dropCodes = ["SELF_REFERRAL", "ACCOUNT_TOO_OLD", "SAME_DEVICE", "DEVICE_ALREADY_REWARDED", "PORTAL_ALREADY_REWARDED", "PORTAL_ALREADY_KNOWN", "CODE_NOT_FOUND", "REFERRER_CAP_REACHED", "REFERRAL_REJECTED"];
+          if (dropCodes.includes(resp.code)) {
+            try { localStorage.removeItem("sas4_pending_ref_code"); } catch (_) {}
+          }
+        }
+        return resp;
+      } finally {
+        _refClaimBusy = false;
+      }
+    } catch (_) {
+      return { ok: false };
     }
   }
 
@@ -935,7 +1086,7 @@ const Sas4License = (() => {
 
   return {
     status, activate, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
-    startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin,
+    startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin, normalizeReferralCode, savePendingReferralCode, getPendingReferralCode, isReferralClaimed, fetchReferralInfo, bindReferralCode, claimReferralIfEligible,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
     createWaylOrder, checkWaylOrderStatus, getPendingPayOrder,
     vendorWhatsApp: LIC_VENDOR_WA
@@ -1483,3 +1634,126 @@ if (document.readyState === "loading") {
 } else {
   initLicenseGate();
 }
+
+
+// ==================== نافذة نظام المكافآت ودعوة الوكلاء على الويب ====================
+(function captureUrlReferralParam() {
+  try {
+    const usp = new URLSearchParams(window.location.search || "");
+    const raw = usp.get("ref") || usp.get("code") || "";
+    if (raw && typeof Sas4License !== "undefined" && Sas4License.savePendingReferralCode) {
+      Sas4License.savePendingReferralCode(raw);
+    }
+  } catch (_) {}
+})();
+
+async function openWebReferralModal() {
+  let modal = document.getElementById("webReferralModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "webReferralModal";
+    modal.className = "modal-bg";
+    modal.style.zIndex = "85";
+    modal.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; };
+    modal.innerHTML = `
+      <div class="card" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b style="font-size:16px">🎁 نظام المكافآت ودعوة الوكلاء</b>
+          <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 12px" onclick="document.getElementById('webReferralModal').style.display='none'">إغلاق</button>
+        </div>
+        <div id="webReferralBody" class="meta">⏳ جاري تحميل بيانات المكافآت...</div>
+      </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.style.display = "flex";
+  const body = document.getElementById("webReferralBody");
+  body.innerHTML = `<div class="box" style="text-align:center;color:#38BDF8">⏳ جاري تحميل رابط الدعوة وسجل مكافآتك...</div>`;
+
+  if (typeof Sas4License !== "undefined" && Sas4License.syncInBackground) Sas4License.syncInBackground(true);
+  const j = await Sas4License.fetchReferralInfo();
+  if (!j || !j.ok) {
+    body.innerHTML = `<div class="box" style="border-color:#F59E0B66;color:#FBBF24;text-align:center">${(j && j.error) || "تعذر تحميل بيانات المكافآت"}</div>`;
+    return;
+  }
+
+  const code = j.referralCode || "—";
+  const shareUrl = j.shareUrl || "";
+  const refCount = Number(j.referralCount || 0);
+  const daysEarned = Number(j.referralDaysEarned || 0);
+  const pendCnt = Number(j.pendingCount || 0);
+  const expStr = j.expiry || "—";
+  const minSubs = Number(j.minSubscribers || 10);
+  const waitDays = Number(j.waitDays || 5);
+  const hist = Array.isArray(j.history) ? j.history : [];
+
+  const shareTxt = `أنصحك بتجربة تطبيق HARON NET SAS4 لإدارة مشتركي الوطني FTTH وSAS4 وإيرثلنك باحترافية من هاتفك.\n\nحمّل التطبيق من رابط الدعوة الخاص بي:\n${shareUrl}\n\nكود الدعوة: ${code}`;
+  const waHref = "https://wa.me/?text=" + encodeURIComponent(shareTxt);
+
+  const histHtml = hist.length
+    ? hist.map(h => `
+      <div class="box" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin-bottom:6px">
+        <div>
+          <b style="color:#F8FAFC;font-size:13px">👤 ${String(h.name || "وكيل جديد").replace(/</g, "&lt;")}</b>
+          <div style="font-size:11px;color:#94A3B8;margin-top:2px">${String(h.date || "")} · ${Number(h.subscribersCount || 0)} مشترك</div>
+        </div>
+        <span style="background:#123524;color:#4ADE80;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:800">+${Number(h.days || 30)} يوم</span>
+      </div>`).join("")
+    : `<div class="box" style="text-align:center;color:#94A3B8;font-size:12.5px">لا توجد مكافآت بعد — شارك رابطك الآن مع أول وكيل لتحصل على 30 يوماً مجاناً!</div>`;
+
+  body.innerHTML = `
+    <div class="box" style="border-color:#22C55E66">
+      <b style="color:#4ADE80;font-size:14px">شارك التطبيق واربح شهراً مجاناً (+30 يوم) تلقائياً!</b>
+      <div style="font-size:12px;color:#94A3B8;margin-top:5px;line-height:1.6">أرسل رابط الدعوة لأي وكيل إنترنت جديد. فور تثبيت التطبيق ودخوله إلى صفحته واستمراره ${waitDays} أيام، يُضاف 30 يوماً مجاناً تلقائياً إلى اشتراكك.</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">
+      <div class="box" style="text-align:center;margin:0;padding:10px 6px"><b style="color:#38BDF8;font-size:18px">${refCount}</b><div style="font-size:11px;color:#94A3B8">المدعوون${pendCnt ? ` (+${pendCnt})` : ""}</div></div>
+      <div class="box" style="text-align:center;margin:0;padding:10px 6px"><b style="color:#4ADE80;font-size:18px">+${daysEarned}</b><div style="font-size:11px;color:#94A3B8">أيام مجانية</div></div>
+      <div class="box" style="text-align:center;margin:0;padding:10px 6px"><b style="color:#FBBF24;font-size:12.5px" dir="ltr">${expStr}</b><div style="font-size:11px;color:#94A3B8">انتهاء الاشتراك</div></div>
+    </div>
+
+    <div class="box" style="text-align:center">
+      <div style="font-size:12px;color:#94A3B8">كود ورابط الدعوة الخاص بك</div>
+      <div style="font-size:21px;font-weight:900;color:#38BDF8;letter-spacing:2px;font-family:monospace;margin:6px 0" dir="ltr">${code}</div>
+      <div style="font-size:11px;color:#64748B;word-break:break-all;margin-bottom:10px" dir="ltr">${shareUrl}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <a class="btn btn-sm" style="background:#123524;color:#4ADE80;border:1px solid #22C55E;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${waHref}" target="_blank" rel="noopener">💬 مشاركة واتساب</a>
+        <button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="navigator.clipboard?.writeText('${shareUrl.replace(/'/g, "")}');this.textContent='✓ تم النسخ'">📋 نسخ الرابط</button>
+      </div>
+    </div>
+
+    ${!j.referralRewarded ? `
+    <div class="box">
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">هل دعاك وكيل آخر؟ أدخل كود الدعوة هنا</div>
+      <input id="webManualRefInp" type="text" dir="ltr" placeholder="HRN-AB12CD" value="${Sas4License.getPendingReferralCode()}" style="text-align:center;font-family:monospace;font-weight:800;margin-bottom:8px">
+      <div id="webManualRefMsg" style="font-size:12px;margin-bottom:6px;display:none"></div>
+      <button type="button" class="btn btn-sm" onclick="submitWebManualRef()">✓ تفعيل كود الوكيل الداعي</button>
+    </div>` : ""}
+
+    <div style="font-size:11.5px;color:#94A3B8;background:#0B1220;border:1px solid #1E293B;border-radius:10px;padding:9px 11px;margin-bottom:10px;line-height:1.6">
+      🛡 شروط الاحتساب التلقائي: وكيل جديد بصفحة حقيقية (${minSubs} مشتركين على الأقل) لم تُسجّل مسبقاً، مع نشاط فعلي لمدة ${waitDays} أيام.
+    </div>
+
+    <b style="font-size:13.5px;display:block;margin-bottom:6px">🏆 سجل المكافآت المضافة</b>
+    ${histHtml}
+  `;
+}
+
+async function submitWebManualRef() {
+  const inp = document.getElementById("webManualRefInp");
+  const msg = document.getElementById("webManualRefMsg");
+  if (!inp || !msg) return;
+  msg.style.display = "block";
+  msg.style.color = "#38BDF8";
+  msg.textContent = "⏳ جاري التحقق...";
+  const res = await Sas4License.bindReferralCode(inp.value.trim());
+  msg.style.color = res.ok ? "#4ADE80" : "#FCA5A5";
+  msg.textContent = res.ok ? (res.message || "✓ تم ربط كود الدعوة بنجاح") : (res.error || "تعذر ربط الكود");
+  if (res.ok && typeof allSubs !== "undefined" && allSubs.length > 0) {
+    const pUrl = (typeof gs === "function" ? (gs("sas4_api_base") || gs("sas4_login_url")) : "") || "";
+    const pUser = (typeof gs === "function" ? gs("sas4_user") : "") || "";
+    if (pUrl && pUser) Sas4License.claimReferralIfEligible(pUrl, pUser, allSubs.length);
+  }
+}
+window.openWebReferralModal = openWebReferralModal;
+window.submitWebManualRef = submitWebManualRef;
