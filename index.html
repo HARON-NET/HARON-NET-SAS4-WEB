@@ -2,7 +2,6 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080C12">
 <meta name="mobile-web-app-capable" content="yes">
@@ -162,48 +161,124 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./web_bento_ui.css?v=20261205e">
+  <link rel="stylesheet" href="./web_bento_ui.css?v=20261205f">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
 <label id="iosHapticLbl" for="iosHapticChk" style="position:fixed;opacity:0;pointer-events:none;width:0;height:0"></label>
 
 <div class="wrap">
-  <!-- Login View -->
-  <div id="loginView" style="min-height:85vh;display:flex;align-items:center">
-    <div class="card" style="width:100%">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="badge">HARON NET • بوابة الوكلاء</div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a href="./about.html" style="font-size:12px;color:#38BDF8;text-decoration:none;font-weight:700">عن المنصة والباقات</a><button type="button" class="btn btn-sm btn-ghost" onclick="openSettingsModal()">الضبط والاشتراك</button></div>
-      </div>
-      <h1>HARON NET PRO</h1>
-      <p class="sub">إدارة المشتركين وتفعيل الاشتراكات</p>
-      <label>اسم المستخدم (الوكيل)</label>
-      <input id="username" type="text" dir="ltr" placeholder="admin@haron">
-      <label>كلمة المرور</label>
-      <input id="password" type="password" dir="ltr" placeholder="••••••••">
-      <details style="margin-bottom:11px;font-size:12px;color:#94A3B8">
-        <summary style="cursor:pointer">إعدادات بوابة السيرفر</summary>
-        <div style="margin-top:8px">
-          <input id="proxyUrl" type="hidden" value="https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev">
-          <label>اسم الشركة</label>
-          <input id="customCompanyName" type="text" placeholder="مثال: الجزيرة، هالة سات، إيرثلنك..." oninput="localStorage.setItem('web_company_name', this.value)">
-          <label>عنوان الساس (الرابط أو IP)</label>
-          <input id="loginUrl" type="url" dir="ltr" value="https://reseller.nbtel.iq/api.php?action=login">
+  <!-- Login View (Exact Android Bento First-Run & Pages Parity) -->
+  <div id="loginView" class="bento-login-view" style="display:flex">
+    <div class="bento-login-shell">
+      <!-- شريط علوي موحّد مطابق للتطبيق -->
+      <div class="bento-login-topbar">
+        <div class="bento-login-brand">
+          <div class="bento-wifi-badge" style="cursor:default">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+              <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+              <circle cx="12" cy="20" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </div>
+          <div>
+            <div class="bento-login-title">HARON NET · SAS4</div>
+            <div class="bento-login-sub">بوابة الوكلاء وأصحاب الأبراج</div>
+          </div>
         </div>
-      </details>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
-<button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="selectPortalPreset('sas4')">SAS4 (الكل)</button>
-<button type="button" class="btn btn-sm btn-ghost" style="border-color:#34D399;color:#34D399" onclick="selectPortalPreset('ftth')">FTTH الوطني</button>
-<button type="button" class="btn btn-sm btn-ghost" style="border-color:#FBBF24;color:#FBBF24" onclick="selectPortalPreset('earthlink')">إيرثلنك</button>
-</div>
-<div id="ftthTokenWrap" style="display:none;margin-bottom:8px">
-<label>توكن FTTH (اختياري — فقط عند تفعيل 2FA)</label>
-<input id="ftthManualToken" type="text" dir="ltr" placeholder="Bearer eyJhbGci...">
-</div>
-<div id="savedPagesLoginBox" style="margin-bottom:10px"></div>
-<button id="loginBtn" type="button" class="btn" onclick="doLogin()">تسجيل الدخول</button>
-      <div id="statusBox" class="status">الحالة: جاهز لتسجيل الدخول</div>
+        <div class="icon-grp" style="gap:6px">
+          <button id="loginFsBtn" type="button" class="icon-btn bento-circle-btn" title="ملاءمة وملء الشاشة" onclick="toggleFullScreen()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+              <path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn bento-circle-btn" title="الضبط والاشتراك" onclick="openSettingsModal()">⚙</button>
+          <button id="loginThemeBtn" type="button" class="icon-btn bento-circle-btn" title="تبديل المظهر داكن/فاتح" onclick="haronToggleQuickTheme()">◐</button>
+        </div>
+      </div>
+
+      <!-- بطاقة الترحيب والصفحات وتسجيل الدخول -->
+      <div class="card bento-login-card">
+        <div class="bento-login-head">
+          <div>
+            <h1>الصفحات وتسجيل الدخول</h1>
+            <p class="sub" style="margin:3px 0 0">اختر شركتك وسجّل دخولك لإدارة المشتركين والتفعيل والديون</p>
+          </div>
+          <a href="./about.html" class="bento-about-pill">عن المنصة</a>
+        </div>
+
+        <!-- شريط التجربة المجانية والاشتراك (مطابق لبداية التطبيق) -->
+        <div class="bento-trial-strip" onclick="typeof openLicenseModal==='function'?openLicenseModal(true):openSettingsModal()">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <span style="font-size:17px">🎁</span>
+            <div style="min-width:0">
+              <div style="font-size:12.5px;font-weight:800;color:var(--m-green,#34D399)">تجربة مجانية 30 يوماً · تفعيل الاشتراك</div>
+              <div style="font-size:11px;color:var(--m-muted,#94A3B8)">اضغط للتحقق من الترخيص أو التفعيل الفوري</div>
+            </div>
+          </div>
+          <span style="color:var(--m-green,#34D399);font-weight:900;font-size:16px">‹</span>
+        </div>
+
+        <!-- الصفحات المحفوظة للدخول السريع -->
+        <div id="savedPagesLoginBox" style="margin-bottom:10px"></div>
+
+        <!-- شبكة الشركات الأربع الرسمية (مطابقة لـ IspPreset في تطبيق الأندرويد) -->
+        <div id="haronCompanyCards" class="bento-isp-wrap">
+          <div class="bento-isp-label">اختر الشركة / البوابة</div>
+          <div class="bento-isp-grid">
+            <button type="button" class="bento-isp-card" data-isp="jazeera" onclick="haronPickLoginCompany('jazeera','الجزيرة تيليكوم','https://sas.jt.iq','sas4',this)">
+              <span class="bento-isp-badge" style="background:#1E3A8A">JT</span>
+              <span class="bento-isp-info"><b>الجزيرة تيليكوم</b><small dir="ltr">sas.jt.iq</small></span>
+            </button>
+            <button type="button" class="bento-isp-card" data-isp="nbtel" onclick="haronPickLoginCompany('nbtel','NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">
+              <span class="bento-isp-badge" style="background:#EA580C">NB</span>
+              <span class="bento-isp-info"><b>NBtel</b><small dir="ltr">reseller.nbtel.iq</small></span>
+            </button>
+            <button type="button" class="bento-isp-card" data-isp="alwatani" onclick="haronPickLoginCompany('alwatani','الوطني من ايرثلنك','https://admin.ftth.iq','ftth',this)">
+              <span class="bento-isp-badge" style="background:#1D4ED8;font-size:10px">الوطني</span>
+              <span class="bento-isp-info"><b>الوطني FTTH</b><small dir="ltr">admin.ftth.iq</small></span>
+            </button>
+            <button id="haronCompEarthlinkBtn" type="button" class="bento-isp-card" data-isp="earthlink" onclick="haronPickLoginCompany('earthlink','إيرثلنك','https://admin.earthlink.iq','earthlink',this)">
+              <span class="bento-isp-badge" style="background:#0284C7">EL</span>
+              <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
+            </button>
+          </div>
+          <button type="button" class="bento-custom-isp-btn" onclick="haronToggleCustomServerBox()">🔗 شركة SAS4 أخرى / إدخال رابط مخصص</button>
+        </div>
+
+        <!-- إعدادات الرابط المخصص -->
+        <details id="loginCustomDetails" class="bento-custom-details">
+          <summary style="cursor:pointer">إعدادات بوابة السيرفر المخصصة</summary>
+          <div style="margin-top:9px">
+            <input id="proxyUrl" type="hidden" value="https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev">
+            <label>اسم الشركة (اختياري)</label>
+            <input id="customCompanyName" type="text" placeholder="مثال: الجزيرة، هالة سات، ساس محلي..." oninput="localStorage.setItem('web_company_name', this.value)">
+            <label>عنوان الساس أو البوابة (الرابط أو IP)</label>
+            <input id="loginUrl" type="url" dir="ltr" value="https://reseller.nbtel.iq/api.php?action=login">
+          </div>
+        </details>
+
+        <!-- توكن FTTH الاختياري عند تفعيل 2FA -->
+        <div id="ftthTokenWrap" style="display:none;margin-bottom:8px">
+          <label>توكن FTTH (اختياري — فقط عند تفعيل 2FA)</label>
+          <input id="ftthManualToken" type="text" dir="ltr" placeholder="Bearer eyJhbGci...">
+        </div>
+
+        <!-- حقول بيانات الدخول -->
+        <label for="username">اسم المستخدم (الوكيل)</label>
+        <input id="username" type="text" dir="ltr" autocomplete="username" placeholder="admin@haron">
+
+        <label for="password">كلمة المرور</label>
+        <div class="bento-pass-wrap">
+          <input id="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+          <button type="button" class="bento-pass-eye" title="إظهار / إخفاء كلمة المرور" onclick="haronToggleLoginPass(this)">👁</button>
+        </div>
+
+        <button id="loginBtn" type="button" class="btn bento-login-submit" onclick="doLogin()">تسجيل الدخول</button>
+        <div id="statusBox" class="status bento-login-status">الحالة: جاهز لتسجيل الدخول</div>
+      </div>
     </div>
   </div>
 
@@ -595,7 +670,7 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261201i"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261205e"></script>
+  <script src="./web_bento_ui.js?v=20261205f"></script>
 </body>
 </html>
 

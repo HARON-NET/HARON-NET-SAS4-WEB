@@ -110,7 +110,7 @@
     wrap.innerHTML = `
       <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">اختر الشركة</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px">
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الجزيرة تيليكوم','https://reseller.jazira.iq/api.php?action=login','sas4',this)">
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الجزيرة تيليكوم','https://sas.jt.iq','sas4',this)">
           <span style="font-size:16px">🔵</span><span style="font-size:11px;font-weight:700">الجزيرة تيليكوم</span>
         </button>
         <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">

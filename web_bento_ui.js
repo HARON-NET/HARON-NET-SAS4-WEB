@@ -730,4 +730,84 @@
   window.addEventListener("DOMContentLoaded", () => setTimeout(syncFullscreenBtnUi, 120));
   setTimeout(syncFullscreenBtnUi, 450);
 
+
+  // === منطق شاشة بداية الدخول المطابق لتطبيق الأندرويد ===
+  window.haronPickLoginCompany = function (id, name, url, mode, btnEl) {
+    if (typeof window.selectPortalPreset === "function") {
+      try { window.selectPortalPreset(mode); } catch (_) {}
+    }
+    const urlInp = document.getElementById("loginUrl");
+    const compInp = document.getElementById("customCompanyName");
+    const tokWrap = document.getElementById("ftthTokenWrap");
+    if (urlInp) urlInp.value = url;
+    if (compInp) compInp.value = name;
+    if (tokWrap) tokWrap.style.display = (mode === "ftth") ? "block" : "none";
+    try {
+      localStorage.setItem("web_company_name", name);
+      localStorage.setItem("sas4_portal_type", mode);
+      localStorage.setItem("sas4_login_url", url);
+    } catch (_) {}
+    document.querySelectorAll("#haronCompanyCards .bento-isp-card").forEach((c) => {
+      c.classList.toggle("on", btnEl ? (c === btnEl) : (c.getAttribute("data-isp") === id));
+    });
+    const st = document.getElementById("statusBox");
+    if (st) {
+      st.style.color = "#38BDF8";
+      st.textContent = "✓ البوابة المختارة: " + name;
+    }
+    if (typeof window.haronHaptic === "function") window.haronHaptic("tap");
+  };
+
+  window.haronToggleCustomServerBox = function () {
+    const det = document.getElementById("loginCustomDetails");
+    if (det) det.open = !det.open;
+    const urlInp = document.getElementById("loginUrl");
+    if (det && det.open && urlInp) setTimeout(() => urlInp.focus(), 60);
+    if (typeof window.haronHaptic === "function") window.haronHaptic("tap");
+  };
+
+  window.haronToggleLoginPass = function (btn) {
+    const inp = document.getElementById("password");
+    if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    if (btn) btn.textContent = show ? "🙈" : "👁";
+  };
+
+  function syncLoginCompanyHighlight() {
+    const url = (document.getElementById("loginUrl")?.value || localStorage.getItem("sas4_login_url") || "").toLowerCase();
+    const mode = (localStorage.getItem("sas4_portal_type") || "").toLowerCase();
+    let hit = "";
+    if (url.includes("ftth.iq") || mode === "ftth") hit = "alwatani";
+    else if (url.includes("earthlink.iq") || mode === "earthlink") hit = "earthlink";
+    else if (url.includes("sas.jt.iq") || url.includes("jazira")) hit = "jazeera";
+    else if (url.includes("nbtel.iq")) hit = "nbtel";
+    document.querySelectorAll("#haronCompanyCards .bento-isp-card").forEach((c) => {
+      c.classList.toggle("on", !!hit && c.getAttribute("data-isp") === hit);
+    });
+  }
+
+  function syncLoginTopButtons() {
+    const eff = document.documentElement.getAttribute("data-theme") || "dark";
+    const tBtn = document.getElementById("loginThemeBtn");
+    if (tBtn) tBtn.textContent = eff === "light" ? "🌙" : "☀";
+
+    const fsBtn = document.getElementById("loginFsBtn");
+    if (fsBtn) {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      fsBtn.classList.toggle("fs-on", isFs);
+      fsBtn.innerHTML = isFs
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"></path><path d="M21 8h-3a2 2 0 0 1-2-2V3"></path><path d="M3 16h3a2 2 0 0 1 2 2v3"></path><path d="M16 21v-3a2 2 0 0 1 2-2h3"></path></svg>'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>';
+    }
+  }
+
+  document.addEventListener("fullscreenchange", syncLoginTopButtons);
+  document.addEventListener("webkitfullscreenchange", syncLoginTopButtons);
+  new MutationObserver(syncLoginTopButtons).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => { syncLoginCompanyHighlight(); syncLoginTopButtons(); }, 100);
+  });
+  setTimeout(() => { syncLoginCompanyHighlight(); syncLoginTopButtons(); }, 500);
+
 })();
