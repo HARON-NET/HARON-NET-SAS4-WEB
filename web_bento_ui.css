@@ -572,3 +572,22 @@ body {
 .haron-nav-row { position: relative; z-index: 4 !important; }
 .haron-nav-item { position: relative; z-index: 5 !important; pointer-events: auto !important; -webkit-tap-highlight-color: transparent; }
 .bento-ai-chat-box, .bento-ai-msgs { overflow-x: hidden !important; touch-action: pan-y; }
+
+/* === زر ملاءمة وملء الشاشة في الشريط العلوي === */
+.bento-topbar .icon-grp {
+  gap: 6px !important;
+}
+.bento-circle-btn {
+  width: 35px !important;
+  height: 35px !important;
+  min-width: 35px !important;
+  font-size: 14.5px !important;
+}
+.bento-brand-title {
+  font-size: 15px !important;
+}
+#bentoFsBtn.fs-on {
+  border-color: var(--m-sky, #38BDF8) !important;
+  color: var(--m-sky, #38BDF8) !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+}

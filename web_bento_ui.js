@@ -707,4 +707,27 @@
     boot();
   }
   setTimeout(boot, 350);
+
+  // === مزامنة أيقونة وحالة زر ملاءمة وملء الشاشة ===
+  function syncFullscreenBtnUi() {
+    const btn = document.getElementById("bentoFsBtn");
+    if (!btn) return;
+    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    btn.classList.toggle("fs-on", isFs);
+    btn.title = isFs ? "إنهاء ملء الشاشة" : "ملاءمة وملء الشاشة";
+    btn.innerHTML = isFs
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"></path><path d="M21 8h-3a2 2 0 0 1-2-2V3"></path><path d="M3 16h3a2 2 0 0 1 2 2v3"></path><path d="M16 21v-3a2 2 0 0 1 2-2h3"></path></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>';
+    // إخفاء أي زر ملء شاشة قديم مكرر من سكربتات سابقة
+    document.querySelectorAll('[onclick*="toggleFullScreen"]').forEach((el) => {
+      if (el.id !== "bentoFsBtn" && el.closest && !el.closest("#settingsModal")) {
+        el.style.display = "none";
+      }
+    });
+  }
+  document.addEventListener("fullscreenchange", syncFullscreenBtnUi);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenBtnUi);
+  window.addEventListener("DOMContentLoaded", () => setTimeout(syncFullscreenBtnUi, 120));
+  setTimeout(syncFullscreenBtnUi, 450);
+
 })();

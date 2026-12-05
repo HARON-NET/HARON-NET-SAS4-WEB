@@ -162,7 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./web_bento_ui.css?v=20261205d">
+  <link rel="stylesheet" href="./web_bento_ui.css?v=20261205e">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -221,6 +221,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       </button>
       <div class="brand-title bento-brand-title">HARON NET · SAS4</div>
       <div class="icon-grp">
+        <button id="bentoFsBtn" type="button" class="icon-btn bento-circle-btn" title="ملاءمة وملء الشاشة" onclick="toggleFullScreen()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg></button>
         <button type="button" class="icon-btn bento-circle-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()">🎁</button>
         <button type="button" class="icon-btn bento-circle-btn" title="الإعدادات" onclick="openSettingsModal()">⚙</button>
         <button id="mgrQuickThemeBtn" type="button" class="icon-btn bento-circle-btn" title="تبديل المظهر داكن/فاتح" onclick="haronToggleQuickTheme()">◐</button>
@@ -594,7 +595,7 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261201i"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261205d"></script>
+  <script src="./web_bento_ui.js?v=20261205e"></script>
 </body>
 </html>
 
