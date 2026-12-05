@@ -162,6 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="stylesheet" href="./web_bento_ui.css?v=20261205">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -206,58 +207,172 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     </div>
   </div>
 
-  <!-- Main Dashboard View -->
+  <!-- Main Dashboard View (Exact Android Bento UI Parity) -->
   <div id="appView" style="display:none">
-        <div class="topbar">
-      <div class="brand-title" style="font-size:17px;font-weight:900;letter-spacing:.3px">HARON NET • SAS4</div>
-      <div class="icon-grp" style="gap:6px">
-        <button type="button" class="top-pages-btn" onclick="openPagesSwitcherModal()">الصفحات</button>
-        <button type="button" class="icon-btn" title="السجل" onclick="openHistory()">≡</button>
-        <button type="button" class="icon-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()">🎁</button>
-        <button type="button" class="icon-btn" title="الضبط" onclick="openSettingsModal()">⚙️</button>
-        <button type="button" class="icon-btn" title="تحديث" onclick="refreshAll()">↻</button>
-      </div>
-    </div>
-    <div class="app-status-strip" onclick="toggleLive()">
-      <span id="livePill" style="color:#4ADE80;font-weight:800">● مباشر</span>
-      <span style="color:#475569">·</span>
-      <span>الرصيد: <b id="mBalance" dir="ltr" style="color:#E2E8F0">—</b></span>
-      <span style="color:#475569">·</span>
-      <span id="mPointsWrap"><b id="mPoints">0</b> نقطة</span>
-    </div>
-    <!-- 6 Stats Cards -->
-    <div class="grid6">
-      <div id="fc-all" class="stat-card" onclick="setFilter('all')"><b id="mTotal" style="color:#F8FAFC">—</b><small>الإجمالي</small></div>
-      <div id="fc-online" class="stat-card on" onclick="setFilter('online')"><b id="mOnline" style="color:#4ADE80">—</b><small>متصل</small></div>
-      <div id="fc-offline" class="stat-card" onclick="setFilter('offline')"><b id="mOffline" style="color:#F87171">—</b><small>غير متصل</small></div>
-      <div id="fc-active" class="stat-card" onclick="setFilter('active')"><b id="mActive" style="color:#38BDF8">—</b><small>الفعالين</small></div>
-      <div id="fc-expired" class="stat-card" onclick="setFilter('expired')"><b id="mExpired" style="color:#F87171">—</b><small>منتهي</small></div>
-      <div id="fc-expiring" class="stat-card" onclick="setFilter('expiring')"><b id="mExpiring" style="color:#FBBF24">—</b><small>قرب الانتهاء</small></div>
-    </div>
-
-    <!-- Debts Banner -->
-    <div id="ftthDashChrome" style="display:none;margin-bottom:8px"></div>
-    <div id="elDashChrome" style="display:none;margin-bottom:8px"></div>
-<div id="debtCard" class="debt-banner" onclick="setFilter('debts')">
-      <div>
-        <div style="font-size:13px;font-weight:700">💳 الديون (غير واصل)</div>
-        <div style="font-size:11px;color:#94A3B8;margin-top:2px">اضغط لعرض المشتركين أصحاب الديون</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <b id="mDebtCount" style="color:#FBBF24;font-size:18px">0</b>
-        <span id="mDebtTotal" class="debt-pill" dir="ltr">0 IQD</span>
+    <!-- 1) الشريط العلوي الموحّد -->
+    <div class="topbar bento-topbar">
+      <button type="button" class="bento-wifi-badge" title="تحديث البيانات" onclick="refreshAll()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+          <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+          <circle cx="12" cy="20" r="1.2" fill="currentColor"></circle>
+        </svg>
+      </button>
+      <div class="brand-title bento-brand-title">HARON NET · SAS4</div>
+      <div class="icon-grp">
+        <button type="button" class="icon-btn bento-circle-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()">🎁</button>
+        <button type="button" class="icon-btn bento-circle-btn" title="الإعدادات" onclick="openSettingsModal()">⚙</button>
+        <button id="mgrQuickThemeBtn" type="button" class="icon-btn bento-circle-btn" title="تبديل المظهر داكن/فاتح" onclick="haronToggleQuickTheme()">◐</button>
       </div>
     </div>
 
-    <!-- Permanent Smart Search Bar (Android Parity) -->
-    <div id="ftthZonesMount"></div>
-    <div id="haronFatBarMount"></div>
-    <div id="searchWrap" style="position:relative;margin:8px 0 10px">
-      <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="🔍 ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:11px 14px 11px 36px;border-radius:14px;background:#111827;border:1px solid #1E293B;color:#F8FAFC;font-size:13.5px">
-      <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#38BDF8;font-size:16px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
+    <!-- حاوية التبويبات الأربع مع دعم السحب يميناً ويساراً -->
+    <div id="bentoTabViewport" class="bento-tab-viewport">
+      <!-- ==================== تبويب 0: الرئيسية ==================== -->
+      <div id="bentoTabHome" class="bento-tab-pane active">
+        <!-- بطاقة الرصيد الرئيسية -->
+        <div class="bento-hero-card" onclick="openHistory()">
+          <div class="bento-hero-top">
+            <span id="livePill" class="bento-live-pill" onclick="event.stopPropagation();toggleLive()">● مباشر</span>
+            <span class="bento-hero-lbl">الرصيد الحالي</span>
+          </div>
+          <div class="bento-hero-bal-row">
+            <span id="bentoBalUnit" class="bento-hero-unit">IQD</span>
+            <b id="mBalance" class="bento-hero-val" dir="ltr">0.00</b>
+          </div>
+          <div class="bento-hero-foot">
+            <span class="bento-hist-link">السجل المالي <span>‹</span></span>
+            <span id="mPointsWrap" class="bento-points-pill">نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span></span>
+          </div>
+        </div>
+
+        <!-- شريط المساعد الذكي AI -->
+        <div class="bento-ai-bar" onclick="switchWebTab(3)">
+          <span class="bento-ai-bar-title"><span>المساعد الذكي AI</span><span class="bento-ai-spark">✦</span></span>
+          <span class="bento-ai-chev">‹</span>
+        </div>
+
+        <!-- شبكة الإحصائيات 3 + 2 المطابقة للتطبيق -->
+        <div class="bento-stats-3">
+          <div id="fc-all" class="stat-card bento-stat-card" onclick="haronHomeFilter('all')"><b id="mTotal" style="color:var(--m-text)">—</b><small>الإجمالي</small></div>
+          <div id="fc-online" class="stat-card bento-stat-card on" onclick="haronHomeFilter('online')"><b id="mOnline" style="color:var(--m-green)">—</b><small>متصل</small></div>
+          <div id="fc-offline" class="stat-card bento-stat-card" onclick="haronHomeFilter('offline')"><b id="mOffline" style="color:var(--m-red)">—</b><small>غير متصل</small></div>
+        </div>
+        <div class="bento-stats-2">
+          <div id="fc-expired" class="stat-card bento-stat-card" onclick="haronHomeFilter('expired')"><b id="mExpired" style="color:var(--m-red)">—</b><small>منتهي</small></div>
+          <div id="fc-expiring" class="stat-card bento-stat-card" onclick="haronHomeFilter('expiring')"><b id="mExpiring" style="color:var(--m-amber)">—</b><small>قرب الانتهاء</small></div>
+        </div>
+        <!-- حفظ عنصر الفعالين مخفياً لتوافق app.js و earthlink.js دون تغيير شبكة 3+2 -->
+        <div id="fc-active" style="display:none"><b id="mActive">—</b></div>
+
+        <!-- أشرطة FTTH وإيرثلنك المخصصة عند تفعيلها -->
+        <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
+        <div id="elDashChrome" style="display:none;margin-bottom:10px"></div>
+
+        <!-- شريط إضافة مشترك جديد الزمردي -->
+        <div class="bento-add-bar" onclick="haronWebOpenAddSub()">
+          <span>إضافة مشترك جديد</span>
+          <span style="font-size:22px;line-height:1">+</span>
+        </div>
+
+        <!-- بطاقة الديون (غير واصل) الذهبية -->
+        <div id="debtCard" class="debt-banner bento-debt-card" onclick="haronHomeFilter('debts')">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--m-text)">الديون (غير واصل)</div>
+            <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px">اضغط لعرض المشتركين أصحاب الديون</div>
+          </div>
+          <div style="text-align:left">
+            <div id="mDebtTotal" class="bento-debt-amount" dir="ltr">0 IQD</div>
+            <div style="font-size:11px;color:var(--m-muted);margin-top:2px">عدد المدينين: <b id="mDebtCount" style="color:var(--m-amber)">0</b></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== تبويب 1: المشتركين ==================== -->
+      <div id="bentoTabSubs" class="bento-tab-pane">
+        <div class="bento-subs-filter-row">
+          <button type="button" class="bento-fchip" data-flt="all" onclick="haronSubsChipFilter('all')">الكل</button>
+          <button type="button" class="bento-fchip on" data-flt="online" onclick="haronSubsChipFilter('online')">متصل</button>
+          <button type="button" class="bento-fchip" data-flt="offline" onclick="haronSubsChipFilter('offline')">غير متصل</button>
+          <button type="button" class="bento-fchip" data-flt="active" onclick="haronSubsChipFilter('active')">الفعالين</button>
+          <button type="button" class="bento-fchip" data-flt="expired" onclick="haronSubsChipFilter('expired')">منتهي</button>
+          <button type="button" class="bento-fchip" data-flt="expiring" onclick="haronSubsChipFilter('expiring')">قرب الانتهاء</button>
+          <button type="button" class="bento-fchip" data-flt="debts" onclick="haronSubsChipFilter('debts')">💳 الديون</button>
+        </div>
+        <div id="ftthZonesMount"></div>
+        <div id="haronFatBarMount"></div>
+        <div id="searchWrap" style="position:relative;margin:6px 0 10px">
+          <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="🔍 ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:12px 14px 12px 36px;border-radius:16px;background:var(--m-card);border:1px solid var(--m-border);color:var(--m-text);font-size:13.5px">
+          <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#38BDF8;font-size:16px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
+        </div>
+        <div id="subsList"></div>
+      </div>
+
+      <!-- ==================== تبويب 2: الصفحات ==================== -->
+      <div id="bentoTabPages" class="bento-tab-pane">
+        <div id="bentoPagesHost"></div>
+      </div>
+
+      <!-- ==================== تبويب 3: المساعد الذكي AI ==================== -->
+      <div id="bentoTabAi" class="bento-tab-pane">
+        <div class="bento-ai-chat-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <b style="font-size:16px;color:#54C7FF">✦ المساعد الذكي AI</b>
+              <div id="bentoAiKeyState" style="font-size:11.5px;color:#FBBF24;margin-top:2px">جاري التحقق من المفتاح...</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 11px;border-color:#38BDF8;color:#38BDF8" onclick="const p=document.getElementById('bentoAiKeyPanel');p.style.display=p.style.display==='none'?'block':'none'">⚙ مفتاح API</button>
+          </div>
+
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF866;color:#38BDF8" onclick="openWebAiKeyGuideModal()">🔑 كيف أحصل على مفتاح AI Studio؟ (شرح وروابط)</button>
+
+          <div id="bentoAiKeyPanel" style="display:none;background:var(--m-field);border:1px solid var(--m-border);border-radius:14px;padding:10px">
+            <label style="font-size:12px">مفتاح Google AI Studio (Gemini)</label>
+            <input id="bentoAiKeyInput" type="text" dir="ltr" placeholder="AIzaSy..." style="margin-bottom:8px">
+            <button type="button" class="btn btn-sm btn-green" onclick="saveWebAiKeyFromUi()">✓ حفظ المفتاح</button>
+          </div>
+
+          <div class="bento-ai-chips">
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('اعطني ملخصاً سريعاً لحالة شبكتي والمشتركين الآن')">📊 ملخص الشبكة</button>
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('من هم المشتركون القريبون من الانتهاء وماذا تنصحني؟')">⏳ قرب الانتهاء</button>
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('حلل لي وضع الديون الحالية وأبرز المدينين')">💳 تحليل الديون</button>
+          </div>
+
+          <div id="bentoAiMsgs" class="bento-ai-msgs">
+            <div class="bento-ai-msg bot">أهلاً بك! اسألني عن إحصائيات شبكتك، الديون، المنتهية اشتراكاتهم، أو صياغة رسائل تذكير واتساب للمشتركين.</div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="bentoAiPromptInp" type="text" placeholder="اسأل المساعد الذكي..." style="flex:1;margin:0;border-radius:16px" onkeydown="if(event.key==='Enter')sendWebAiPrompt()">
+            <button type="button" class="btn btn-sm" style="width:auto;padding:10px 16px;border-radius:16px" onclick="sendWebAiPrompt()">إرسال</button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div id="subsList"></div>
+    <!-- شريط التنقل الزجاجي العائم بالأسفل (Liquid Glass Dock) -->
+    <nav id="haronBottomNav" aria-label="التنقل الرئيسي">
+      <div id="haronBottomNavPill"></div>
+      <div class="haron-nav-row">
+        <button type="button" class="haron-nav-item on" data-tab="0">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5.5 9.8V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.8"></path><path d="M9.5 21v-6h5v6"></path></svg>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="1">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>المشتركين</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="2">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
+          <span>الصفحات</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="3">
+          <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path><path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z"></path></svg>
+          <span>AI</span>
+        </button>
+      </div>
+    </nav>
   </div>
 </div>
 
@@ -479,6 +594,7 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261201i"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
+  <script src="./web_bento_ui.js?v=20261205"></script>
 </body>
 </html>
 
