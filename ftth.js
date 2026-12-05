@@ -1733,154 +1733,462 @@ async function ftthDoUpdateNetElems() {
   else setFtthDevMsg(ftthExtractErr(r, "فشل حفظ عناصر الشبكة"), false);
 }
 
-async function openFtthPurchaseModal(uid) {
-  const s = allSubs.find(x => x.id === uid) || { id: uid, fullName: String(uid), username: String(uid) };
-  const subId = ftthSubIdMap[uid] || s.ftthSubId || "";
-  const isTrial = !!ftthIsTrialMap[uid] || String(subId).toUpperCase().startsWith("T");
-  _ftthPurState = {
-    uid, s, subId, isTrial,
-    zoneId: s.ftthZoneId || ftthZoneIdMap[uid] || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "",
-    op: isTrial ? "Purchase" : (s.isActive ? "Extend" : "Renew"),
-    months: 1, changeType: FTTH_CFG.changeImmediate, payMethod: FTTH_CFG.payWallet,
-    plans: [], selIdx: 0, lastCalc: null,
-    walletBalance: Number(ftthLastExtra.balance || 0),
-    walletCurrency: ftthLastExtra.currency || "IQD",
-    lastPaymentUrl: ""
-  };
+function ftthNormalizePlanCode(rawPlan) {
+  const u = String(rawPlan || "").trim().toUpperCase();
+  if (u.includes("PRO MAX") || u.includes("PROMAX") || u.includes("500")) return "PRO MAX";
+  if (u.includes("TURBO") || u.includes("250") || u.includes("65")) return "TURBO";
+  if (u.includes("PLUS") || u.includes("125") || u.includes("45")) return "PLUS";
+  return "BASIC";
+}
 
-  openFtthSheet("تفعيل / تجديد اشتراك FTTH", `${s.fullName} • @${s.username}`, `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب الباقات والأسعار ورصيد المحفظة...</div>`);
-  const path = subId ? `plans/bundles?includePrices=true&subscriptionId=${encodeURIComponent(subId)}` : "plans/bundles?includePrices=true";
-  const accId = (typeof resolveFtthAccountId === "function") ? resolveFtthAccountId() : "";
-  const [r, rWal] = await Promise.all([
-    ftthApiGet(path),
-    accId ? ftthApiGet("partners/" + encodeURIComponent(accId) + "/wallets/balance") : Promise.resolve({ ok: false })
-  ]);
-  if (rWal && rWal.ok && rWal.json && rWal.json.model) {
-    const wm = rWal.json.model;
-    ftthLastExtra.balance = Number(wm.balance || 0);
-    ftthLastExtra.commission = Number(wm.commission || 0);
-    ftthLastExtra.remainingCredit = Number(wm.remainingCredit || 0);
-    ftthLastExtra.currency = wm.currency || "IQD";
-    _ftthPurState.walletBalance = ftthLastExtra.balance;
-    _ftthPurState.walletCurrency = ftthLastExtra.currency;
+function ftthOptCleanStr(obj, key) {
+  if (!obj || typeof obj !== "object") return "";
+  const v = obj[key];
+  if (v == null) return "";
+  const s = String(v).trim();
+  return (s && s.toLowerCase() !== "null" && s !== "—") ? s : "";
+}
+
+async function ftthFetchPartnerWalletBalanceLive() {
+  const candidateIds = new Set();
+  if (typeof resolveFtthAccountId === "function") {
+    const aid = String(resolveFtthAccountId() || "").trim();
+    if (aid) candidateIds.add(aid);
   }
+  try {
+    const tok = (typeof ftthEnsureToken === "function" ? await ftthEnsureToken(false) : "") || (typeof gs === "function" ? gs("sas4_token") : "");
+    const pj = (tok && typeof decodeJwtPayload === "function") ? decodeJwtPayload(tok) : null;
+    if (pj && typeof pj === "object") {
+      const claimKeys = [
+        "sub",
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier",
+        "nameid", "partnerId", "PartnerId", "partner_id",
+        "contractorId", "userId", "UserId", "user_id", "uid", "id"
+      ];
+      claimKeys.forEach(k => {
+        const v = ftthOptCleanStr(pj, k);
+        if (v) candidateIds.add(v);
+      });
+    }
+  } catch (_) {}
+
+  function extractBal(node, depth = 0) {
+    if (!node || depth > 5) return null;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < Math.min(node.length, 6); i++) {
+        const item = node[i];
+        if (item && typeof item === "object") {
+          const wt = (ftthOptCleanStr(item, "walletType") + " " + ftthOptCleanStr(item, "type")).toLowerCase();
+          if (wt.includes("commission")) continue;
+        }
+        const hit = extractBal(item, depth + 1);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (typeof node === "object") {
+      const cur = ftthOptCleanStr(node, "currency") || "IQD";
+      const directKeys = ["mainWalletBalance", "availableBalance", "walletBalance", "balance", "value", "amount", "totalBalance"];
+      for (const k of directKeys) {
+        if (!(k in node) || node[k] == null) continue;
+        const v = node[k];
+        if (typeof v === "number" && isFinite(v)) return { balance: v, currency: cur };
+        if (typeof v === "string") {
+          const num = Number(v.trim().replace(/,/g, ""));
+          if (v.trim() && isFinite(num)) return { balance: num, currency: cur };
+        }
+        if (typeof v === "object") {
+          const hit = extractBal(v, depth + 1);
+          if (hit) return hit;
+        }
+      }
+      const prefObjs = ["model", "mainWallet", "partnerWallet", "wallet", "data", "wallets", "items"];
+      for (const pk of prefObjs) {
+        if (node[pk] != null) {
+          const hit = extractBal(node[pk], depth + 1);
+          if (hit) return hit;
+        }
+      }
+      for (const k of Object.keys(node)) {
+        const kl = k.toLowerCase();
+        if (kl.includes("commission") || kl.includes("limit") || kl.includes("credit")) continue;
+        const v = node[k];
+        if (v && typeof v === "object") {
+          const hit = extractBal(v, depth + 1);
+          if (hit) return hit;
+        }
+      }
+    }
+    return null;
+  }
+
+  const endpoints = [];
+  candidateIds.forEach(uid => endpoints.push("partners/" + encodeURIComponent(uid) + "/wallets/balance"));
+  endpoints.push("partners/wallets/balance", "wallets/balance");
+
+  for (const ep of endpoints) {
+    const r = await ftthApiGet(ep);
+    if (!r.ok || !r.json) continue;
+    const parsed = extractBal(r.json);
+    if (parsed) {
+      ftthLastExtra.balance = parsed.balance;
+      ftthLastExtra.currency = parsed.currency || "IQD";
+      if (r.json.model && typeof r.json.model === "object") {
+        if (r.json.model.commission != null) ftthLastExtra.commission = Number(r.json.model.commission || 0);
+        if (r.json.model.remainingCredit != null) ftthLastExtra.remainingCredit = Number(r.json.model.remainingCredit || 0);
+      }
+      return parsed;
+    }
+  }
+  return null;
+}
+
+async function openFtthPurchaseModal(uid, opts = {}) {
+  const s = allSubs.find(x => x.id === uid) || { id: uid, fullName: String(uid), username: String(uid), phone: "" };
+  const subIdHint = String(opts.subscriptionId || ftthSubIdMap[uid] || s.ftthSubId || "").trim();
+  const zoneHint = String(opts.zoneId || s.ftthZoneId || ftthZoneIdMap[uid] || (ftthLastExtra.zones[0] && ftthLastExtra.zones[0].id) || "").trim();
+  const isChangeMode = !!opts.isChangeMode;
+
+  openFtthSheet(
+    isChangeMode ? "🔄 تغيير / تجديد باقة FTTH" : "🛒 شراء وتفعيل اشتراك FTTH",
+    `${s.fullName || ("مشترك #" + uid)} • @${s.username || uid}`,
+    `<div class="box" style="text-align:center;color:#94A3B8">⏳ جاري جلب بيانات الاشتراك والباقات والأسعار ورصيد المحفظة...</div>`
+  );
+
+  // المرحلة 1: جلب الاشتراك الفعلي للمشترك + رصيد محفظة الوكيل بالتوازي (مطابق للتطبيق)
+  const [rBrief, walletInfo] = await Promise.all([
+    uid ? ftthApiGet(`customers/subscriptions?customerId=${encodeURIComponent(uid)}`) : Promise.resolve({ ok: false }),
+    ftthFetchPartnerWalletBalanceLive()
+  ]);
+
+  const briefItem = (rBrief && rBrief.ok && rBrief.json && Array.isArray(rBrief.json.items)) ? rBrief.json.items[0] : null;
+  const effSubId = String((briefItem && briefItem.self && briefItem.self.id) || subIdHint || "").trim();
+  const effZone = String((briefItem && briefItem.zone && (briefItem.zone.id || briefItem.zone.displayValue)) || zoneHint || "").trim();
+  const effZoneLabel = String((briefItem && briefItem.zone && (briefItem.zone.displayValue || briefItem.zone.id)) || s.nas || effZone || "").trim();
+  const effName = String((briefItem && briefItem.customer && briefItem.customer.displayValue) || s.fullName || ("مشترك #" + uid)).trim();
+  const briefPlanRaw = String((briefItem && Array.isArray(briefItem.services) && briefItem.services[0] && briefItem.services[0].displayValue) || s.profile || "BASIC").trim();
+  const effIsTrial = (briefItem && typeof briefItem.isTrial === "boolean") ? briefItem.isTrial : (!!ftthIsTrialMap[uid] || effSubId.toUpperCase().startsWith("T"));
+  const isActiveSub = briefItem ? String(briefItem.status || "").toLowerCase() === "active" : !!s.isActive;
+  const currentPlanCode = ftthNormalizePlanCode(briefPlanRaw);
+
+  if (effSubId) ftthSubIdMap[uid] = effSubId;
+  if (effZone) ftthZoneIdMap[uid] = effZone;
+
+  const subHdr = document.getElementById("ftthModalSub");
+  if (subHdr) {
+    subHdr.style.display = "block";
+    subHdr.textContent = [effName, effZoneLabel, effSubId].filter(Boolean).join(" · ");
+  }
+
+  // المرحلة 2: جلب الباقات المسعّرة بنفس حقول التطبيق (planName, basePlanId, bundleId, speed, commitmentPeriods)
+  const path = effSubId ? `plans/bundles?includePrices=true&subscriptionId=${encodeURIComponent(effSubId)}` : "plans/bundles?includePrices=true";
+  const rPlans = await ftthApiGet(path);
   const plans = [];
-  if (r.ok && r.json && Array.isArray(r.json.items)) {
-    r.json.items.forEach(b => {
-      const bid = (b.self && b.self.id) || b.id || "";
+  if (rPlans.ok && rPlans.json && Array.isArray(rPlans.json.items)) {
+    rPlans.json.items.forEach(b => {
+      const parentBundleId = String((b.self && b.self.id) || b.id || "FTTH_BASIC").trim() || "FTTH_BASIC";
+      const rawPeriods = Array.isArray(b.commitmentPeriods) ? b.commitmentPeriods.map(n => Number(n)).filter(n => Number.isFinite(n) && n > 0) : [];
+      const periods = rawPeriods.length ? rawPeriods : [1, 2, 3, 4, 6, 12];
       const subs = Array.isArray(b.applicableSubscriptions) ? b.applicableSubscriptions : [];
       subs.forEach(p => {
-        const pName = p.displayValue || p.name || p.id || "باقة";
-        const pVal = p.value || p.id || pName;
-        const price = (p.price && p.price.value) || p.priceValue || 0;
-        plans.push({ bundleId: String(bid), planName: String(pName), planValue: String(pVal), price: Number(price) });
+        const planName = String(p.planName || p.basePlanId || p.displayValue || p.name || "BASIC").trim();
+        const planValue = String(p.planName || p.basePlanId || ftthNormalizePlanCode(planName)).trim();
+        const bundleId = String(p.bundleId || parentBundleId || "FTTH_BASIC").trim() || "FTTH_BASIC";
+        const speed = String(p.speed || "").trim();
+        const title = String(p.title || "").trim();
+        const price = Number((p.price && p.price.value) || p.priceValue || 0);
+        const currency = String((p.price && p.price.currency) || "IQD").trim() || "IQD";
+        plans.push({ bundleId, planName, planValue, speed, title, price, currency, commitmentPeriods: periods });
       });
     });
   }
-  _ftthPurState.plans = plans;
-  const curIdx = plans.findIndex(p => p.planName.toLowerCase() === String(s.profile || "").toLowerCase());
-  if (curIdx >= 0) _ftthPurState.selIdx = curIdx;
+
+  if (!effSubId || !plans.length) {
+    document.getElementById("ftthModalBody").innerHTML = `<div class="box" style="border-color:#EF444466;color:#FCA5A5;text-align:center">تعذر العثور على اشتراك أو باقات متاحة لهذا المشترك (${escHtml(effSubId || "—")}).</div>`;
+    return;
+  }
+
+  const prePlan = String(opts.preselectPlan || "").trim();
+  let selIdx = prePlan ? plans.findIndex(p => p.planName.toLowerCase() === prePlan.toLowerCase()) : -1;
+  if (selIdx < 0) selIdx = plans.findIndex(p => p.planName.toLowerCase() === currentPlanCode.toLowerCase());
+  if (selIdx < 0) selIdx = 0;
+
+  _ftthPurState = {
+    uid, s, subId: effSubId, zoneId: effZone, customerName: effName,
+    isTrial: effIsTrial, isActiveSub, isChangeMode, currentPlanCode,
+    op: effIsTrial ? "PurchaseFromTrial" : (isChangeMode ? "Change" : (isActiveSub ? "Extend" : "Renew")),
+    months: plans[selIdx].commitmentPeriods.includes(1) ? 1 : (plans[selIdx].commitmentPeriods[0] || 1),
+    changeType: FTTH_CFG.changeImmediate,
+    payMethod: FTTH_CFG.payCard,
+    isPaid: true,
+    plans, selIdx, lastCalc: null,
+    walletBalance: walletInfo ? walletInfo.balance : null,
+    walletCurrency: (walletInfo && walletInfo.currency) || ftthLastExtra.currency || "IQD",
+    lastPaymentUrl: "", lastOrderNumber: "", lastRequestId: ""
+  };
+
   renderFtthPurchaseUI();
   ftthRecalcPrice();
+}
+
+function ftthUpdateWalletBanner() {
+  const st = _ftthPurState;
+  const el = document.getElementById("ftthWalletBannerBox");
+  if (!st || !el) return;
+  if (st.payMethod !== FTTH_CFG.payWallet) {
+    el.style.display = "none";
+    return;
+  }
+  el.style.display = "block";
+  const bal = st.walletBalance;
+  const plan = st.plans[st.selIdx];
+  const need = Number((st.lastCalc && st.lastCalc.tot) || (plan ? plan.price * st.months : 0));
+  if (bal == null) {
+    el.style.cssText = "display:block;margin-top:8px;background:#0B1220;border:1px solid #334155;color:#38BDF8;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
+    el.textContent = "💼 محفظة الوكيل محدّدة (سيتم التحقق من الرصيد على السيرفر)";
+  } else if (need > 0 && bal + 0.01 < need) {
+    el.style.cssText = "display:block;margin-top:8px;background:#2A0E14;border:1px solid #EF4444;color:#FCA5A5;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
+    el.textContent = `⚠ رصيد محفظة الوكيل غير كافٍ: ${fmtIqdNum(bal, st.walletCurrency)} (المطلوب: ${fmtIqdNum(need, st.walletCurrency)})`;
+  } else {
+    el.style.cssText = "display:block;margin-top:8px;background:#0B251B;border:1px solid #22C55E;color:#4ADE80;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
+    el.textContent = `✓ رصيد محفظة الوكيل المتاح: ${fmtIqdNum(bal, st.walletCurrency)}`;
+  }
 }
 
 function renderFtthPurchaseUI() {
   const st = _ftthPurState;
   const body = document.getElementById("ftthModalBody");
   if (!st || !body) return;
-  const planCards = st.plans.length
-    ? st.plans.map((p, i) => `
-      <div onclick="ftthSelectPlan(${i})" class="ftth-plan-card ${i === st.selIdx ? "on" : ""}">
-        <div><b>${escHtml(p.planName)}</b></div>
-        <div style="color:#38BDF8;font-weight:800" dir="ltr">${p.price ? fmtIqdNum(p.price) : "سعر مباشر"}</div>
-      </div>`).join("")
-    : `<div class="meta">لم يتم جلب الباقات من السيرفر</div>`;
+  const curPlan = st.plans[st.selIdx] || st.plans[0];
+  const periods = (curPlan && Array.isArray(curPlan.commitmentPeriods) && curPlan.commitmentPeriods.length) ? curPlan.commitmentPeriods : [1, 2, 3, 4, 6, 12];
+  if (!periods.includes(st.months)) st.months = periods[0] || 1;
 
+  const isActualChange = !st.isTrial && (st.isChangeMode || st.op === "Change" || (curPlan && curPlan.planName.toUpperCase() !== st.currentPlanCode.toUpperCase()));
   const isWallet = st.payMethod === FTTH_CFG.payWallet;
-  const estTot = Number((st.lastCalc && st.lastCalc.tot) || ((st.plans[st.selIdx] && st.plans[st.selIdx].price || 0) * st.months));
-  const lowWallet = isWallet && estTot > 0 && st.walletBalance < estTot;
+  const estTot = Number((st.lastCalc && st.lastCalc.tot) || (curPlan ? curPlan.price * st.months : 0));
+  const cur = (st.lastCalc && st.lastCalc.cur) || (curPlan && curPlan.currency) || "IQD";
+
+  const planCards = st.plans.map((p, i) => {
+    const act = i === st.selIdx;
+    const isCurrent = p.planName.toUpperCase() === st.currentPlanCode.toUpperCase();
+    return `
+      <div onclick="ftthSelectPlan(${i})" class="ftth-plan-card ${act ? "on" : ""}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;cursor:pointer;background:${act ? "#0D2636" : "#0B1220"};border:1.5px solid ${act ? "#38BDF8" : "#1E293B"}">
+        <div>
+          <div style="font-size:14px;font-weight:800;color:${act ? "#38BDF8" : "#F8FAFC"}">${act ? "● " : ""}${escHtml(p.planName)}${isCurrent ? ' <span style="font-size:10.5px;color:#4ADE80;font-weight:700">(الحالية)</span>' : ""}</div>
+          ${(p.speed || (p.title && p.title !== p.planName)) ? `<div style="font-size:11.5px;color:#94A3B8;margin-top:2px" dir="ltr">${escHtml([p.speed, (p.title && p.title !== p.planName ? p.title : "")].filter(Boolean).join(" · "))}</div>` : ""}
+        </div>
+        <div style="color:${act ? "#38BDF8" : "#E2E8F0"};font-weight:900;font-size:13.5px;white-space:nowrap" dir="ltr">${p.price ? fmtIqdNum(p.price, p.currency) : "سعر مباشر"}</div>
+      </div>`;
+  }).join("");
 
   body.innerHTML = `
     <div class="box">
-      <div class="ftth-sec-hd">نوع العملية</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-        <button type="button" class="btn btn-sm btn-ghost" style="${st.op !== 'Change' ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetPurOp('${st.isTrial ? "Purchase" : (st.s.isActive ? "Extend" : "Renew")}')">${st.isTrial ? "تفعيل تجريبي" : "تجديد / تمديد"}</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="${st.op === 'Change' ? 'border-color:#34D399;color:#34D399' : ''}" onclick="ftthSetPurOp('Change')">تغيير الباقة</button>
-        <button type="button" class="btn btn-sm btn-ghost" onclick="ftthRecalcPrice()">↻ تحديث السعر</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div class="ftth-sec-hd" style="margin:0">اختر الباقة</div>
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:4px 10px" onclick="ftthRecalcPrice()">↻ تحديث السعر</button>
       </div>
-      ${st.op === "Change" ? `
-        <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button type="button" class="btn btn-sm btn-ghost" style="${st.changeType === FTTH_CFG.changeImmediate ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetChangeType(true)">تغيير فوري</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="${st.changeType === FTTH_CFG.changeNext ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetChangeType(false)">عند انتهاء الاشتراك</button>
+      <div style="display:grid;gap:7px">${planCards}</div>
+      ${(!st.isTrial && st.isActiveSub) ? `
+        <div class="ftth-sec-hd" style="margin-top:11px">توقيت التفعيل / التغيير</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button type="button" class="btn btn-sm btn-ghost" style="${st.changeType === FTTH_CFG.changeImmediate ? "border-color:#38BDF8;color:#38BDF8;background:#0D2636" : ""}" onclick="ftthSetChangeType(true)">⚡ فوري الآن</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="${st.changeType === FTTH_CFG.changeNext ? "border-color:#38BDF8;color:#38BDF8;background:#0D2636" : ""}" onclick="ftthSetChangeType(false)">📅 عند انتهاء الاشتراك</button>
         </div>` : ""}
     </div>
 
     <div class="box">
-      <div class="ftth-sec-hd">اختر الباقة</div>
-      <div style="display:grid;gap:6px">${planCards}</div>
-    </div>
-
-    <div class="box">
       <div class="ftth-sec-hd">المدة (عدد الأشهر)</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
-        ${[1, 3, 6, 12].map(m => `<button type="button" class="btn btn-sm btn-ghost" style="${st.months === m ? 'border-color:#38BDF8;color:#38BDF8' : ''}" onclick="ftthSetPurMonths(${m})">${m} شهر</button>`).join("")}
+      <div style="display:grid;grid-template-columns:repeat(${Math.min(periods.length, 4)},1fr);gap:6px">
+        ${periods.map(m => `<button type="button" class="btn btn-sm btn-ghost" style="${st.months === m ? "border-color:#38BDF8;color:#38BDF8;background:#0D2636" : ""}" onclick="ftthSetPurMonths(${m})">${m} شهر</button>`).join("")}
       </div>
 
-      <div class="ftth-sec-hd" style="margin-top:12px">طريقة الدفع (مطابقة للتطبيق)</div>
+      <div class="ftth-sec-hd" style="margin-top:12px">طريقة الدفع</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <div onclick="ftthSetPayMethod('${FTTH_CFG.payWallet}')" style="cursor:pointer;background:${isWallet ? "#0B251B" : "#0B1220"};border:1.5px solid ${isWallet ? "#22C55E" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
-          <div style="font-size:13px;font-weight:800;color:${isWallet ? "#4ADE80" : "#E2E8F0"}">💳 محفظة الوكيل</div>
-          <div style="font-size:11px;color:#94A3B8;margin-top:3px">خصم فوري من الرصيد</div>
-          <div style="font-size:12px;font-weight:800;color:${lowWallet ? "#FBBF24" : "#4ADE80"};margin-top:4px" dir="ltr">${fmtIqdNum(st.walletBalance, st.walletCurrency)}</div>
-        </div>
         <div onclick="ftthSetPayMethod('${FTTH_CFG.payCard}')" style="cursor:pointer;background:${!isWallet ? "#0C1E33" : "#0B1220"};border:1.5px solid ${!isWallet ? "#38BDF8" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
           <div style="font-size:13px;font-weight:800;color:${!isWallet ? "#38BDF8" : "#E2E8F0"}">🏦 بوابة تبادل</div>
-          <div style="font-size:11px;color:#94A3B8;margin-top:3px">دفع بالبطاقة الإلكترونية</div>
-          <div style="font-size:11.5px;font-weight:700;color:#38BDF8;margin-top:4px">Tabadul Gateway</div>
+          <div style="font-size:11px;color:#94A3B8;margin-top:3px">بطاقة بنكية (Tabadul)</div>
+        </div>
+        <div onclick="ftthSetPayMethod('${FTTH_CFG.payWallet}')" style="cursor:pointer;background:${isWallet ? "#0B251B" : "#0B1220"};border:1.5px solid ${isWallet ? "#22C55E" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
+          <div style="font-size:13px;font-weight:800;color:${isWallet ? "#4ADE80" : "#E2E8F0"}">💼 محفظة الوكيل</div>
+          <div style="font-size:11.5px;font-weight:800;color:${isWallet ? "#4ADE80" : "#94A3B8"};margin-top:3px" dir="ltr">${st.walletBalance != null ? fmtIqdNum(st.walletBalance, st.walletCurrency) : "خصم من الرصيد"}</div>
         </div>
       </div>
-      ${lowWallet ? `<div style="margin-top:8px;background:#2A1C0B;border:1px solid #F59E0B66;color:#FBBF24;border-radius:10px;padding:7px 10px;font-size:11.5px">⚠ رصيد المحفظة الحالي أقل من مبلغ الباقة — يمكنك التحويل إلى <b>بوابة تبادل</b> أو تعبئة المحفظة.</div>` : ""}
+      <div id="ftthWalletBannerBox" style="display:none"></div>
+
+      <div class="ftth-sec-hd" style="margin-top:12px">حالة الاستلام من المشترك</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <button type="button" class="btn btn-sm btn-ghost" style="${st.isPaid ? "border-color:#22C55E;color:#4ADE80;background:#0B251B" : ""}" onclick="ftthSetPaidState(true)">✓ واصل (مدفوع)</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="${!st.isPaid ? "border-color:#F59E0B;color:#FBBF24;background:#2A1C0B" : ""}" onclick="ftthSetPaidState(false)">💳 دين (غير مدفوع)</button>
+      </div>
     </div>
 
-    <div id="ftthPriceBox" class="box" style="border-color:#38BDF855;text-align:center">جاري حساب السعر الدقيق...</div>
+    <div id="ftthPriceBox" class="box" style="border-color:#38BDF855;text-align:center">
+      ${st.lastCalc ? `
+        <div style="font-size:21px;font-weight:900;color:#4ADE80" dir="ltr">${fmtIqdNum(st.lastCalc.tot, st.lastCalc.cur)}</div>
+        <div style="font-size:12px;color:#94A3B8;margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(st.lastCalc.single, st.lastCalc.cur)}</b> × ${st.months} شهر</div>
+        ${st.lastCalc.disc > 0 ? `<div style="font-size:12px;color:#FBBF24;margin-top:3px">🎁 خصم عرض المشترك: <b dir="ltr">-${fmtIqdNum(st.lastCalc.disc, st.lastCalc.cur)}</b></div>` : ""}
+        ${st.lastCalc.offerTxt ? `<div style="font-size:11.5px;color:#38BDF8;margin-top:3px">${escHtml(st.lastCalc.offerTxt)}</div>` : ""}
+      ` : `<span style="color:#94A3B8">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`}
+    </div>
+
     <div id="ftthPurMsg" class="status" style="display:none;margin-bottom:10px"></div>
     <div id="ftthTabadulActionBox" style="display:none;margin-bottom:10px"></div>
-    <button id="ftthPurSubmitBtn" type="button" class="btn btn-green" onclick="ftthSubmitPurchase()">${isWallet ? "💳 تأكيد وتفعيل عبر المحفظة" : "🏦 متابعة الدفع عبر بوابة تبادل"}</button>
+    <button id="ftthPurSubmitBtn" type="button" class="btn btn-green" onclick="ftthSubmitPurchase()">
+      ${isWallet
+        ? `💼 تفعيل عبر محفظة الوكيل${estTot > 0 ? " · " + fmtIqdNum(estTot, cur) : ""}`
+        : `🏦 ${isActualChange ? "تغيير وتفعيل" : "تفعيل"} عبر بوابة تبادل${estTot > 0 ? " · " + fmtIqdNum(estTot, cur) : ""}`}
+    </button>
   `;
+  ftthUpdateWalletBanner();
 }
 
-function ftthSelectPlan(i) { _ftthPurState.selIdx = i; renderFtthPurchaseUI(); ftthRecalcPrice(); }
-function ftthSetPurMonths(m) { _ftthPurState.months = m; renderFtthPurchaseUI(); ftthRecalcPrice(); }
-function ftthSetPurOp(op) { _ftthPurState.op = op; renderFtthPurchaseUI(); ftthRecalcPrice(); }
-function ftthSetChangeType(imm) { _ftthPurState.changeType = imm ? FTTH_CFG.changeImmediate : FTTH_CFG.changeNext; renderFtthPurchaseUI(); ftthRecalcPrice(); }
-function ftthSetPayMethod(pm) { _ftthPurState.payMethod = pm; renderFtthPurchaseUI(); ftthRecalcPrice(); }
+function ftthSelectPlan(i) { _ftthPurState.selIdx = i; _ftthPurState.lastCalc = null; renderFtthPurchaseUI(); ftthRecalcPrice(); }
+function ftthSetPurMonths(m) { _ftthPurState.months = m; _ftthPurState.lastCalc = null; renderFtthPurchaseUI(); ftthRecalcPrice(); }
+function ftthSetPurOp(op) { _ftthPurState.op = op; _ftthPurState.lastCalc = null; renderFtthPurchaseUI(); ftthRecalcPrice(); }
+function ftthSetChangeType(imm) { _ftthPurState.changeType = imm ? FTTH_CFG.changeImmediate : FTTH_CFG.changeNext; _ftthPurState.lastCalc = null; renderFtthPurchaseUI(); ftthRecalcPrice(); }
+function ftthSetPayMethod(pm) { _ftthPurState.payMethod = pm; renderFtthPurchaseUI(); }
+function ftthSetPaidState(paid) { _ftthPurState.isPaid = !!paid; renderFtthPurchaseUI(); }
 
 async function ftthRecalcPrice() {
   const st = _ftthPurState;
   const pBox = document.getElementById("ftthPriceBox");
   if (!st || !pBox || !st.plans.length) return;
   const plan = st.plans[st.selIdx];
-  pBox.innerHTML = `<span style="color:#94A3B8">جاري حساب السعر من سيرفر FTTH...</span>`;
-  const svcJson = JSON.stringify({ value: plan.planValue, type: "Base" });
-  const opType = st.op === "Change" ? "Change" : (st.isTrial ? "Purchase" : (st.s.isActive ? "Extend" : "Renew"));
-  const qs = `subscriptions/calculate-price?bundleId=${encodeURIComponent(plan.bundleId)}&commitmentPeriodValue=${st.months}&planOperationType=${encodeURIComponent(opType)}&subscriptionId=${encodeURIComponent(st.subId)}&services=${encodeURIComponent(svcJson)}&salesType=0&changeType=${encodeURIComponent(st.changeType)}`;
-  const r = await ftthApiGet(qs);
-  if (r.ok && r.json && r.json.model) {
-    const m = r.json.model;
-    const tot = Number((m.totalPrice && m.totalPrice.value) || plan.price * st.months || 0);
-    const single = Number((m.singleMonthPrice && m.singleMonthPrice.value) || plan.price || tot);
-    const disc = Number((m.totalOffersDiscount && m.totalOffersDiscount.value) || 0);
-    const cur = (m.totalPrice && m.totalPrice.currency) || "IQD";
-    st.lastCalc = { tot, single, disc, cur };
-    pBox.innerHTML = `
-      <div style="font-size:12px;color:#94A3B8">سعر الشهر: <b dir="ltr">${fmtIqdNum(single, cur)}</b> × ${st.months} شهر ${disc > 0 ? "• خصم: <b style='color:#4ADE80'>" + fmtIqdNum(disc, cur) + "</b>" : ""}</div>
-      <div style="font-size:20px;font-weight:900;color:#4ADE80;margin-top:4px" dir="ltr">${fmtIqdNum(tot, cur)}</div>
-    `;
+  pBox.innerHTML = `<span style="color:#94A3B8">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`;
+
+  const isActualChange = !st.isTrial && (st.isChangeMode || st.op === "Change" || plan.planName.toUpperCase() !== st.currentPlanCode.toUpperCase());
+  const candidates = [];
+  if (st.isTrial || String(st.subId).toUpperCase().startsWith("T")) {
+    candidates.push(["PurchaseFromTrial", false]);
+  } else if (isActualChange) {
+    candidates.push(["Change", false], ["Change", true], ["Extend", true], ["Renew", false]);
   } else {
-    const est = (plan.price || 0) * st.months;
-    st.lastCalc = { tot: est, single: plan.price || 0, disc: 0, cur: "IQD" };
-    pBox.innerHTML = `<div style="font-size:12px;color:#FBBF24">سعر تقديري (${escHtml(ftthExtractErr(r, ""))}): <b dir="ltr">${fmtIqdNum(est)}</b></div>`;
+    candidates.push(["Extend", true], ["Renew", false], ["Change", false]);
   }
+
+  const seenC = new Set();
+  const svcJson = JSON.stringify({ value: plan.planValue, type: "Base" });
+  let lastR = null;
+
+  for (const [opType, withChangeType] of candidates) {
+    const key = `${opType}|${withChangeType ? 1 : 0}`;
+    if (seenC.has(key)) continue;
+    seenC.add(key);
+    let qs = `subscriptions/calculate-price?bundleId=${encodeURIComponent(plan.bundleId)}`
+      + `&commitmentPeriodValue=${st.months}`
+      + `&planOperationType=${encodeURIComponent(opType)}`
+      + `&subscriptionId=${encodeURIComponent(st.subId)}`
+      + `&services=${encodeURIComponent(svcJson)}`
+      + `&salesType=0`;
+    if (withChangeType) qs += `&changeType=${encodeURIComponent(st.changeType)}`;
+    const r = await ftthApiGet(qs);
+    lastR = r;
+    if (r.ok && r.json && r.json.model) {
+      const m = r.json.model;
+      const tot = Number((m.totalPrice && m.totalPrice.value) || plan.price * st.months || 0);
+      const single = Number((m.singleMonthPrice && m.singleMonthPrice.value) || plan.price || tot);
+      const disc = Number((m.totalOffersDiscount && m.totalOffersDiscount.value) || 0);
+      const cur = (m.totalPrice && m.totalPrice.currency) || plan.currency || "IQD";
+      let offerTxt = "";
+      if (Array.isArray(m.offers) && m.offers.length) {
+        const o = m.offers[0] || {};
+        offerTxt = [o.displayValue, o.description].filter(Boolean).join(" · ");
+      }
+      st.lastCalc = { tot, single, disc, cur, offerTxt };
+      pBox.innerHTML = `
+        <div style="font-size:21px;font-weight:900;color:#4ADE80" dir="ltr">${fmtIqdNum(tot, cur)}</div>
+        <div style="font-size:12px;color:#94A3B8;margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(single, cur)}</b> × ${st.months} شهر</div>
+        ${disc > 0 ? `<div style="font-size:12px;color:#FBBF24;margin-top:3px">🎁 خصم عرض المشترك: <b dir="ltr">-${fmtIqdNum(disc, cur)}</b></div>` : ""}
+        ${offerTxt ? `<div style="font-size:11.5px;color:#38BDF8;margin-top:3px">${escHtml(offerTxt)}</div>` : ""}
+      `;
+      const btn = document.getElementById("ftthPurSubmitBtn");
+      if (btn) {
+        const isW = st.payMethod === FTTH_CFG.payWallet;
+        btn.textContent = isW
+          ? `💼 تفعيل عبر محفظة الوكيل · ${fmtIqdNum(tot, cur)}`
+          : `🏦 ${isActualChange ? "تغيير وتفعيل" : "تفعيل"} عبر بوابة تبادل · ${fmtIqdNum(tot, cur)}`;
+      }
+      ftthUpdateWalletBanner();
+      return;
+    }
+  }
+
+  const est = (plan.price || 0) * st.months;
+  st.lastCalc = { tot: est, single: plan.price || 0, disc: 0, cur: plan.currency || "IQD", offerTxt: "" };
+  pBox.innerHTML = `<div style="font-size:12px;color:#FBBF24">سعر تقديري (${escHtml(ftthExtractErr(lastR || {}, "تعذر حساب العرض"))}): <b dir="ltr">${fmtIqdNum(est, plan.currency || "IQD")}</b></div>`;
+  ftthUpdateWalletBanner();
+}
+
+function ftthFormatWaPhone(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("00964")) d = d.slice(2);
+  else if (d.startsWith("07") && d.length === 11) d = "964" + d.slice(1);
+  else if (d.startsWith("7") && d.length === 10) d = "964" + d;
+  return d;
+}
+
+async function ftthFinalizePurchaseUi(orderNum = "", requestId = "") {
+  const st = _ftthPurState;
+  if (!st) return;
+  const plan = st.plans[st.selIdx] || {};
+  const simPrice = Math.round((st.lastCalc && st.lastCalc.tot) || ((plan.price || 0) * st.months) || 0);
+  const cur = (st.lastCalc && st.lastCalc.cur) || plan.currency || "IQD";
+
+  if (st.isPaid && requestId) {
+    try { await ftthApiPostJson(`requests/${encodeURIComponent(requestId)}/mark-as-paid`, {}); } catch (_) {}
+  }
+
+  // تسجيل الدين محلياً عند اختيار "غير مدفوع" إن كان محرك الديون متاحاً
+  let debtNote = "";
+  if (!st.isPaid && simPrice > 0) {
+    try {
+      if (window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustDebt === "function") {
+        await window.HaronDebtEngine.adjustDebt(st.uid, simPrice, `تجديد FTTH غير مدفوع (${plan.planName} · ${st.months} شهر)`);
+        debtNote = `وتم تسجيل ${fmtIqdNum(simPrice, cur)} في بطاقة الديون`;
+      } else {
+        debtNote = `الحالة: دين غير مدفوع (${fmtIqdNum(simPrice, cur)})`;
+      }
+    } catch (_) {
+      debtNote = `الحالة: دين غير مدفوع (${fmtIqdNum(simPrice, cur)})`;
+    }
+  }
+
+  const expDt = new Date();
+  expDt.setDate(expDt.getDate() + (st.months * 30));
+  const estExp = expDt.toISOString().slice(0, 10);
+  const waText = [
+    "✓ *وصل تفعيل / تجديد اشتراك الإنترنت (FTTH)*",
+    `المشترك: ${st.customerName}`,
+    `الباقة: ${plan.planName || "—"}${plan.speed ? " (" + plan.speed + ")" : ""}`,
+    `المدة: ${st.months} شهر`,
+    `المبلغ: ${fmtIqdNum(simPrice, cur)}`,
+    `الحالة: ${st.isPaid ? "واصل (مدفوع) ✓" : "غير مدفوع (دين)"}`,
+    `تاريخ الانتهاء المتوقع: ${estExp}`,
+    orderNum ? `رقم العملية: #${orderNum}` : ""
+  ].filter(Boolean).join("\n");
+  const waPhone = ftthFormatWaPhone((st.s && st.s.phone) || "");
+  const waHref = (waPhone ? `https://wa.me/${waPhone}?text=` : "https://wa.me/?text=") + encodeURIComponent(waText);
+
+  const tabBox = document.getElementById("ftthTabadulActionBox");
+  const msg = document.getElementById("ftthPurMsg");
+  if (msg) {
+    msg.style.display = "block";
+    msg.style.color = "#4ADE80";
+    msg.textContent = `✓ تم تفعيل اشتراك ${st.customerName} بنجاح${orderNum ? " · رقم العملية #" + orderNum : ""}${debtNote ? " — " + debtNote : ""}`;
+  }
+  if (tabBox) {
+    tabBox.style.display = "block";
+    tabBox.innerHTML = `
+      <div class="box" style="border-color:#22C55E88;text-align:center">
+        <div style="font-size:13.5px;font-weight:800;color:#4ADE80;margin-bottom:6px">✓ اكتمل التفعيل بنجاح</div>
+        <div style="font-size:12px;color:#CBD5E1;margin-bottom:10px">${escHtml(plan.planName || "")} · ${st.months} شهر · <b dir="ltr">${fmtIqdNum(simPrice, cur)}</b> · ${st.isPaid ? "واصل ✓" : "دين"}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <a class="btn btn-sm" style="background:#123524;color:#4ADE80;border:1px solid #22C55E;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${waHref}" target="_blank" rel="noopener">💬 وصل واتساب</a>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="closeFtthSheet();refreshAll()">إغلاق وتحديث</button>
+        </div>
+      </div>`;
+  }
+  if (typeof refreshAll === "function") refreshAll();
 }
 
 async function ftthSubmitPurchase() {
@@ -1888,78 +2196,89 @@ async function ftthSubmitPurchase() {
   if (!st || !st.plans.length) return;
   const plan = st.plans[st.selIdx];
   const simPrice = Math.round((st.lastCalc && st.lastCalc.tot) || (plan.price * st.months) || 0);
-  const methodLbl = st.payMethod === FTTH_CFG.payWallet ? "محفظة الوكيل" : "بوابة تبادل";
-  if (!confirm(`تأكيد تفعيل باقة (${plan.planName}) لمدة ${st.months} شهر بمبلغ ${fmtIqdNum(simPrice)} عبر ${methodLbl}؟`)) return;
+  const cur = (st.lastCalc && st.lastCalc.cur) || plan.currency || "IQD";
+  const isWallet = st.payMethod === FTTH_CFG.payWallet;
+  const methodLbl = isWallet ? "محفظة الوكيل" : "بوابة تبادل";
+
+  if (isWallet && st.walletBalance != null && simPrice > 0 && st.walletBalance + 0.01 < simPrice) {
+    if (!confirm(`تنبيه: رصيد محفظة الوكيل (${fmtIqdNum(st.walletBalance, st.walletCurrency)}) أقل من المطلوب (${fmtIqdNum(simPrice, cur)}). هل تريد المتابعة على أي حال؟`)) return;
+  } else {
+    if (!confirm(`تأكيد تفعيل باقة (${plan.planName}) لمدة ${st.months} شهر بمبلغ ${fmtIqdNum(simPrice, cur)} عبر ${methodLbl}؟`)) return;
+  }
 
   const btn = document.getElementById("ftthPurSubmitBtn");
   const msg = document.getElementById("ftthPurMsg");
   const tabBox = document.getElementById("ftthTabadulActionBox");
   if (btn) btn.disabled = true;
   if (tabBox) { tabBox.style.display = "none"; tabBox.innerHTML = ""; }
-  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = `جاري تنفيذ التفعيل عبر ${methodLbl}...`; }
+  if (msg) { msg.style.display = "block"; msg.style.color = "#38BDF8"; msg.textContent = `⏳ جاري تنفيذ التفعيل عبر ${methodLbl}...`; }
 
   const payDetails = { paymentMethod: st.payMethod };
-  if (st.payMethod !== FTTH_CFG.payWallet) {
+  if (st.payMethod === FTTH_CFG.payCard) {
     payDetails.statusPageBaseUrl = "https://admin.ftth.iq/page/tabadul-payment-status";
+  } else if (st.payMethod === FTTH_CFG.payWallet) {
+    payDetails.walletSource = "Partner";
   }
+
   const services = [{ value: plan.planValue, type: "Base" }];
   let r;
-  if (st.isTrial && st.op === "Purchase") {
+  if (st.isTrial || String(st.subId).toUpperCase().startsWith("T")) {
     r = await ftthApiPostJson("subscriptions/purchase", {
-      zoneId: st.zoneId, bundleId: plan.bundleId, services,
-      commitmentPeriod: st.months, trialSubscriptionId: st.subId,
-      simulatedPrice: simPrice, salesType: 0, paymentDetails: payDetails
-    });
-  } else if (st.op === "Change") {
-    r = await ftthApiPostJson(`subscriptions/${encodeURIComponent(st.subId)}/change`, {
-      bundleId: plan.bundleId, simulatedPrice: simPrice,
-      commitmentPeriodValue: st.months, services,
-      salesType: 0, changeType: st.changeType, paymentDetails: payDetails
+      zoneId: st.zoneId,
+      bundleId: plan.bundleId,
+      services,
+      commitmentPeriod: st.months,
+      trialSubscriptionId: st.subId,
+      simulatedPrice: simPrice,
+      salesType: 0,
+      paymentDetails: payDetails
     });
   } else {
+    // مطابق للتطبيق: جميع عمليات التجديد / التمديد / تغيير الباقة تستخدم POST subscriptions/{id}/change
     const body = {
-      bundleId: plan.bundleId, simulatedPrice: simPrice,
-      commitmentPeriodValue: st.months, services,
-      salesType: 0, changeType: st.changeType, paymentDetails: payDetails
+      bundleId: plan.bundleId,
+      simulatedPrice: simPrice,
+      commitmentPeriodValue: st.months,
+      services,
+      salesType: 0,
+      changeType: st.isActiveSub ? st.changeType : 0,
+      paymentDetails: payDetails
     };
-    const ep1 = st.s.isActive ? `subscriptions/${encodeURIComponent(st.subId)}/extend` : `subscriptions/${encodeURIComponent(st.subId)}/renew`;
-    const ep2 = st.s.isActive ? `subscriptions/${encodeURIComponent(st.subId)}/renew` : `subscriptions/${encodeURIComponent(st.subId)}/extend`;
-    r = await ftthApiPostJson(ep1, body);
-    if (!r.ok && (r.status === 404 || r.status === 405)) r = await ftthApiPostJson(ep2, body);
+    r = await ftthApiPostJson(`subscriptions/${encodeURIComponent(st.subId)}/change`, body);
   }
 
   if (btn) btn.disabled = false;
   if (r.ok) {
     const mObj = (r.json && r.json.model) || r.json || {};
-    const payUrl = String(mObj.paymentUrl || (r.json && r.json.paymentUrl) || "").trim();
-    const orderNum = String(mObj.orderNumber || mObj.orderId || "").trim();
-    if (payUrl && payUrl !== "null") {
-      st.lastPaymentUrl = payUrl;
+    const payUrl = ftthOptCleanStr(mObj, "paymentUrl") || ftthOptCleanStr(r.json, "paymentUrl");
+    const orderNum = ftthOptCleanStr(mObj, "orderNumber") || ftthOptCleanStr(r.json, "orderNumber") || ftthOptCleanStr(mObj, "orderId");
+    const reqId = ftthOptCleanStr(mObj, "requestId") || ftthOptCleanStr(r.json, "requestId");
+    st.lastPaymentUrl = payUrl;
+    st.lastOrderNumber = orderNum;
+    st.lastRequestId = reqId;
+
+    if (payUrl && /^https?:\/\//i.test(payUrl)) {
       if (msg) {
         msg.style.color = "#38BDF8";
-        msg.textContent = `✓ تم إنشاء طلب الدفع عبر تبادل${orderNum ? " (#" + orderNum + ")" : ""} — أكمل الدفع ثم اضغط تحديث.`;
+        msg.textContent = `✓ تم إنشاء طلب الدفع عبر تبادل${orderNum ? " (#" + orderNum + ")" : ""} — أكمل الدفع بالبطاقة ثم اضغط «أتممت الدفع».`;
       }
       const w = window.open(payUrl, "_blank");
       if (tabBox) {
         tabBox.style.display = "block";
         tabBox.innerHTML = `
           <div class="box" style="border-color:#38BDF888;text-align:center">
-            <div style="font-size:12.5px;color:#E2E8F0;margin-bottom:8px">${w ? "تم فتح صفحة بوابة تبادل في نافذة جديدة" : "اضغط الزر أدناه لفتح صفحة دفع تبادل"}</div>
+            <div style="font-size:12.5px;color:#E2E8F0;margin-bottom:8px">${w ? "تم فتح صفحة بوابة تبادل في نافذة جديدة" : "اضغط الزر أدناه لفتح صفحة الدفع بالبطاقة عبر تبادل"}</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <a class="btn btn-sm" style="background:#0284C7;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${escHtml(payUrl)}" target="_blank" rel="noopener">🔗 فتح بوابة تبادل</a>
-              <button type="button" class="btn btn-sm btn-green" onclick="closeFtthSheet();refreshAll()">🔄 تحديث بعد الدفع</button>
+              <a class="btn btn-sm" style="background:#0284C7;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${escHtml(payUrl)}" target="_blank" rel="noopener">💳 فتح بوابة تبادل</a>
+              <button type="button" class="btn btn-sm btn-green" onclick="ftthFinalizePurchaseUi('${escHtml(orderNum)}','${escHtml(reqId)}')">✓ أتممت الدفع</button>
             </div>
           </div>`;
       }
     } else {
-      if (msg) {
-        msg.style.color = "#4ADE80";
-        msg.textContent = `✓ تم تفعيل / تجديد الاشتراك بنجاح${orderNum ? " (#" + orderNum + ")" : ""}!`;
-      }
-      refreshAll();
+      await ftthFinalizePurchaseUi(orderNum, reqId);
     }
   } else {
-    if (msg) { msg.style.color = "#FCA5A5"; msg.textContent = ftthExtractErr(r, "فشل التفعيل"); }
+    if (msg) { msg.style.color = "#FCA5A5"; msg.textContent = ftthExtractErr(r, "فشل تنفيذ التفعيل"); }
   }
 }
 
@@ -1998,7 +2317,7 @@ async function openFtthOnboardingModal() {
   if (rPlans.ok && rPlans.json && Array.isArray(rPlans.json.items)) {
     rPlans.json.items.forEach(b => {
       (b.applicableSubscriptions || []).forEach(p => {
-        _ftthOnbState.plans.push({ name: p.displayValue || p.name || p.id, price: (p.price && p.price.value) || 0 });
+        _ftthOnbState.plans.push({ name: p.planName || p.basePlanId || p.displayValue || p.name || p.id || 'BASIC', price: (p.price && p.price.value) || 0 });
       });
     });
     if (_ftthOnbState.plans[0]) _ftthOnbState.selPlan = _ftthOnbState.plans[0].name;

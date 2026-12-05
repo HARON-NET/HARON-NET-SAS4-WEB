@@ -233,6 +233,10 @@ function renderDetailBody() {
     <!-- Instant Actions -->
     <div class="card">
       <div class="sec-hd">⚡ إدارة الاشتراك والعمليات الفورية</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#E2E8F0;margin-bottom:9px;cursor:pointer">
+        <input id="detMoneyCollected" type="checkbox" checked style="width:16px;height:16px;margin:0">
+        <span>✓ تم استلام المبلغ من المشترك (واصل) — ألغِ التحديد لتسجيله كدين</span>
+      </label>
       <button id="detActBtn" type="button" class="btn" style="background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.45);color:#4ADE80;margin-bottom:9px" onclick="detailDoActivate(${uid}, ${price})">
         ✓ تفعيل الاشتراك بالرصيد (${priceTxt})
       </button>
@@ -279,10 +283,12 @@ function setDetActionMsg(txt, ok) {
 }
 
 async function detailDoActivate(uid, pr) {
-  if (!confirm("تأكيد تفعيل اشتراك المشترك بالرصيد؟")) return;
+  const paidEl = document.getElementById("detMoneyCollected");
+  const isPaid = paidEl ? !!paidEl.checked : true;
+  if (!confirm(`تأكيد تفعيل اشتراك المشترك بالرصيد (${isPaid ? "واصل · مدفوع" : "دين · غير مدفوع"})؟`)) return;
   const b = document.getElementById("detActBtn"); if (b) b.disabled = true;
   setDetActionMsg("جاري تفعيل الاشتراك...", true);
-  const r = await sasReq("POST", "user/activate", { method: "credit", pin: "", user_id: String(uid), money_collected: 1, comments: null, user_price: pr, issue_invoice: 0, transaction_id: uuid(), activation_units: 1 });
+  const r = await sasReq("POST", "user/activate", { method: "credit", pin: "", user_id: String(uid), money_collected: isPaid ? 1 : 0, comments: null, user_price: pr, issue_invoice: 0, transaction_id: uuid(), activation_units: 1 });
   if (b) b.disabled = false;
   if (r.ok && r.json && Number(r.json.status) === 200) {
     setDetActionMsg("تم تفعيل اشتراك المشترك بنجاح ✓", true);
