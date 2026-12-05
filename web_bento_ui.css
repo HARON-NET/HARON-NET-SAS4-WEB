@@ -333,23 +333,54 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* === 7. التبويبات الأربع والانتقال السلس === */
+/* === 7. التبويبات الأربع ومسار GPU الانسيابي (صفر تذبذب) === */
 .bento-tab-viewport {
   position: relative;
-  overflow-x: hidden;
-  min-height: 62vh;
+  width: 100%;
+  overflow: hidden;
+  direction: ltr;
+  contain: layout style;
+  overscroll-behavior-x: contain;
+}
+.bento-tab-track {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 100%;
+  direction: ltr;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(-300%, 0, 0);
 }
 .bento-tab-pane {
-  display: none;
-  will-change: transform, opacity;
+  display: block !important;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  box-sizing: border-box;
+  direction: rtl;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.bento-tab-pane.active {
-  display: block;
-  transform: translate3d(0, 0, 0);
+.bento-tab-pane.is-active {
+  height: auto;
+  overflow: visible;
+  pointer-events: auto;
+  opacity: 1;
 }
-@keyframes bentoPaneFade {
-  from { opacity: 0.72; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+.bento-tab-pane.is-peek {
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+}
+.bento-tab-pane.is-collapsed {
+  height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  opacity: 0;
 }
 
 /* شريط فلاتر المشتركين في التبويب الثاني */
@@ -418,6 +449,8 @@ body {
   box-shadow: 0 0 18px rgba(84, 199, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   pointer-events: none;
   z-index: 1;
 }

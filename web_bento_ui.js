@@ -1,14 +1,54 @@
-// HARON NET PRO WEB — Bento 4-Tab Live 1:1 Swipe Engine + Liquid Glass Dock + Embedded AI
+// HARON NET PRO WEB — Zero-Flicker 60fps GPU Tab Track + Light Haptic Engine + Liquid Glass Dock
 (function () {
   let currentTab = 0;
+  let prevSettledTab = 0;
   let liveProgress = 0;
+  let lastNearTab = 0;
   let animRafId = 0;
-  let anchorTab = 0;
+  let inTransition = false;
+  let trackEl = null;
+
+  // الترتيب المنطقي RTL: 0=الرئيسية، 1=المشتركين، 2=الصفحات، 3=AI
   const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabAi"];
   const AI_KEY_STORE = "haron_web_gemini_key_v1";
   const AI_MODEL = "gemini-flash-lite-latest";
   const aiHistory = [];
-  let pagesPreloaded = false;
+  let lastPagesRenderAt = 0;
+
+  // === محرّك الاهتزاز اللمسي الخفيف (Haptic Feedback) ===
+  let lastHapticAt = 0;
+  function haronHaptic(kind = "tap") {
+    try {
+      if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+      const now = performance.now();
+      const minGap = kind === "tick" ? 28 : 36;
+      if (now - lastHapticAt < minGap) return;
+      lastHapticAt = now;
+      if (kind === "tick") navigator.vibrate(7);
+      else if (kind === "nav") navigator.vibrate(12);
+      else if (kind === "success") navigator.vibrate([10, 28, 12]);
+      else navigator.vibrate(10);
+    } catch (_) {}
+  }
+  window.haronHaptic = haronHaptic;
+
+  function initGlobalButtonHaptics() {
+    if (document._haronHapticBound) return;
+    document._haronHapticBound = true;
+    const sel = [
+      "button", ".btn", ".icon-btn", ".bento-circle-btn", ".bento-wifi-badge",
+      ".bento-stat-card", ".bento-ai-bar", ".bento-add-bar", ".bento-debt-card",
+      ".bento-hero-card", ".bento-fchip", ".bento-ai-chip", ".bento-live-pill",
+      ".sub-card", ".ftth-plan-card", ".mgr-theme-btn", "a.btn"
+    ].join(",");
+    document.addEventListener("click", (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest(sel) : null;
+      if (!target) return;
+      // الكبسولة السفلية تدير اهتزازها الخاص بدقة لتفادي الازدواج
+      if (target.closest("#haronBottomNav")) return;
+      haronHaptic("tap");
+    }, { passive: true, capture: true });
+  }
 
   function syncDockVisibility() {
     const appView = document.getElementById("appView");
@@ -18,6 +58,27 @@
     dock.style.display = shown ? "flex" : "none";
   }
 
+  function ensureTrack() {
+    const vp = document.getElementById("bentoTabViewport");
+    if (!vp) return null;
+    if (trackEl && trackEl.parentElement === vp) return trackEl;
+    let t = document.getElementById("bentoTabTrack");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "bentoTabTrack";
+      t.className = "bento-tab-track";
+      // الترتيب الفيزيائي داخل المسار LTR: [AI(3), Pages(2), Subs(1), Home(0)]
+      // حتى يكون tab 0 (الرئيسية) في أقصى اليمين وينزلق لليمين بسلاسة 1:1 مع الإصبع
+      [3, 2, 1, 0].forEach((idx) => {
+        const pane = document.getElementById(TAB_IDS[idx]);
+        if (pane) t.appendChild(pane);
+      });
+      vp.appendChild(t);
+    }
+    trackEl = t;
+    return trackEl;
+  }
+
   function cancelLiveAnim() {
     if (animRafId) {
       cancelAnimationFrame(animRafId);
@@ -25,16 +86,32 @@
     }
   }
 
-  function ensureTabContentReady(idx) {
-    if (idx === 2 && !pagesPreloaded) {
-      pagesPreloaded = true;
-      renderEmbeddedPagesTab();
-    } else if (idx === 3) {
-      refreshEmbeddedAiHeader();
+  function beginTransition() {
+    if (inTransition) return;
+    inTransition = true;
+    const vp = document.getElementById("bentoTabViewport");
+    const peekH = Math.max(460, Math.min(window.innerHeight - 120, 780));
+    if (vp) vp.style.minHeight = peekH + "px";
+
+    if (!lastPagesRenderAt) renderEmbeddedPagesTab();
+    refreshEmbeddedAiHeader();
+
+    for (let i = 0; i < TAB_IDS.length; i++) {
+      const pane = document.getElementById(TAB_IDS[i]);
+      if (!pane) continue;
+      if (i === currentTab) {
+        pane.classList.add("is-active");
+        pane.classList.remove("is-peek", "is-collapsed");
+        pane.style.height = "";
+      } else {
+        pane.classList.add("is-peek");
+        pane.classList.remove("is-active", "is-collapsed");
+        pane.style.height = peekH + "px";
+      }
     }
   }
 
-  function updateBottomDockVisual(pos) {
+  function updateBottomDockVisual(pos, triggerTick = false) {
     const clamped = Math.max(0, Math.min(3, pos));
     const pill = document.getElementById("haronBottomNavPill");
     if (pill) {
@@ -43,80 +120,68 @@
       pill.classList.toggle("ai-mode", clamped > 2.45);
     }
     const nearIdx = Math.round(clamped);
-    document.querySelectorAll("#haronBottomNav .haron-nav-item").forEach((b) => {
-      const bi = Number(b.getAttribute("data-tab"));
-      b.classList.toggle("on", bi === nearIdx);
-    });
+    if (nearIdx !== lastNearTab) {
+      lastNearTab = nearIdx;
+      if (triggerTick) haronHaptic("tick");
+      document.querySelectorAll("#haronBottomNav .haron-nav-item").forEach((b) => {
+        const bi = Number(b.getAttribute("data-tab"));
+        b.classList.toggle("on", bi === nearIdx);
+      });
+    }
   }
 
-  function applyLiveProgress(pos, syncDock = true) {
+  function applyLiveProgress(pos, triggerTick = false) {
     liveProgress = pos;
-    const baseIdx = anchorTab;
-    for (let i = 0; i < TAB_IDS.length; i++) {
-      const pane = document.getElementById(TAB_IDS[i]);
-      if (!pane) continue;
-      const dist = Math.abs(pos - i);
-      if (dist < 0.999) {
-        ensureTabContentReady(i);
-        pane.style.display = "block";
-        if (i === baseIdx) {
-          pane.style.position = "relative";
-          pane.style.top = "";
-          pane.style.left = "";
-          pane.style.right = "";
-          pane.style.width = "";
-          pane.style.zIndex = "1";
-        } else {
-          pane.style.position = "absolute";
-          pane.style.top = "0";
-          pane.style.left = "0";
-          pane.style.right = "0";
-          pane.style.width = "100%";
-          pane.style.zIndex = "2";
-        }
-        const offsetPct = (pos - i) * 100;
-        pane.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
-        pane.style.opacity = String(Math.max(0.84, 1 - 0.14 * dist));
-      } else {
-        pane.style.display = "none";
-        pane.style.position = "";
-        pane.style.top = "";
-        pane.style.left = "";
-        pane.style.right = "";
-        pane.style.width = "";
-        pane.style.zIndex = "";
-        pane.style.transform = "";
-        pane.style.opacity = "";
-      }
+    const t = ensureTrack();
+    if (t) {
+      const shiftPct = -(3 - pos) * 100;
+      t.style.transform = `translate3d(${shiftPct}%, 0, 0)`;
     }
-    if (syncDock) updateBottomDockVisual(pos);
+    updateBottomDockVisual(pos, triggerTick);
   }
 
   function settleTab(targetIdx) {
     const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
+    const changed = target !== prevSettledTab;
     currentTab = target;
-    anchorTab = target;
+    prevSettledTab = target;
     liveProgress = target;
-    TAB_IDS.forEach((id, i) => {
-      const pane = document.getElementById(id);
-      if (!pane) return;
-      pane.classList.toggle("active", i === target);
-      pane.style.position = "";
-      pane.style.top = "";
-      pane.style.left = "";
-      pane.style.right = "";
-      pane.style.width = "";
-      pane.style.zIndex = "";
-      pane.style.transform = "";
-      pane.style.opacity = "";
-      pane.style.display = i === target ? "block" : "none";
-    });
-    updateBottomDockVisual(target);
-    if (target === 2) {
-      pagesPreloaded = true;
-      renderEmbeddedPagesTab();
+    lastNearTab = target;
+    inTransition = false;
+
+    const vp = document.getElementById("bentoTabViewport");
+    if (vp) vp.style.minHeight = "";
+
+    const t = ensureTrack();
+    if (t) t.style.transform = `translate3d(${-(3 - target) * 100}%, 0, 0)`;
+
+    for (let i = 0; i < TAB_IDS.length; i++) {
+      const pane = document.getElementById(TAB_IDS[i]);
+      if (!pane) continue;
+      pane.style.height = "";
+      if (i === target) {
+        pane.classList.add("is-active", "active");
+        pane.classList.remove("is-peek", "is-collapsed");
+      } else {
+        pane.classList.add("is-collapsed");
+        pane.classList.remove("is-active", "is-peek", "active");
+      }
     }
+
+    const pill = document.getElementById("haronBottomNavPill");
+    if (pill) {
+      pill.style.transform = `translate3d(${(3 - target) * 100}%, 0, 0)`;
+      pill.classList.toggle("ai-mode", target === 3);
+    }
+    document.querySelectorAll("#haronBottomNav .haron-nav-item").forEach((b) => {
+      b.classList.toggle("on", Number(b.getAttribute("data-tab")) === target);
+    });
+
+    if (target === 2 && (Date.now() - lastPagesRenderAt > 4000)) renderEmbeddedPagesTab();
     if (target === 3) refreshEmbeddedAiHeader();
+    if (changed && window.scrollY > 8) {
+      try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
+    }
   }
 
   function animateToTab(targetIdx, instant = false) {
@@ -126,18 +191,18 @@
       settleTab(target);
       return;
     }
+    beginTransition();
     const startPos = liveProgress;
-    anchorTab = Math.max(0, Math.min(3, Math.round(startPos)));
     const dist = Math.abs(target - startPos);
-    const dur = Math.min(310, Math.max(200, 210 + dist * 45));
+    const dur = Math.min(300, Math.max(200, 200 + dist * 42));
     const t0 = performance.now();
 
     function step(now) {
-      const t = Math.min(1, (now - t0) / dur);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const pos = startPos + (target - startPos) * eased;
-      applyLiveProgress(pos, true);
-      if (t < 1) {
+      const p = Math.min(1, (now - t0) / dur);
+      // منحنى تباطؤ ناعم بدون ارتداد مزعج أو تذبذب
+      const eased = 1 - Math.pow(1 - p, 3);
+      applyLiveProgress(startPos + (target - startPos) * eased, false);
+      if (p < 1) {
         animRafId = requestAnimationFrame(step);
       } else {
         animRafId = 0;
@@ -149,8 +214,8 @@
 
   function switchWebTab(idx, instant = false) {
     const target = Math.max(0, Math.min(3, Number(idx || 0)));
+    if (target !== currentTab) haronHaptic("nav");
     animateToTab(target, instant);
-    try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
   }
   window.switchWebTab = switchWebTab;
 
@@ -182,7 +247,7 @@
     alert("افتح بوابة SAS4 أو FTTH أو إيرثلنك لإضافة مشترك جديد.");
   };
 
-  // === الكبسولة الزجاجية السفلية: نقر فوري مضمون + سحب حيّ متزامن 1:1 ===
+  // === الكبسولة الزجاجية السفلية: نقر فوري + سحب حيّ متزامن 1:1 + اهتزاز هابتك ===
   function initDockDrag() {
     const dock = document.getElementById("haronBottomNav");
     if (!dock || dock._dragInit) return;
@@ -220,8 +285,8 @@
       if (!pointerActive || ev.pointerId !== activePointerId) return;
       if (!dragging && Math.abs(ev.clientX - startX) > 6) {
         dragging = true;
-        anchorTab = currentTab;
         cancelLiveAnim();
+        beginTransition();
       }
       if (dragging) {
         const { dragPos } = calcFromClientX(ev.clientX);
@@ -248,10 +313,12 @@
       if (dragging) {
         dragging = false;
         const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
+        haronHaptic("nav");
         animateToTab(target);
       } else {
         const { tapIdx } = calcFromClientX(ev.clientX);
-        switchWebTab(tapIdx);
+        haronHaptic("nav");
+        animateToTab(tapIdx);
       }
     }
 
@@ -311,8 +378,8 @@
           startTime = performance.now();
           dragStartPos = liveProgress;
           dragStartTab = currentTab;
-          anchorTab = currentTab;
           cancelLiveAnim();
+          beginTransition();
         } else {
           return;
         }
@@ -321,7 +388,7 @@
       const w = Math.max(1, vp.clientWidth || window.innerWidth);
       const curDx = ev.touches[0].clientX - sx;
       const rawPos = dragStartPos + (curDx / w);
-      const pos = rawPos < 0 ? rawPos * 0.22 : (rawPos > 3 ? 3 + (rawPos - 3) * 0.22 : rawPos);
+      const pos = rawPos < 0 ? rawPos * 0.20 : (rawPos > 3 ? 3 + (rawPos - 3) * 0.20 : rawPos);
       applyLiveProgress(pos, true);
     }, { passive: false });
 
@@ -340,12 +407,13 @@
       const endX = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientX : sx;
       const dx = endX - sx;
       const dt = Math.max(16, performance.now() - startTime);
-      const vx = dx / dt; // px/ms
+      const vx = dx / dt;
 
       let target;
-      if (vx > 0.36) target = Math.min(3, dragStartTab + 1);
-      else if (vx < -0.36) target = Math.max(0, dragStartTab - 1);
+      if (vx > 0.34) target = Math.min(3, dragStartTab + 1);
+      else if (vx < -0.34) target = Math.max(0, dragStartTab - 1);
       else target = Math.max(0, Math.min(3, Math.round(liveProgress)));
+      if (target !== dragStartTab) haronHaptic("nav");
       animateToTab(target);
     }
 
@@ -357,6 +425,7 @@
   function renderEmbeddedPagesTab() {
     const host = document.getElementById("bentoPagesHost");
     if (!host) return;
+    lastPagesRenderAt = Date.now();
     const curUser = localStorage.getItem("sas4_user") || "—";
     const curType = localStorage.getItem("sas4_portal_type") || "sas4";
     const curUrl = localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "—";
@@ -480,6 +549,7 @@
     const k = String(val || (document.getElementById("bentoAiKeyInput")?.value) || "").trim();
     if (k.length < 15) { alert("يرجى إدخال مفتاح Google AI Studio صحيح."); return; }
     saveWebAiKey(k);
+    haronHaptic("success");
     const inp = document.getElementById("bentoAiKeyInput");
     if (inp) inp.value = k;
     const panel = document.getElementById("bentoAiKeyPanel");
@@ -539,6 +609,7 @@
       if (r.ok && reply) {
         if (waitEl) waitEl.textContent = reply;
         aiHistory.push({ role: "model", parts: [{ text: reply }] });
+        haronHaptic("tick");
       } else {
         const err = j?.error?.message || `HTTP ${r.status}`;
         if (waitEl) waitEl.textContent = "✕ تعذر الرد: " + err;
@@ -562,7 +633,9 @@
   }
 
   function boot() {
+    ensureTrack();
     syncDockVisibility();
+    initGlobalButtonHaptics();
     initDockDrag();
     initViewportSwipe();
     hookBalanceDisplay();
@@ -570,7 +643,8 @@
     refreshEmbeddedAiHeader();
 
     const appView = document.getElementById("appView");
-    if (appView) {
+    if (appView && !appView._dockObs) {
+      appView._dockObs = true;
       new MutationObserver(syncDockVisibility).observe(appView, { attributes: true, attributeFilter: ["style", "class"] });
     }
   }
