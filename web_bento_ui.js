@@ -1,10 +1,14 @@
-// HARON NET PRO WEB — Bento 4-Tab Controller + Liquid Glass Dock + Swipe + Embedded AI
+// HARON NET PRO WEB — Bento 4-Tab Live 1:1 Swipe Engine + Liquid Glass Dock + Embedded AI
 (function () {
   let currentTab = 0;
+  let liveProgress = 0;
+  let animRafId = 0;
+  let anchorTab = 0;
   const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabAi"];
   const AI_KEY_STORE = "haron_web_gemini_key_v1";
   const AI_MODEL = "gemini-flash-lite-latest";
   const aiHistory = [];
+  let pagesPreloaded = false;
 
   function syncDockVisibility() {
     const appView = document.getElementById("appView");
@@ -14,39 +18,142 @@
     dock.style.display = shown ? "flex" : "none";
   }
 
-  // ترتيب التبويبات RTL: index 0 أقصى اليمين (الخانة 3 من اليسار)، index 3 أقصى اليسار (الخانة 0)
-  function pillTranslatePercentForTab(idx) {
-    return (3 - idx) * 100;
+  function cancelLiveAnim() {
+    if (animRafId) {
+      cancelAnimationFrame(animRafId);
+      animRafId = 0;
+    }
   }
 
-  function updateBottomDockVisual(idx, customPct) {
+  function ensureTabContentReady(idx) {
+    if (idx === 2 && !pagesPreloaded) {
+      pagesPreloaded = true;
+      renderEmbeddedPagesTab();
+    } else if (idx === 3) {
+      refreshEmbeddedAiHeader();
+    }
+  }
+
+  function updateBottomDockVisual(pos) {
+    const clamped = Math.max(0, Math.min(3, pos));
     const pill = document.getElementById("haronBottomNavPill");
     if (pill) {
-      const pct = typeof customPct === "number" ? customPct : pillTranslatePercentForTab(idx);
-      pill.style.transform = `translateX(${pct}%)`;
-      pill.classList.toggle("ai-mode", idx === 3 || pct < 45);
+      const pct = (3 - clamped) * 100;
+      pill.style.transform = `translate3d(${pct}%, 0, 0)`;
+      pill.classList.toggle("ai-mode", clamped > 2.45);
     }
+    const nearIdx = Math.round(clamped);
     document.querySelectorAll("#haronBottomNav .haron-nav-item").forEach((b) => {
       const bi = Number(b.getAttribute("data-tab"));
-      b.classList.toggle("on", bi === idx);
+      b.classList.toggle("on", bi === nearIdx);
     });
   }
 
-  function switchWebTab(idx) {
-    const target = Math.max(0, Math.min(3, Number(idx || 0)));
+  function applyLiveProgress(pos, syncDock = true) {
+    liveProgress = pos;
+    const baseIdx = anchorTab;
+    for (let i = 0; i < TAB_IDS.length; i++) {
+      const pane = document.getElementById(TAB_IDS[i]);
+      if (!pane) continue;
+      const dist = Math.abs(pos - i);
+      if (dist < 0.999) {
+        ensureTabContentReady(i);
+        pane.style.display = "block";
+        if (i === baseIdx) {
+          pane.style.position = "relative";
+          pane.style.top = "";
+          pane.style.left = "";
+          pane.style.right = "";
+          pane.style.width = "";
+          pane.style.zIndex = "1";
+        } else {
+          pane.style.position = "absolute";
+          pane.style.top = "0";
+          pane.style.left = "0";
+          pane.style.right = "0";
+          pane.style.width = "100%";
+          pane.style.zIndex = "2";
+        }
+        const offsetPct = (pos - i) * 100;
+        pane.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
+        pane.style.opacity = String(Math.max(0.84, 1 - 0.14 * dist));
+      } else {
+        pane.style.display = "none";
+        pane.style.position = "";
+        pane.style.top = "";
+        pane.style.left = "";
+        pane.style.right = "";
+        pane.style.width = "";
+        pane.style.zIndex = "";
+        pane.style.transform = "";
+        pane.style.opacity = "";
+      }
+    }
+    if (syncDock) updateBottomDockVisual(pos);
+  }
+
+  function settleTab(targetIdx) {
+    const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
     currentTab = target;
+    anchorTab = target;
+    liveProgress = target;
     TAB_IDS.forEach((id, i) => {
-      const el = document.getElementById(id);
-      if (el) el.classList.toggle("active", i === target);
+      const pane = document.getElementById(id);
+      if (!pane) return;
+      pane.classList.toggle("active", i === target);
+      pane.style.position = "";
+      pane.style.top = "";
+      pane.style.left = "";
+      pane.style.right = "";
+      pane.style.width = "";
+      pane.style.zIndex = "";
+      pane.style.transform = "";
+      pane.style.opacity = "";
+      pane.style.display = i === target ? "block" : "none";
     });
     updateBottomDockVisual(target);
-    if (target === 2) renderEmbeddedPagesTab();
+    if (target === 2) {
+      pagesPreloaded = true;
+      renderEmbeddedPagesTab();
+    }
     if (target === 3) refreshEmbeddedAiHeader();
+  }
+
+  function animateToTab(targetIdx, instant = false) {
+    const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
+    cancelLiveAnim();
+    if (instant || Math.abs(target - liveProgress) < 0.004) {
+      settleTab(target);
+      return;
+    }
+    const startPos = liveProgress;
+    anchorTab = Math.max(0, Math.min(3, Math.round(startPos)));
+    const dist = Math.abs(target - startPos);
+    const dur = Math.min(310, Math.max(200, 210 + dist * 45));
+    const t0 = performance.now();
+
+    function step(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const pos = startPos + (target - startPos) * eased;
+      applyLiveProgress(pos, true);
+      if (t < 1) {
+        animRafId = requestAnimationFrame(step);
+      } else {
+        animRafId = 0;
+        settleTab(target);
+      }
+    }
+    animRafId = requestAnimationFrame(step);
+  }
+
+  function switchWebTab(idx, instant = false) {
+    const target = Math.max(0, Math.min(3, Number(idx || 0)));
+    animateToTab(target, instant);
     try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
   }
   window.switchWebTab = switchWebTab;
 
-  // فلتر من بطاقات الرئيسية ينقل المستخدم فوراً إلى تبويب المشتركين مثل التطبيق
   window.haronHomeFilter = function (flt) {
     if (typeof window.setFilter === "function") window.setFilter(flt);
     syncFilterChips(flt);
@@ -64,7 +171,6 @@
     });
   }
 
-  // زر إضافة مشترك جديد الذكي حسب البوابة النشطة
   window.haronWebOpenAddSub = function () {
     if (typeof isFtthMode === "function" && isFtthMode()) {
       if (typeof openFtthOnboardingModal === "function") return openFtthOnboardingModal();
@@ -76,73 +182,92 @@
     alert("افتح بوابة SAS4 أو FTTH أو إيرثلنك لإضافة مشترك جديد.");
   };
 
-  // === سحب كبسولة الشريط السفلي بسلاسة (مطابق لتطبيق الأندرويد) ===
+  // === الكبسولة الزجاجية السفلية: نقر فوري مضمون + سحب حيّ متزامن 1:1 ===
   function initDockDrag() {
     const dock = document.getElementById("haronBottomNav");
-    const pill = document.getElementById("haronBottomNavPill");
-    if (!dock || !pill || dock._dragInit) return;
+    if (!dock || dock._dragInit) return;
     dock._dragInit = true;
 
+    let pointerActive = false;
+    let activePointerId = null;
     let dragging = false;
     let startX = 0;
-    let liveIdx = currentTab;
+    let lastDragPos = 0;
 
-    function tabFromClientX(clientX) {
+    function calcFromClientX(clientX) {
       const rect = dock.getBoundingClientRect();
+      const innerLeft = rect.left + 6;
       const innerW = Math.max(1, rect.width - 12);
-      const relFromLeft = Math.max(0, Math.min(innerW, clientX - rect.left - 6));
-      const pctFromLeft = (relFromLeft / innerW) * 4; // 0..4
-      const slotFromLeft = Math.max(0, Math.min(3, Math.floor(pctFromLeft)));
-      const rtlIdx = 3 - slotFromLeft;
-      const clampedPct = Math.max(0, Math.min(300, (pctFromLeft - 0.5) * 100));
-      return { rtlIdx, clampedPct };
+      const slotW = innerW / 4;
+      const q = Math.max(0, Math.min(3, Math.floor((clientX - innerLeft) / slotW)));
+      const tapIdx = 3 - q;
+      const normFromLeft = (clientX - (innerLeft + slotW * 0.5)) / (slotW * 3);
+      const dragPos = Math.max(0, Math.min(3, (1 - normFromLeft) * 3));
+      return { tapIdx, dragPos };
     }
 
     dock.addEventListener("pointerdown", (ev) => {
-      startX = ev.clientX;
+      if (ev.button !== undefined && ev.button !== 0) return;
+      pointerActive = true;
+      activePointerId = ev.pointerId;
       dragging = false;
-      liveIdx = currentTab;
+      startX = ev.clientX;
+      lastDragPos = liveProgress;
       try { dock.setPointerCapture(ev.pointerId); } catch (_) {}
     });
 
     dock.addEventListener("pointermove", (ev) => {
-      if (!dock.hasPointerCapture || !dock.hasPointerCapture(ev.pointerId)) return;
-      if (!dragging && Math.abs(ev.clientX - startX) > 7) {
+      if (!pointerActive || ev.pointerId !== activePointerId) return;
+      if (!dragging && Math.abs(ev.clientX - startX) > 6) {
         dragging = true;
-        pill.classList.add("dragging");
+        anchorTab = currentTab;
+        cancelLiveAnim();
       }
       if (dragging) {
-        const { rtlIdx, clampedPct } = tabFromClientX(ev.clientX);
-        liveIdx = rtlIdx;
-        updateBottomDockVisual(rtlIdx, clampedPct);
+        const { dragPos } = calcFromClientX(ev.clientX);
+        lastDragPos = dragPos;
+        applyLiveProgress(dragPos, true);
       }
     });
 
-    function endDrag(ev) {
-      if (dragging) {
-        pill.classList.remove("dragging");
+    function finishPointer(ev, cancelled) {
+      if (!pointerActive || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
+      pointerActive = false;
+      try {
+        if (activePointerId !== null && dock.hasPointerCapture && dock.hasPointerCapture(activePointerId)) {
+          dock.releasePointerCapture(activePointerId);
+        }
+      } catch (_) {}
+      activePointerId = null;
+
+      if (cancelled) {
         dragging = false;
-        switchWebTab(liveIdx);
+        animateToTab(currentTab);
+        return;
+      }
+      if (dragging) {
+        dragging = false;
+        const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
+        animateToTab(target);
       } else {
-        const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item") : null;
-        if (btn) switchWebTab(Number(btn.getAttribute("data-tab") || 0));
+        const { tapIdx } = calcFromClientX(ev.clientX);
+        switchWebTab(tapIdx);
       }
     }
-    dock.addEventListener("pointerup", endDrag);
-    dock.addEventListener("pointercancel", () => {
-      pill.classList.remove("dragging");
-      dragging = false;
-      updateBottomDockVisual(currentTab);
-    });
+
+    dock.addEventListener("pointerup", (ev) => finishPointer(ev, false));
+    dock.addEventListener("pointercancel", (ev) => finishPointer(ev, true));
   }
 
-  // === التنقل الانسيابي بالسحب يميناً ويساراً بين الواجهات الأربع ===
+  // === السحب الحيّ 1:1 من بطاقات ومساحات الشاشة مع مزامنة الكبسولة السفلية ===
   function initViewportSwipe() {
     const vp = document.getElementById("bentoTabViewport");
     if (!vp || vp._swipeInit) return;
     vp._swipeInit = true;
 
-    let sx = 0, sy = 0, active = false, horiz = false;
+    let sx = 0, sy = 0, startTime = 0;
+    let dragStartPos = 0, dragStartTab = 0;
+    let active = false, horiz = false, lockedVert = false;
 
     function isHorizScrollable(el) {
       let cur = el;
@@ -162,44 +287,70 @@
       if (isHorizScrollable(ev.target)) { active = false; return; }
       sx = ev.touches[0].clientX;
       sy = ev.touches[0].clientY;
+      startTime = performance.now();
+      dragStartPos = liveProgress;
+      dragStartTab = currentTab;
       active = true;
       horiz = false;
+      lockedVert = false;
     }, { passive: true });
 
     vp.addEventListener("touchmove", (ev) => {
-      if (!active || ev.touches.length !== 1) return;
+      if (!active || lockedVert || ev.touches.length !== 1) return;
       const dx = ev.touches[0].clientX - sx;
       const dy = ev.touches[0].clientY - sy;
       if (!horiz) {
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { active = false; return; }
-        if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.25) horiz = true;
-      }
-      if (horiz) {
-        const pane = document.getElementById(TAB_IDS[currentTab]);
-        if (pane) {
-          const damp = ((dx > 0 && currentTab >= 3) || (dx < 0 && currentTab <= 0)) ? 0.22 : 0.65;
-          pane.style.transition = "none";
-          pane.style.transform = `translateX(${dx * damp}px)`;
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          lockedVert = true;
+          active = false;
+          return;
+        }
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          horiz = true;
+          sx = ev.touches[0].clientX;
+          startTime = performance.now();
+          dragStartPos = liveProgress;
+          dragStartTab = currentTab;
+          anchorTab = currentTab;
+          cancelLiveAnim();
+        } else {
+          return;
         }
       }
-    }, { passive: true });
+      if (ev.cancelable) ev.preventDefault();
+      const w = Math.max(1, vp.clientWidth || window.innerWidth);
+      const curDx = ev.touches[0].clientX - sx;
+      const rawPos = dragStartPos + (curDx / w);
+      const pos = rawPos < 0 ? rawPos * 0.22 : (rawPos > 3 ? 3 + (rawPos - 3) * 0.22 : rawPos);
+      applyLiveProgress(pos, true);
+    }, { passive: false });
 
-    vp.addEventListener("touchend", (ev) => {
+    function finishSwipe(ev, cancelled) {
       if (!active) return;
-      const pane = document.getElementById(TAB_IDS[currentTab]);
-      if (pane) {
-        pane.style.transition = "transform 0.22s cubic-bezier(0.22,1,0.36,1)";
-        pane.style.transform = "translateX(0px)";
-        setTimeout(() => { if (pane) pane.style.transition = ""; }, 230);
-      }
-      if (horiz && ev.changedTouches && ev.changedTouches[0]) {
-        const dx = ev.changedTouches[0].clientX - sx;
-        if (dx > 58 && currentTab < 3) switchWebTab(currentTab + 1);
-        else if (dx < -58 && currentTab > 0) switchWebTab(currentTab - 1);
-      }
+      const wasHoriz = horiz;
       active = false;
       horiz = false;
-    }, { passive: true });
+      lockedVert = false;
+      if (!wasHoriz) return;
+
+      if (cancelled) {
+        animateToTab(dragStartTab);
+        return;
+      }
+      const endX = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientX : sx;
+      const dx = endX - sx;
+      const dt = Math.max(16, performance.now() - startTime);
+      const vx = dx / dt; // px/ms
+
+      let target;
+      if (vx > 0.36) target = Math.min(3, dragStartTab + 1);
+      else if (vx < -0.36) target = Math.max(0, dragStartTab - 1);
+      else target = Math.max(0, Math.min(3, Math.round(liveProgress)));
+      animateToTab(target);
+    }
+
+    vp.addEventListener("touchend", (ev) => finishSwipe(ev, false), { passive: true });
+    vp.addEventListener("touchcancel", (ev) => finishSwipe(ev, true), { passive: true });
   }
 
   // === تبويب 2: الصفحات المحفوظة والتبديل السريع ===
@@ -237,7 +388,7 @@
             <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):openPagesSwitcherModal()">${isCur ? "تحديث" : "دخول"}</button>
           </div>`;
         }).join("")
-      : `<div class="box" style="text-align:center;color:var(--m-muted);font-size:13px">الصفحة الحالية محفوظة تلقائياً — اضغط زر «إدارة الصفحات وإضافة صفحة» أدناه لإضافة حسابات SAS4 أو FTTH أو إيرثلنك.</div>`;
+      : `<div class="box" style="text-align:center;color:var(--m-muted);font-size:13px">الصفحة الحالية محفوظة تلقائياً — اضغط زر «إدارة / إضافة صفحة» لإضافة حسابات SAS4 أو FTTH أو إيرثلنك.</div>`;
 
     host.innerHTML = `
       <div class="box" style="border-color:rgba(56,189,248,.4) !important">
@@ -397,7 +548,6 @@
     }
   };
 
-  // === مراقبة تغيير الرصيد لتنسيق IQD بشكل مطابق للتطبيق ===
   function hookBalanceDisplay() {
     const balEl = document.getElementById("mBalance");
     const unitEl = document.getElementById("bentoBalUnit");
@@ -416,7 +566,7 @@
     initDockDrag();
     initViewportSwipe();
     hookBalanceDisplay();
-    updateBottomDockVisual(currentTab);
+    settleTab(currentTab);
     refreshEmbeddedAiHeader();
 
     const appView = document.getElementById("appView");
