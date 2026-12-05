@@ -333,14 +333,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* === 7. التبويبات الأربع ومسار GPU الانسيابي (صفر تذبذب) === */
+/* === 7. التبويبات الأربع ومسار GPU الانسيابي (ارتفاع كامل + صفر تذبذب) === */
 .bento-tab-viewport {
   position: relative;
   width: 100%;
+  min-height: calc(100dvh - 155px);
   overflow: hidden;
   direction: ltr;
   contain: layout style;
   overscroll-behavior-x: contain;
+  touch-action: pan-y;
 }
 .bento-tab-track {
   display: flex;
@@ -349,8 +351,6 @@ body {
   width: 100%;
   direction: ltr;
   will-change: transform;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform: translate3d(-300%, 0, 0);
@@ -362,11 +362,13 @@ body {
   min-width: 100%;
   box-sizing: border-box;
   direction: rtl;
+  touch-action: pan-y;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 .bento-tab-pane.is-active {
   height: auto;
+  min-height: calc(100dvh - 155px);
   overflow: visible;
   pointer-events: auto;
   opacity: 1;
@@ -378,6 +380,7 @@ body {
 }
 .bento-tab-pane.is-collapsed {
   height: 0 !important;
+  min-height: 0 !important;
   overflow: hidden !important;
   pointer-events: none !important;
   opacity: 0;
@@ -562,3 +565,10 @@ body {
   color: var(--m-sky, #38BDF8);
   cursor: pointer;
 }
+
+/* إصلاح السحب على شاشة AI وأولوية نقر أزرار الكبسولة العائمة */
+#haronBottomNav { z-index: 65 !important; }
+#haronBottomNavPill { pointer-events: none !important; z-index: 1 !important; }
+.haron-nav-row { position: relative; z-index: 4 !important; }
+.haron-nav-item { position: relative; z-index: 5 !important; pointer-events: auto !important; -webkit-tap-highlight-color: transparent; }
+.bento-ai-chat-box, .bento-ai-msgs { overflow-x: hidden !important; touch-action: pan-y; }

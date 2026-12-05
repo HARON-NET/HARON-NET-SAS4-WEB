@@ -1,4 +1,4 @@
-// HARON NET PRO WEB — Zero-Flicker 60fps GPU Tab Track + Light Haptic Engine + Liquid Glass Dock
+// HARON NET PRO WEB — Zero-Flicker 60fps GPU Track + Reliable Dock Tap + Full 4-Tab Swipe + Haptics
 (function () {
   let currentTab = 0;
   let prevSettledTab = 0;
@@ -7,6 +7,7 @@
   let animRafId = 0;
   let inTransition = false;
   let trackEl = null;
+  let lastDockDragEndAt = 0;
 
   // الترتيب المنطقي RTL: 0=الرئيسية، 1=المشتركين، 2=الصفحات، 3=AI
   const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabAi"];
@@ -44,7 +45,6 @@
     document.addEventListener("click", (ev) => {
       const target = ev.target && ev.target.closest ? ev.target.closest(sel) : null;
       if (!target) return;
-      // الكبسولة السفلية تدير اهتزازها الخاص بدقة لتفادي الازدواج
       if (target.closest("#haronBottomNav")) return;
       haronHaptic("tap");
     }, { passive: true, capture: true });
@@ -68,7 +68,6 @@
       t.id = "bentoTabTrack";
       t.className = "bento-tab-track";
       // الترتيب الفيزيائي داخل المسار LTR: [AI(3), Pages(2), Subs(1), Home(0)]
-      // حتى يكون tab 0 (الرئيسية) في أقصى اليمين وينزلق لليمين بسلاسة 1:1 مع الإصبع
       [3, 2, 1, 0].forEach((idx) => {
         const pane = document.getElementById(TAB_IDS[idx]);
         if (pane) t.appendChild(pane);
@@ -90,7 +89,7 @@
     if (inTransition) return;
     inTransition = true;
     const vp = document.getElementById("bentoTabViewport");
-    const peekH = Math.max(460, Math.min(window.innerHeight - 120, 780));
+    const peekH = Math.max(520, Math.min(window.innerHeight - 130, 820));
     if (vp) vp.style.minHeight = peekH + "px";
 
     if (!lastPagesRenderAt) renderEmbeddedPagesTab();
@@ -194,12 +193,11 @@
     beginTransition();
     const startPos = liveProgress;
     const dist = Math.abs(target - startPos);
-    const dur = Math.min(300, Math.max(200, 200 + dist * 42));
+    const dur = Math.min(300, Math.max(195, 195 + dist * 42));
     const t0 = performance.now();
 
     function step(now) {
       const p = Math.min(1, (now - t0) / dur);
-      // منحنى تباطؤ ناعم بدون ارتداد مزعج أو تذبذب
       const eased = 1 - Math.pow(1 - p, 3);
       applyLiveProgress(startPos + (target - startPos) * eased, false);
       if (p < 1) {
@@ -247,28 +245,40 @@
     alert("افتح بوابة SAS4 أو FTTH أو إيرثلنك لإضافة مشترك جديد.");
   };
 
-  // === الكبسولة الزجاجية السفلية: نقر فوري + سحب حيّ متزامن 1:1 + اهتزاز هابتك ===
+  // === الكبسولة الزجاجية السفلية: نقر مباشر مستقل لكل زر + سحب حيّ بدون خطف النقرات ===
   function initDockDrag() {
     const dock = document.getElementById("haronBottomNav");
     if (!dock || dock._dragInit) return;
     dock._dragInit = true;
 
+    // 1) ربط النقر المباشر بكل زر في الكبسولة (يضمن عمل الرئيسية والمشتركين والصفحات وAI دائماً)
+    dock.querySelectorAll(".haron-nav-item[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        if (performance.now() - lastDockDragEndAt < 260) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
+        const idx = Number(btn.getAttribute("data-tab") || 0);
+        haronHaptic("nav");
+        animateToTab(idx);
+      });
+    });
+
+    // 2) السحب الحيّ على الكبسولة عبر window بدون استدعاء setPointerCapture عند pointerdown
     let pointerActive = false;
     let activePointerId = null;
     let dragging = false;
     let startX = 0;
     let lastDragPos = 0;
 
-    function calcFromClientX(clientX) {
+    function calcDragPos(clientX) {
       const rect = dock.getBoundingClientRect();
       const innerLeft = rect.left + 6;
       const innerW = Math.max(1, rect.width - 12);
       const slotW = innerW / 4;
-      const q = Math.max(0, Math.min(3, Math.floor((clientX - innerLeft) / slotW)));
-      const tapIdx = 3 - q;
       const normFromLeft = (clientX - (innerLeft + slotW * 0.5)) / (slotW * 3);
-      const dragPos = Math.max(0, Math.min(3, (1 - normFromLeft) * 3));
-      return { tapIdx, dragPos };
+      return Math.max(0, Math.min(3, (1 - normFromLeft) * 3));
     }
 
     dock.addEventListener("pointerdown", (ev) => {
@@ -278,80 +288,98 @@
       dragging = false;
       startX = ev.clientX;
       lastDragPos = liveProgress;
-      try { dock.setPointerCapture(ev.pointerId); } catch (_) {}
     });
 
-    dock.addEventListener("pointermove", (ev) => {
+    window.addEventListener("pointermove", (ev) => {
       if (!pointerActive || ev.pointerId !== activePointerId) return;
-      if (!dragging && Math.abs(ev.clientX - startX) > 6) {
+      if (!dragging && Math.abs(ev.clientX - startX) > 10) {
         dragging = true;
         cancelLiveAnim();
         beginTransition();
       }
       if (dragging) {
-        const { dragPos } = calcFromClientX(ev.clientX);
-        lastDragPos = dragPos;
-        applyLiveProgress(dragPos, true);
+        lastDragPos = calcDragPos(ev.clientX);
+        applyLiveProgress(lastDragPos, true);
       }
-    });
+    }, { passive: true });
 
-    function finishPointer(ev, cancelled) {
+    function finishDockPointer(ev, cancelled) {
       if (!pointerActive || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
       pointerActive = false;
-      try {
-        if (activePointerId !== null && dock.hasPointerCapture && dock.hasPointerCapture(activePointerId)) {
-          dock.releasePointerCapture(activePointerId);
-        }
-      } catch (_) {}
       activePointerId = null;
 
+      if (!dragging) return; // النقر العادي يتولاه حدث click المباشر على الزر
+      dragging = false;
+      lastDockDragEndAt = performance.now();
+
       if (cancelled) {
-        dragging = false;
         animateToTab(currentTab);
         return;
       }
-      if (dragging) {
-        dragging = false;
-        const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
-        haronHaptic("nav");
-        animateToTab(target);
-      } else {
-        const { tapIdx } = calcFromClientX(ev.clientX);
-        haronHaptic("nav");
-        animateToTab(tapIdx);
-      }
+      const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
+      haronHaptic("nav");
+      animateToTab(target);
     }
 
-    dock.addEventListener("pointerup", (ev) => finishPointer(ev, false));
-    dock.addEventListener("pointercancel", (ev) => finishPointer(ev, true));
+    window.addEventListener("pointerup", (ev) => finishDockPointer(ev, false), { passive: true });
+    window.addEventListener("pointercancel", (ev) => finishDockPointer(ev, true), { passive: true });
   }
 
-  // === السحب الحيّ 1:1 من بطاقات ومساحات الشاشة مع مزامنة الكبسولة السفلية ===
+  // === السحب الأفقي الحيّ 1:1 على كامل الشاشة (بما فيها شاشة المساعد الذكي AI) ===
   function initViewportSwipe() {
+    const appView = document.getElementById("appView");
     const vp = document.getElementById("bentoTabViewport");
-    if (!vp || vp._swipeInit) return;
-    vp._swipeInit = true;
+    if (!appView || !vp || appView._swipeInit) return;
+    appView._swipeInit = true;
 
     let sx = 0, sy = 0, startTime = 0;
     let dragStartPos = 0, dragStartTab = 0;
     let active = false, horiz = false, lockedVert = false;
+    let touchTarget = null;
 
-    function isHorizScrollable(el) {
+    function isIgnoredStartTarget(el) {
+      if (!el || !el.closest) return false;
+      if (el.closest("#haronBottomNav") || el.closest(".bento-topbar") || el.closest(".modal-bg")) return true;
+      // لا تحظر السحب على الحقول إلا إذا كانت مفعّلة للكتابة فعلياً
+      if ((el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") && document.activeElement === el) {
+        return true;
+      }
+      return false;
+    }
+
+    function canChildScrollHorizInDir(el, dx) {
       let cur = el;
-      while (cur && cur !== vp) {
-        if (cur.tagName === "INPUT" || cur.tagName === "TEXTAREA" || cur.tagName === "SELECT") return true;
+      while (cur && cur !== appView && cur !== document.body) {
+        if (
+          cur.id === "bentoAiMsgs" ||
+          cur.id === "bentoTabViewport" ||
+          cur.id === "bentoTabTrack" ||
+          cur.classList.contains("bento-tab-pane") ||
+          cur.classList.contains("bento-ai-chat-box")
+        ) {
+          cur = cur.parentElement;
+          continue;
+        }
         const st = window.getComputedStyle(cur);
-        if ((st.overflowX === "auto" || st.overflowX === "scroll") && cur.scrollWidth > cur.clientWidth + 6) {
-          return true;
+        const ox = st.overflowX;
+        if ((ox === "auto" || ox === "scroll") && cur.scrollWidth > cur.clientWidth + 10) {
+          const maxScroll = cur.scrollWidth - cur.clientWidth;
+          const sl = Math.abs(cur.scrollLeft);
+          // إذا كان الشريط الأفقي يستطيع التمرير فعلاً في اتجاه السحب اتركه يمرّر
+          if (maxScroll > 10 && (sl > 2 && sl < maxScroll - 2)) return true;
+          if (cur.classList.contains("bento-subs-filter-row") || cur.id === "ftthZonesMount" || cur.id === "haronFatBarMount") {
+            return true;
+          }
         }
         cur = cur.parentElement;
       }
       return false;
     }
 
-    vp.addEventListener("touchstart", (ev) => {
+    appView.addEventListener("touchstart", (ev) => {
       if (ev.touches.length !== 1) return;
-      if (isHorizScrollable(ev.target)) { active = false; return; }
+      if (isIgnoredStartTarget(ev.target)) { active = false; return; }
+      touchTarget = ev.target;
       sx = ev.touches[0].clientX;
       sy = ev.touches[0].clientY;
       startTime = performance.now();
@@ -362,7 +390,7 @@
       lockedVert = false;
     }, { passive: true });
 
-    vp.addEventListener("touchmove", (ev) => {
+    appView.addEventListener("touchmove", (ev) => {
       if (!active || lockedVert || ev.touches.length !== 1) return;
       const dx = ev.touches[0].clientX - sx;
       const dy = ev.touches[0].clientY - sy;
@@ -372,7 +400,12 @@
           active = false;
           return;
         }
-        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if (canChildScrollHorizInDir(touchTarget, dx)) {
+            lockedVert = true;
+            active = false;
+            return;
+          }
           horiz = true;
           sx = ev.touches[0].clientX;
           startTime = performance.now();
@@ -398,6 +431,7 @@
       active = false;
       horiz = false;
       lockedVert = false;
+      touchTarget = null;
       if (!wasHoriz) return;
 
       if (cancelled) {
@@ -406,20 +440,38 @@
       }
       const endX = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientX : sx;
       const dx = endX - sx;
+      const w = Math.max(1, vp.clientWidth || window.innerWidth);
       const dt = Math.max(16, performance.now() - startTime);
       const vx = dx / dt;
 
       let target;
-      if (vx > 0.34) target = Math.min(3, dragStartTab + 1);
-      else if (vx < -0.34) target = Math.max(0, dragStartTab - 1);
+      if (vx > 0.28 || dx > w * 0.20) target = Math.min(3, dragStartTab + 1);
+      else if (vx < -0.28 || dx < -w * 0.20) target = Math.max(0, dragStartTab - 1);
       else target = Math.max(0, Math.min(3, Math.round(liveProgress)));
       if (target !== dragStartTab) haronHaptic("nav");
       animateToTab(target);
     }
 
-    vp.addEventListener("touchend", (ev) => finishSwipe(ev, false), { passive: true });
-    vp.addEventListener("touchcancel", (ev) => finishSwipe(ev, true), { passive: true });
+    appView.addEventListener("touchend", (ev) => finishSwipe(ev, false), { passive: true });
+    appView.addEventListener("touchcancel", (ev) => finishSwipe(ev, true), { passive: true });
   }
+
+  // === دوال آمنة لأزرار تبويب الصفحات ===
+  window.__bentoOpenSupport = function () {
+    if (typeof window.openWebSupportChat === "function") return window.openWebSupportChat();
+    if (typeof window.openSupportChat === "function") return window.openSupportChat();
+    const btn = Array.from(document.querySelectorAll("#settingsModal button")).find(b => /تواصل|الدعم|بلاغ/.test(b.textContent || ""));
+    if (btn) return btn.click();
+    if (typeof openSettingsModal === "function") openSettingsModal();
+  };
+
+  window.__bentoLogout = function () {
+    if (typeof window.doLogout === "function") return window.doLogout();
+    if (typeof window.logout === "function") return window.logout();
+    const btn = Array.from(document.querySelectorAll("#settingsModal button")).find(b => /تسجيل الخروج|خروج/.test(b.textContent || ""));
+    if (btn) return btn.click();
+    if (typeof openSettingsModal === "function") openSettingsModal();
+  };
 
   // === تبويب 2: الصفحات المحفوظة والتبديل السريع ===
   function renderEmbeddedPagesTab() {
@@ -454,7 +506,7 @@
               </div>
               <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(p.loginUrl || p.apiBase || "")}</div>
             </div>
-            <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):openPagesSwitcherModal()">${isCur ? "تحديث" : "دخول"}</button>
+            <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):(typeof openPagesSwitcherModal==='function'?openPagesSwitcherModal():openSettingsModal())">${isCur ? "تحديث" : "دخول"}</button>
           </div>`;
         }).join("")
       : `<div class="box" style="text-align:center;color:var(--m-muted);font-size:13px">الصفحة الحالية محفوظة تلقائياً — اضغط زر «إدارة / إضافة صفحة» لإضافة حسابات SAS4 أو FTTH أو إيرثلنك.</div>`;
@@ -480,8 +532,8 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <button type="button" class="btn btn-sm btn-ghost" onclick="openHistory()">📜 السجل المالي</button>
           <button type="button" class="btn btn-sm btn-ghost" onclick="openWebReferralModal()">🎁 المكافآت (+30 يوم)</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="openSupportChat()">💬 الدعم الفني</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="color:#FCA5A5" onclick="logout()">🚪 تسجيل الخروج</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="__bentoOpenSupport()">💬 الدعم الفني</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="color:#FCA5A5" onclick="__bentoLogout()">🚪 تسجيل الخروج</button>
         </div>
       </div>`;
   }
