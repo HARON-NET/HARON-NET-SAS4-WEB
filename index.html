@@ -161,8 +161,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./web_bento_ui.css?v=20261207a">
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -325,7 +324,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         </div>
 
         <!-- شريط المساعد الذكي AI -->
-        <div class="bento-ai-bar" onclick="switchWebTab(4)">
+        <div class="bento-ai-bar" onclick="switchWebTab(3)">
           <span class="bento-ai-bar-title"><span>المساعد الذكي AI</span><span class="bento-ai-spark">✦</span></span>
           <span class="bento-ai-chev">‹</span>
         </div>
@@ -387,9 +386,6 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       </div>
 
       <!-- ==================== تبويب 2: الصفحات ==================== -->
-      <div id="bentoTabDevices" class="bento-tab-pane">
-        <div id="bentoDevicesHost"></div>
-      </div>
       <div id="bentoTabPages" class="bento-tab-pane">
         <div id="bentoPagesHost"></div>
       </div>
@@ -443,15 +439,11 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span>المشتركين</span>
         </button>
-                <button type="button" class="haron-nav-item" data-tab="2">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"></path></svg>
-          <span>الأجهزة</span>
-        </button>
-        <button type="button" class="haron-nav-item" data-tab="3">
+        <button type="button" class="haron-nav-item" data-tab="2">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
           <span>الصفحات</span>
         </button>
-        <button type="button" class="haron-nav-item" data-tab="4">
+        <button type="button" class="haron-nav-item" data-tab="3">
           <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path><path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z"></path></svg>
           <span>AI</span>
         </button>
@@ -678,8 +670,7 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261201i"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_devices_engine.js?v=20261207b"></script>
-  <script src="./web_bento_ui.js?v=20261207a"></script>
+  <script src="./web_bento_ui.js?v=20261207c"></script>
 </body>
 </html>
 

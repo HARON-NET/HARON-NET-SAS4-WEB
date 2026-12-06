@@ -10,7 +10,7 @@
   let lastDockDragEndAt = 0;
 
   // الترتيب المنطقي RTL: 0=الرئيسية، 1=المشتركين، 2=الصفحات، 3=AI
-  const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabDevices", "bentoTabPages", "bentoTabAi"];
+  const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabAi"];
   const AI_KEY_STORE = "haron_web_gemini_key_v1";
   const AI_MODEL = "gemini-flash-lite-latest";
   const aiHistory = [];
@@ -68,7 +68,7 @@
       t.id = "bentoTabTrack";
       t.className = "bento-tab-track";
       // الترتيب الفيزيائي داخل المسار LTR: [AI(3), Pages(2), Subs(1), Home(0)]
-      [4, 3, 2, 1, 0].forEach((idx) => {
+      [3, 2, 1, 0].forEach((idx) => {
         const pane = document.getElementById(TAB_IDS[idx]);
         if (pane) t.appendChild(pane);
       });
@@ -111,12 +111,12 @@
   }
 
   function updateBottomDockVisual(pos, triggerTick = false) {
-    const clamped = Math.max(0, Math.min(4, pos));
+    const clamped = Math.max(0, Math.min(3, pos));
     const pill = document.getElementById("haronBottomNavPill");
     if (pill) {
-      const pct = (4 - clamped) * 100;
+      const pct = (3 - clamped) * 100;
       pill.style.transform = `translate3d(${pct}%, 0, 0)`;
-      pill.classList.toggle("ai-mode", clamped > 3.45);
+      pill.classList.toggle("ai-mode", clamped > 2.45);
     }
     const nearIdx = Math.round(clamped);
     if (nearIdx !== lastNearTab) {
@@ -133,14 +133,14 @@
     liveProgress = pos;
     const t = ensureTrack();
     if (t) {
-      const shiftPct = -(4 - pos) * 100;
+      const shiftPct = -(3 - pos) * 100;
       t.style.transform = `translate3d(${shiftPct}%, 0, 0)`;
     }
     updateBottomDockVisual(pos, triggerTick);
   }
 
   function settleTab(targetIdx) {
-    const target = Math.max(0, Math.min(4, Number(targetIdx || 0)));
+    const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
     const changed = target !== prevSettledTab;
     currentTab = target;
     prevSettledTab = target;
@@ -152,7 +152,7 @@
     if (vp) vp.style.minHeight = "";
 
     const t = ensureTrack();
-    if (t) t.style.transform = `translate3d(${-(4 - target) * 100}%, 0, 0)`;
+    if (t) t.style.transform = `translate3d(${-(3 - target) * 100}%, 0, 0)`;
 
     for (let i = 0; i < TAB_IDS.length; i++) {
       const pane = document.getElementById(TAB_IDS[i]);
@@ -169,24 +169,22 @@
 
     const pill = document.getElementById("haronBottomNavPill");
     if (pill) {
-      pill.style.transform = `translate3d(${(4 - target) * 100}%, 0, 0)`;
-      pill.classList.toggle("ai-mode", target === 4);
+      pill.style.transform = `translate3d(${(3 - target) * 100}%, 0, 0)`;
+      pill.classList.toggle("ai-mode", target === 3);
     }
     document.querySelectorAll("#haronBottomNav .haron-nav-item").forEach((b) => {
       b.classList.toggle("on", Number(b.getAttribute("data-tab")) === target);
     });
 
-    if (target === 2 && typeof window.haronWebDevicesOnShow === "function") window.haronWebDevicesOnShow();
-    if (target !== 2 && typeof window.haronWebDevicesOnHide === "function") window.haronWebDevicesOnHide();
-    if (target === 3 && (Date.now() - lastPagesRenderAt > 4000)) renderEmbeddedPagesTab();
-    if (target === 4) refreshEmbeddedAiHeader();
+    if (target === 2 && (Date.now() - lastPagesRenderAt > 4000)) renderEmbeddedPagesTab();
+    if (target === 3) refreshEmbeddedAiHeader();
     if (changed && window.scrollY > 8) {
       try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
     }
   }
 
   function animateToTab(targetIdx, instant = false) {
-    const target = Math.max(0, Math.min(4, Number(targetIdx || 0)));
+    const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
     cancelLiveAnim();
     if (instant || Math.abs(target - liveProgress) < 0.004) {
       settleTab(target);
@@ -213,7 +211,7 @@
   }
 
   function switchWebTab(idx, instant = false) {
-    const target = Math.max(0, Math.min(4, Number(idx || 0)));
+    const target = Math.max(0, Math.min(3, Number(idx || 0)));
     if (target !== currentTab) haronHaptic("nav");
     animateToTab(target, instant);
   }
@@ -252,8 +250,8 @@
     const dock = document.getElementById("haronBottomNav");
     if (!dock || dock._dragInit) return;
     dock._dragInit = true;
-    const MAX_TAB = TAB_IDS.length - 1;
 
+    // 1) ربط النقر المباشر بكل زر في الكبسولة (يضمن عمل الرئيسية والمشتركين والصفحات وAI دائماً)
     dock.querySelectorAll(".haron-nav-item[data-tab]").forEach((btn) => {
       btn.addEventListener("click", (ev) => {
         if (performance.now() - lastDockDragEndAt < 260) {
@@ -267,98 +265,193 @@
       });
     });
 
-    let pointerActive = false, activePointerId = null, dragging = false, startX = 0, lastDragPos = 0;
+    // 2) السحب الحيّ على الكبسولة عبر window بدون استدعاء setPointerCapture عند pointerdown
+    let pointerActive = false;
+    let activePointerId = null;
+    let dragging = false;
+    let startX = 0;
+    let lastDragPos = 0;
 
     function calcDragPos(clientX) {
       const rect = dock.getBoundingClientRect();
-      const pad = 6;
-      const innerW = Math.max(1, rect.width - pad * 2);
-      const slotW = innerW / TAB_IDS.length;
-      const rel = (clientX - (rect.left + pad) - slotW / 2) / Math.max(1, innerW - slotW);
-      return Math.max(0, Math.min(MAX_TAB, (1 - Math.max(0, Math.min(1, rel))) * MAX_TAB));
+      const innerLeft = rect.left + 6;
+      const innerW = Math.max(1, rect.width - 12);
+      const slotW = innerW / 4;
+      const normFromLeft = (clientX - (innerLeft + slotW * 0.5)) / (slotW * 3);
+      return Math.max(0, Math.min(3, (1 - normFromLeft) * 3));
     }
 
     dock.addEventListener("pointerdown", (ev) => {
-      if (ev.button && ev.button !== 0) return;
-      pointerActive = true; activePointerId = ev.pointerId; dragging = false; startX = ev.clientX;
+      if (ev.button !== undefined && ev.button !== 0) return;
+      pointerActive = true;
+      activePointerId = ev.pointerId;
+      dragging = false;
+      startX = ev.clientX;
+      lastDragPos = liveProgress;
     });
 
     window.addEventListener("pointermove", (ev) => {
       if (!pointerActive || ev.pointerId !== activePointerId) return;
       if (!dragging && Math.abs(ev.clientX - startX) > 10) {
-        dragging = true; cancelLiveAnim(); beginTransition();
+        dragging = true;
+        cancelLiveAnim();
+        beginTransition();
       }
-      if (!dragging) return;
-      lastDragPos = calcDragPos(ev.clientX);
-      applyLiveProgress(lastDragPos, true);
-    });
+      if (dragging) {
+        lastDragPos = calcDragPos(ev.clientX);
+        applyLiveProgress(lastDragPos, true);
+      }
+    }, { passive: true });
 
-    function endDockDrag(ev) {
-      if (!pointerActive || (ev.pointerId != null && ev.pointerId !== activePointerId)) return;
-      pointerActive = false; activePointerId = null;
-      if (!dragging) return;
-      dragging = false; lastDockDragEndAt = performance.now();
-      const target = Math.max(0, Math.min(MAX_TAB, Math.round(lastDragPos)));
+    function finishDockPointer(ev, cancelled) {
+      if (!pointerActive || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
+      pointerActive = false;
+      activePointerId = null;
+
+      if (!dragging) return; // النقر العادي يتولاه حدث click المباشر على الزر
+      dragging = false;
+      lastDockDragEndAt = performance.now();
+
+      if (cancelled) {
+        animateToTab(currentTab);
+        return;
+      }
+      const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
       haronHaptic("nav");
       animateToTab(target);
     }
-    window.addEventListener("pointerup", endDockDrag);
-    window.addEventListener("pointercancel", endDockDrag);
+
+    window.addEventListener("pointerup", (ev) => finishDockPointer(ev, false), { passive: true });
+    window.addEventListener("pointercancel", (ev) => finishDockPointer(ev, true), { passive: true });
   }
 
+  // === السحب الأفقي الحيّ 1:1 على كامل الشاشة (بما فيها شاشة المساعد الذكي AI) ===
   function initViewportSwipe() {
     const appView = document.getElementById("appView");
-    if (!appView || appView._swipeInit) return;
+    const vp = document.getElementById("bentoTabViewport");
+    if (!appView || !vp || appView._swipeInit) return;
     appView._swipeInit = true;
-    const MAX_TAB = TAB_IDS.length - 1;
 
-    let active = false, decided = false, horiz = false;
-    let startX = 0, startY = 0, startTime = 0, dragStartTab = 0, lastDx = 0;
+    let sx = 0, sy = 0, startTime = 0;
+    let dragStartPos = 0, dragStartTab = 0;
+    let active = false, horiz = false, lockedVert = false;
+    let touchTarget = null;
+
+    function isIgnoredStartTarget(el) {
+      if (!el || !el.closest) return false;
+      if (el.closest("#haronBottomNav") || el.closest(".bento-topbar") || el.closest(".modal-bg")) return true;
+      // لا تحظر السحب على الحقول إلا إذا كانت مفعّلة للكتابة فعلياً
+      if ((el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") && document.activeElement === el) {
+        return true;
+      }
+      return false;
+    }
+
+    function canChildScrollHorizInDir(el, dx) {
+      let cur = el;
+      while (cur && cur !== appView && cur !== document.body) {
+        if (
+          cur.id === "bentoAiMsgs" ||
+          cur.id === "bentoTabViewport" ||
+          cur.id === "bentoTabTrack" ||
+          cur.classList.contains("bento-tab-pane") ||
+          cur.classList.contains("bento-ai-chat-box")
+        ) {
+          cur = cur.parentElement;
+          continue;
+        }
+        const st = window.getComputedStyle(cur);
+        const ox = st.overflowX;
+        if ((ox === "auto" || ox === "scroll") && cur.scrollWidth > cur.clientWidth + 10) {
+          const maxScroll = cur.scrollWidth - cur.clientWidth;
+          const sl = Math.abs(cur.scrollLeft);
+          // إذا كان الشريط الأفقي يستطيع التمرير فعلاً في اتجاه السحب اتركه يمرّر
+          if (maxScroll > 10 && (sl > 2 && sl < maxScroll - 2)) return true;
+          if (cur.classList.contains("bento-subs-filter-row") || cur.id === "ftthZonesMount" || cur.id === "haronFatBarMount") {
+            return true;
+          }
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
 
     appView.addEventListener("touchstart", (ev) => {
-      if (ev.touches.length !== 1) { active = false; return; }
-      const t = ev.target;
-      if (t && t.closest && t.closest("input,textarea,select,button,#haronBottomNav,.dev-hscroll,[data-no-swipe],.modal-bg,.dev-modal-bg")) {
-        active = false; return;
-      }
-      active = true; decided = false; horiz = false;
-      startX = ev.touches[0].clientX; startY = ev.touches[0].clientY;
-      startTime = performance.now(); dragStartTab = currentTab; lastDx = 0;
+      if (ev.touches.length !== 1) return;
+      if (isIgnoredStartTarget(ev.target)) { active = false; return; }
+      touchTarget = ev.target;
+      sx = ev.touches[0].clientX;
+      sy = ev.touches[0].clientY;
+      startTime = performance.now();
+      dragStartPos = liveProgress;
+      dragStartTab = currentTab;
+      active = true;
+      horiz = false;
+      lockedVert = false;
     }, { passive: true });
 
     appView.addEventListener("touchmove", (ev) => {
-      if (!active || ev.touches.length !== 1) return;
-      const dx = ev.touches[0].clientX - startX;
-      const dy = ev.touches[0].clientY - startY;
-      if (!decided) {
-        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-        decided = true;
-        horiz = Math.abs(dx) > Math.abs(dy) * 1.25;
-        if (!horiz) { active = false; return; }
-        cancelLiveAnim(); beginTransition();
+      if (!active || lockedVert || ev.touches.length !== 1) return;
+      const dx = ev.touches[0].clientX - sx;
+      const dy = ev.touches[0].clientY - sy;
+      if (!horiz) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          lockedVert = true;
+          active = false;
+          return;
+        }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if (canChildScrollHorizInDir(touchTarget, dx)) {
+            lockedVert = true;
+            active = false;
+            return;
+          }
+          horiz = true;
+          sx = ev.touches[0].clientX;
+          startTime = performance.now();
+          dragStartPos = liveProgress;
+          dragStartTab = currentTab;
+          cancelLiveAnim();
+          beginTransition();
+        } else {
+          return;
+        }
       }
-      if (!horiz) return;
-      lastDx = dx;
-      const vpW = Math.max(240, appView.clientWidth || window.innerWidth);
-      const nextPos = Math.max(0, Math.min(MAX_TAB, dragStartTab + dx / vpW));
-      applyLiveProgress(nextPos, true);
-    }, { passive: true });
+      if (ev.cancelable) ev.preventDefault();
+      const w = Math.max(1, vp.clientWidth || window.innerWidth);
+      const curDx = ev.touches[0].clientX - sx;
+      const rawPos = dragStartPos + (curDx / w);
+      const pos = rawPos < 0 ? rawPos * 0.20 : (rawPos > 3 ? 3 + (rawPos - 3) * 0.20 : rawPos);
+      applyLiveProgress(pos, true);
+    }, { passive: false });
 
     function finishSwipe(ev, cancelled) {
-      if (!active || !horiz) { active = false; return; }
-      active = false; horiz = false;
-      const vpW = Math.max(240, appView.clientWidth || window.innerWidth);
-      const dt = Math.max(1, performance.now() - startTime);
-      const vel = lastDx / dt;
-      let target = dragStartTab;
-      if (!cancelled) {
-        if (lastDx > vpW * 0.22 || vel > 0.42) target = Math.min(MAX_TAB, dragStartTab + 1);
-        else if (lastDx < -vpW * 0.22 || vel < -0.42) target = Math.max(0, dragStartTab - 1);
-        else target = Math.max(0, Math.min(MAX_TAB, Math.round(liveProgress)));
+      if (!active) return;
+      const wasHoriz = horiz;
+      active = false;
+      horiz = false;
+      lockedVert = false;
+      touchTarget = null;
+      if (!wasHoriz) return;
+
+      if (cancelled) {
+        animateToTab(dragStartTab);
+        return;
       }
+      const endX = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientX : sx;
+      const dx = endX - sx;
+      const w = Math.max(1, vp.clientWidth || window.innerWidth);
+      const dt = Math.max(16, performance.now() - startTime);
+      const vx = dx / dt;
+
+      let target;
+      if (vx > 0.28 || dx > w * 0.20) target = Math.min(3, dragStartTab + 1);
+      else if (vx < -0.28 || dx < -w * 0.20) target = Math.max(0, dragStartTab - 1);
+      else target = Math.max(0, Math.min(3, Math.round(liveProgress)));
       if (target !== dragStartTab) haronHaptic("nav");
       animateToTab(target);
     }
+
     appView.addEventListener("touchend", (ev) => finishSwipe(ev, false), { passive: true });
     appView.addEventListener("touchcancel", (ev) => finishSwipe(ev, true), { passive: true });
   }
