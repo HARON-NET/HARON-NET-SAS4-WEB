@@ -160,7 +160,6 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 .sub-card{background:#0F1520;border:1px solid #1E293B;border-radius:20px;padding:14px;margin-bottom:10px}
 
 </style>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
 </head>
 <body>
@@ -526,7 +525,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     <b style="font-size:17px;display:block;margin-bottom:6px">الاشتراك السحابي (Cloud)</b>
     <div id="licSummary" class="meta" style="margin-bottom:10px;line-height:1.6"></div>
 
-    <div id="googleAuthBox" style="background:#0F172A;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:12px">
+    <div id="googleAuthBox" style="display:none !important;background:#0F172A;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:12px">
       <div style="font-size:12.5px;font-weight:700;color:#E2E8F0;margin-bottom:4px">الدخول السريع بحساب Google (Gmail)</div>
       <div style="font-size:11.5px;color:#94A3B8;line-height:1.5;margin-bottom:8px">سجّل دخولك لتفعيل التجربة المجانية (30 يوماً) تلقائياً ومزامنة اشتراكك بين الويب والتطبيق.</div>
       <div id="googleUserRow" style="display:none;align-items:center;gap:10px;background:#1E293B;border-radius:10px;padding:8px 10px;margin-bottom:8px">
@@ -574,7 +573,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <button id="webTrialReopenBtn" type="button" class="btn btn-ghost" onclick="reopenWebTrialLink()">✈️ فتح رابط التحقق مجدداً</button>
       </div>
 
-      <button id="webTgTrialBtn" type="button" class="btn" style="margin-bottom:8px" onclick="startWebVerifiedTrial('telegram')">✈️ تفعيل فوري عبر تيليغرام (7 أيام مجاناً)</button>
+      <button id="webTgTrialBtn" type="button" class="btn" style="margin-bottom:8px" onclick="startWebVerifiedTrial('telegram')">✈️ تفعيل فوري عبر تيليغرام (30 يوماً مجاناً)</button>
       <button type="button" class="btn btn-ghost" style="margin-bottom:8px;border-color:#10B98166;color:#34D399" onclick="toggleWebWaTrialBox()">💬 لا أملك تيليغرام · تفعيل عبر واتساب</button>
       <div id="webWaTrialWrap" style="display:none;background:#0B111A;border:1px solid #1E293B;border-radius:10px;padding:10px;margin-top:4px">
         <label>رقم الموبايل العراقي (المرتبط بواتساب)</label>
@@ -620,7 +619,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
+  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js?v=20261207d", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
   let idx = 0;
 
   function loadNext() {

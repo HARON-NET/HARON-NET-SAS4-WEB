@@ -177,14 +177,20 @@ const Sas4License = (() => {
     return s;
   }
 
+  function isValidIraqiPhone(raw) {
+    const p = normalizePhone(raw);
+    if (!/^07[3-9]\d{8}$/.test(p)) return false;
+    const dummy = new Set(['07701234567','07801234567','07501234567','07712345678','07812345678','07700000000','07800000000','07500000000']);
+    if (dummy.has(p) || /(\d)\1{6,}/.test(p)) return false;
+    return true;
+  }
+
   function normalizeEmail(raw) {
     const s = String(raw || "").trim().toLowerCase();
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) ? s : "";
   }
 
   function normalizeAccountId(raw) {
-    const em = normalizeEmail(raw);
-    if (em) return em;
     return normalizePhone(raw);
   }
 
@@ -458,7 +464,7 @@ const Sas4License = (() => {
     const dev = await deviceCode();
     const phone = normalizeAccountId(rawPhone);
     const key = normalizeKey(rawKey);
-    if (!phone.includes("@") && phone.length < 10) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي صحيح (مثال: 077xxxxxxxx)" };
+    if (!isValidIraqiPhone(phone)) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي حقيقي وصحيح (مثال: 07701234567)" };
     if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك السحابي" };
 
     try {
@@ -1192,6 +1198,8 @@ let _pendingGoogleIdToken = "";
 let _googleRenderTimer = null;
 
 function updateGoogleAuthUI(st) {
+  const box = document.getElementById("googleAuthBox"); if (box) box.style.display = "none";
+  return;
   const row = document.getElementById("googleUserRow");
   const wrap = document.getElementById("googleSignInWrap");
   const lim = document.getElementById("googleDeviceLimitBox");
@@ -1216,6 +1224,8 @@ function updateGoogleAuthUI(st) {
 }
 
 function renderGoogleSignInButton(attempt = 0) {
+  const box = document.getElementById("googleAuthBox"); if (box) box.style.display = "none";
+  return;
   const btn = document.getElementById("googleSignInBtn");
   const wrap = document.getElementById("googleSignInWrap");
   if (!btn || (wrap && wrap.style.display === "none")) return;
@@ -1395,7 +1405,7 @@ function toggleWebWaTrialBox() {
 }
 
 function buildWebWaTrialUrl(name, phone, code) {
-  const msg = `طلب تفعيل تجربة مجانية (7 أيام) — HARON NET SAS4 (Web)\nالاسم: ${name}\nالرقم: ${phone}\nكود الطلب: ${code}`;
+  const msg = `طلب تفعيل تجربة مجانية (30 يوماً) — HARON NET SAS4 (Web)\nالاسم: ${name}\nالرقم: ${phone}\nكود الطلب: ${code}`;
   return `https://wa.me/${LIC_VENDOR_WA}?text=${encodeURIComponent(msg)}`;
 }
 
