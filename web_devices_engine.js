@@ -33,7 +33,7 @@
   --dev-bg:#070b14;--dev-tile:#111a2b;--dev-line:#23324b;--dev-tx:#ffffff;--dev-mut:#8b97a8;
   --dev-acc:#5db8f0;--dev-ok:#6ee7a0;--dev-warn:#fbbf24;--dev-bad:#f87171;--dev-on-acc:#07131f;
   font-family:"Tajawal","Cairo",system-ui,sans-serif;color:var(--dev-tx);
-  padding:8px 2px 115px;direction:rtl;
+  padding:8px 2px calc(118px + env(safe-area-inset-bottom,0px));direction:rtl;
 }
 :root[data-theme="light"] #bentoDevicesHost{
   --dev-bg:#eef3f8;--dev-tile:#ffffff;--dev-line:#d3deeb;--dev-tx:#0b1320;--dev-mut:#5b6677;
@@ -105,7 +105,7 @@
 .dev-rates{font-size:14.5px;font-weight:700;direction:ltr;margin-top:8px;display:flex;flex-direction:column;gap:2px;text-align:right;font-variant-numeric:tabular-nums}
 .dev-modal-bg{position:fixed;inset:0;background:rgba(4,8,16,.72);backdrop-filter:blur(6px);z-index:120;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl}
 .dev-modal{width:100%;max-width:420px;max-height:90vh;overflow-y:auto;background:var(--dev-tile,#111a2b);color:var(--dev-tx,#fff);border:1px solid var(--dev-line,#23324b);border-radius:26px;padding:18px;font-family:"Tajawal","Cairo",system-ui,sans-serif}
-.dev-modal input{width:100%;background:var(--dev-bg,#070b14);color:var(--dev-tx,#fff);border:1px solid var(--dev-line,#23324b);border-radius:14px;padding:11px 12px;font-size:15px;margin-bottom:10px;font-family:inherit}
+.dev-modal input{width:100%;background:var(--dev-bg,#070b14);color:var(--dev-tx,#fff);border:1px solid var(--dev-line,#23324b);border-radius:14px;padding:11px 12px;font-size:16px;margin-bottom:10px;font-family:inherit}
 .dev-modal input:focus{outline:none;border-color:var(--dev-acc,#5db8f0)}
 .dev-type-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .dev-type-btn{padding:10px 4px;border-radius:14px;border:1px solid var(--dev-line,#23324b);background:var(--dev-bg,#070b14);color:var(--dev-tx,#fff);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
@@ -153,7 +153,7 @@
     try { localStorage.setItem(STORE_PORTS, JSON.stringify(m)); } catch (_) {}
   }
   function getBridgeUrl() {
-    try { return (localStorage.getItem(STORE_BRIDGE) || "http://127.0.0.1:8787").trim().replace(/\/+$/, ""); } catch (_) { return "http://127.0.0.1:8787"; }
+    try { return (localStorage.getItem(STORE_BRIDGE) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; }
   }
   function setBridgeUrl(u) {
     try { localStorage.setItem(STORE_BRIDGE, String(u || "").trim().replace(/\/+$/, "")); } catch (_) {}
@@ -635,10 +635,11 @@
 
     const bridge = getBridgeUrl();
     try {
-      if (!bridge) throw new Error("لم يتم ضبط رابط الجسر المحلي (اضغط ⚙ الجسر)");
+      if (!bridge) throw new Error("أضف رابط بوابة الأجهزة السحابية (HTTPS) من زر ⚙ بالأعلى، أو فعّل المعاينة الحية.");
       const ctrl = new AbortController();
       const tmo = setTimeout(() => ctrl.abort(), 9000);
-      const r = await fetch(`${bridge}/probe`, {
+      const endpoint = /\/probe$/i.test(bridge) ? bridge : `${bridge}/probe`;
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -655,8 +656,10 @@
       applyDeviceUpdate(dev, st);
     } catch (e) {
       const msg = (e && e.name === "AbortError")
-        ? "انتهت مهلة الاتصال بالجسر"
-        : `تعذر الوصول إلى الجسر المحلي (${bridge}) — شغّل python3 ~/web_device_bridge.py في Termux أو فعّل المعاينة`;
+        ? "انتهت مهلة الاتصال ببوابة الأجهزة"
+        : (e && e.message && e.message.includes("بوابة الأجهزة")
+            ? e.message
+            : `تعذر الاتصال ببوابة الأجهزة (${bridge}) — تأكد من أن الرابط يبدأ بـ https:// ويعمل حالياً`);
       const st = { online: false, loading: false, error: msg, clients: [], ports: [] };
       liveMap.set(dev.id, st);
       applyDeviceUpdate(dev, st);
@@ -1256,13 +1259,12 @@
     const cur = getBridgeUrl();
     const demo = isDemoMode();
     showModal(`
-      <b style="font-size:18px;display:block;margin-bottom:8px">⚙ اتصال أجهزة الشبكة (الجسر المحلي)</b>
-      <div class="dev-lbl" style="font-size:13.5px;margin-bottom:10px">
-        لقراءة أجهزة الشبكة الداخلية (مثل 10.250.41.4) من المتصفح بدون قيود CORS أو SSL، شغّل الجسر في Termux بالأمر:<br>
-        <code dir="ltr" style="display:block;margin-top:6px;padding:8px;border-radius:10px;background:rgba(0,0,0,.3);color:var(--dev-acc)">python3 ~/web_device_bridge.py</code>
+      <b style="font-size:18px;display:block;margin-bottom:8px">⚙ بوابة ربط الأجهزة (متوافقة مع الآيفون)</b>
+      <div class="dev-lbl" style="font-size:13.5px;line-height:1.6;margin-bottom:10px">
+        متصفح Safari على الآيفون يمنع الاتصال المباشر بعناوين الشبكة الداخلية (<span dir="ltr">10.x / 192.168.x</span>). للربط الحي من الآيفون أدخل رابط بوابة <b>HTTPS</b> الخاصة ببرجك (Cloudflare Tunnel أو Worker).
       </div>
-      <label class="dev-lbl" style="display:block;margin-bottom:4px">رابط الجسر المحلي</label>
-      <input id="brUrl" dir="ltr" value="${esc(cur)}" placeholder="http://127.0.0.1:8787">
+      <label class="dev-lbl" style="display:block;margin-bottom:4px">رابط البوابة (HTTPS)</label>
+      <input id="brUrl" type="url" dir="ltr" value="${esc(cur)}" placeholder="https://tower-bridge.example.com">
       <button type="button" class="dev-btn" style="width:100%;margin-bottom:8px" id="brSave">حفظ وتحديث الأجهزة</button>
       <button type="button" class="dev-btn" style="width:100%;background:rgba(93,184,240,.16);color:var(--dev-acc)" id="brDemo">${demo ? "إيقاف وضع المعاينة الحية" : "✨ تفعيل وضع المعاينة الحية (تجريبي)"}</button>
     `, (m, close) => {
