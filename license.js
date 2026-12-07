@@ -1249,15 +1249,19 @@ async function openLicenseModal(allowClose = true) {
   const chkBtn = document.getElementById("waylCheckBtn");
   if (chkBtn) chkBtn.style.display = pend ? "block" : "none";
   const pendTr = Sas4License.getPendingTrial();
-  if (pendTr && (!st.allowed || st.isTrial)) {
-    const tBox = document.getElementById("cloudTrialBox");
+  const tBox = document.getElementById("cloudTrialBox");
+  if (!st.allowed || st.isTrial) {
     if (tBox) tBox.style.display = "block";
-    const nmEl = document.getElementById("licTrialName");
-    if (nmEl && !nmEl.value && pendTr.name) nmEl.value = pendTr.name;
-    const waPhEl = document.getElementById("licTrialWaPhone");
-    if (waPhEl && !waPhEl.value && pendTr.phone) waPhEl.value = pendTr.phone;
-    showWebTrialWaitState(pendTr);
+    if (pendTr) {
+      const nmEl = document.getElementById("licTrialName");
+      if (nmEl && !nmEl.value && pendTr.name) nmEl.value = pendTr.name;
+      showWebTrialWaitState(pendTr);
+    } else {
+      const wBox = document.getElementById("webTrialWaitBox");
+      if (wBox) wBox.style.display = "none";
+    }
   } else {
+    if (tBox) tBox.style.display = "none";
     const wBox = document.getElementById("webTrialWaitBox");
     if (wBox) wBox.style.display = "none";
   }
