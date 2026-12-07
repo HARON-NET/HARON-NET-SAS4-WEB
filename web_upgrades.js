@@ -706,6 +706,10 @@
         <b style="font-size:16px;color:#F8FAFC">👑 لوحة المالك السريعة</b>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronOwnerModal').style.display='none'">✕</button>
       </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <button type="button" class="btn btn-sm" style="background:#0E2030;color:#38BDF8;border:1px solid #38BDF866" onclick="window.__haronOpenWebPayOrders()">📥 طلبات الدفع (${(payRes && payRes.pendingCount) || 0})</button>
+        <button type="button" class="btn btn-sm" style="background:#0B261D;color:#34D399;border:1px solid #10B98166" onclick="window.__haronOpenWebComms()">🌐 واتساب والبروكسي</button>
+      </div>
       <div style="background:#0D1D2E;border:1px solid #1D4E75;border-radius:14px;padding:12px;margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <b style="color:#38BDF8;font-size:13.5px">🌐 الساسات المضافة بدون تكرار (${uniqueSas.length})</b>
@@ -757,4 +761,74 @@
     }, 2200);
     setInterval(pollAgentChatBadge, 45000);
   });
+
+  window.__haronOpenWebPayOrders = async function () {
+    const sec = localStorage.getItem("haron_owner_secret") || "";
+    if (!sec) return webToast("أدخل رمز الإدارة أولاً");
+    const res = await apiWorker("/admin/pay/orders", "GET", null, sec);
+    if (!res || !res.ok) return webToast("❌ تعذر جلب الطلبات");
+    let m = document.getElementById("haronWebOrdersModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "haronWebOrdersModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "92";
+      m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+      document.body.appendChild(m);
+    }
+    const orders = res.orders || [];
+    const cards = orders.length ? orders.map((o) => {
+      const st = o.status === "approved" ? "✅ مفعّل" : (o.status === "rejected" ? "❌ مرفوض" : (o.receiptSubmitted ? "🧾 إيصال بانتظار المراجعة" : "⏳ بانتظار التحويل"));
+      return `<div class="box" style="margin-bottom:8px;border-color:#263248">
+        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px">
+          <span style="color:#38BDF8">#${o.orderId} · ${Number(o.payableAmount || 0).toLocaleString("en-US")} د.ع</span>
+          <span>${st}</span>
+        </div>
+        <div style="font-size:12px;color:#CBD5E1;line-height:1.5;margin-bottom:8px">
+          الوكيل: <b>${o.name || o.phone}</b> (${o.phone})<br>
+          الباقة: ${o.planLabel || ""} · ${o.maxDevices || 1} أجهزة · ${o.methodLabel || ""}
+        </div>
+        ${o.hasReceiptImage ? `<button type="button" class="btn btn-sm btn-ghost" style="width:100%;margin-bottom:6px;color:#38BDF8" onclick="window.__haronViewPayReceipt('${o.orderId}')">🖼 عرض صورة الإيصال</button>` : ""}
+        ${o.status === "pending" ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="btn btn-sm btn-green" onclick="window.__haronActPayOrder('${o.orderId}','approve')">✅ موافقة وتفعيل</button>
+          <button type="button" class="btn btn-sm btn-red" onclick="window.__haronActPayOrder('${o.orderId}','reject')">❌ رفض</button>
+        </div>` : ""}
+      </div>`;
+    }).join("") : `<div class="meta">لا توجد طلبات دفع حالياً.</div>`;
+    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:15.5px">📥 طلبات الدفع والإيصالات</b>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronWebOrdersModal').style.display='none'">✕</button>
+      </div>${cards}</div>`;
+    m.style.display = "flex";
+  };
+
+  window.__haronViewPayReceipt = async function (oid) {
+    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const res = await apiWorker("/admin/pay/receipt-image?orderId=" + encodeURIComponent(oid), "GET", null, sec);
+    if (!res || !res.ok || !res.imageBase64) return webToast("لا توجد صورة إيصال");
+    const src = res.imageBase64.startsWith("data:") ? res.imageBase64 : ("data:image/jpeg;base64," + res.imageBase64);
+    const w = window.open("", "_blank");
+    if (w) w.document.write(`<body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${src}" style="max-width:100%;max-height:100vh"></body>`);
+  };
+
+  window.__haronActPayOrder = async function (oid, action) {
+    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const res = await apiWorker("/admin/pay/action", "POST", { orderId: oid, action }, sec);
+    webToast((res && (res.message || res.error)) || "تم التنفيذ");
+    window.__haronOpenWebPayOrders();
+  };
+
+  window.__haronOpenWebComms = async function () {
+    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const res = await apiWorker("/admin/pay/config", "GET", null, sec);
+    const comms = (res && res.comms) || {};
+    const waPhone = prompt("رقم واتساب التفعيل (بدون +، مثال: 9647750149398):", comms.waBotPhone || "9647750149398");
+    if (waPhone === null) return;
+    const tgProxy = prompt("رابط بروكسي تيليغرام (tg://proxy?... أو اتركه فارغاً):", comms.tgProxyUrl || "");
+    if (tgProxy === null) return;
+    const r = await apiWorker("/admin/comms/config", "POST", { waBotPhone: waPhone.trim(), tgProxyUrl: tgProxy.trim() }, sec);
+    webToast(r && r.ok ? "✅ تم حفظ إعدادات واتساب والبروكسي" : "❌ تعذر الحفظ");
+  };
+
 })();

@@ -499,6 +499,9 @@ const Sas4License = (() => {
         };
       }
       const errCode = resp.code || "ERROR";
+      if (errCode === "REQUIRE_PHONE_VERIFY" && typeof window !== "undefined" && typeof window.openWebReverifyModal === "function") {
+        setTimeout(() => window.openWebReverifyModal(resp.error || ""), 150);
+      }
       const errMsg = resp.error || "تعذر تفعيل الاشتراك السحابي";
       if (["SUSPENDED", "EXPIRED", "TRIAL_EXPIRED", "NOT_FOUND", "WRONG_KEY", "DEVICE_LIMIT"].includes(errCode)) {
         await LicVault.remove(cloudTokKey);
@@ -717,6 +720,7 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
+      cacheCommsFromResp(resp);
       if (resp.ok) {
         if (resp.restored && resp.token) {
           const parsed = await verifyCloudToken(resp.token, dev);
@@ -1090,8 +1094,78 @@ const Sas4License = (() => {
     } catch (_) { return null; }
   }
 
+
+  function cacheCommsFromResp(resp) {
+    try {
+      if (resp && typeof resp.tgProxyUrl === "string") localStorage.setItem("lic_tg_proxy_url", resp.tgProxyUrl.trim());
+      if (resp && typeof resp.waBotPhone === "string") localStorage.setItem("lic_wa_bot_phone", resp.waBotPhone.trim());
+    } catch (_) {}
+  }
+  function cachedTgProxyUrl() {
+    try { return (localStorage.getItem("lic_tg_proxy_url") || "").trim(); } catch (_) { return ""; }
+  }
+  function cachedWaBotPhone() {
+    try { return (localStorage.getItem("lic_wa_bot_phone") || "").trim(); } catch (_) { return ""; }
+  }
+
+  async function startWhatsappAutoTrial(rawName) {
+    const dev = await deviceCode();
+    const name = String(rawName || "").trim();
+    if (name.length < 2) return { ok: false, message: "اكتب اسمك أو اسم البرج / الشبكة" };
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/trial/start-wa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, deviceId: dev, hwHash: "", deviceName: getWebDeviceLabel() })
+      });
+      const resp = await r.json().catch(() => ({}));
+      cacheCommsFromResp(resp);
+      if (resp.ok) {
+        if (resp.restored && resp.token) {
+          const parsed = await verifyCloudToken(resp.token, dev);
+          if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
+          await saveCloudState(resp.token, parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Number(resp.maxDevices || 1));
+          clearPendingTrial();
+          return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
+        }
+        const sessionCode = resp.sessionCode || "";
+        savePendingTrial({ code: sessionCode, mode: "whatsapp", name, phone: "" });
+        return { ok: true, mode: "whatsapp", sessionCode, waBotPhone: resp.waBotPhone || cachedWaBotPhone() };
+      }
+      return { ok: false, code: resp.code || "ERROR", message: resp.error || "تعذر بدء التفعيل عبر واتساب" };
+    } catch (_) {
+      return { ok: false, code: "NETWORK_ERROR", message: "تعذر الاتصال بالسيرفر، تأكد من الإنترنت" };
+    }
+  }
+
+  async function startPhoneReverify() {
+    const dev = await deviceCode();
+    const info = await getSavedCloudInfo();
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/reverify/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: info.phone || "", key: info.key || "", deviceId: dev, hwHash: "", deviceName: getWebDeviceLabel() })
+      });
+      const resp = await r.json().catch(() => ({}));
+      cacheCommsFromResp(resp);
+      if (resp.ok) {
+        return {
+          ok: true,
+          sessionCode: resp.sessionCode || "",
+          tgUrl: resp.tgUrl || "",
+          waBotPhone: resp.waBotPhone || cachedWaBotPhone(),
+          tgProxyUrl: resp.tgProxyUrl || cachedTgProxyUrl()
+        };
+      }
+      return { ok: false, code: resp.code || "ERROR", message: resp.error || "تعذر بدء توثيق الرقم" };
+    } catch (_) {
+      return { ok: false, code: "NETWORK_ERROR", message: "تعذر الاتصال بالسيرفر" };
+    }
+  }
+
   return {
-    status, activate, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
+    status, activate, startWhatsappAutoTrial, startPhoneReverify, cachedTgProxyUrl, cachedWaBotPhone, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
     startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin, normalizeReferralCode, savePendingReferralCode, getPendingReferralCode, isReferralClaimed, fetchReferralInfo, bindReferralCode, claimReferralIfEligible,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
     createWaylOrder, checkWaylOrderStatus, getPendingPayOrder,
@@ -1767,3 +1841,148 @@ async function submitWebManualRef() {
 }
 window.openWebReferralModal = openWebReferralModal;
 window.submitWebManualRef = submitWebManualRef;
+
+
+// ==================== التفعيل الفوري بواتساب + البروكسي + التوثيق الإلزامي (Web) ====================
+(function () {
+  let _webTrialUrl = "";
+  let _webTrialPollTimer = null;
+
+  function setWaitUi(title, sub, btnLabel, showProxy) {
+    const box = document.getElementById("webTrialWaitBox");
+    const t = document.getElementById("webTrialWaitTitle");
+    const s = document.getElementById("webTrialWaitSub");
+    const b = document.getElementById("webTrialReopenBtn");
+    const px = document.getElementById("webTgProxyBtn");
+    if (box) box.style.display = "block";
+    if (t) t.textContent = title;
+    if (s) s.textContent = sub;
+    if (b) b.textContent = btnLabel;
+    if (px) px.style.display = (showProxy && Sas4License.cachedTgProxyUrl()) ? "block" : "none";
+  }
+
+  function startAutoPolling(code) {
+    clearInterval(_webTrialPollTimer);
+    _webTrialPollTimer = setInterval(() => window.pollWebTrialNow(true, code), 3500);
+  }
+
+  window.pollWebTrialNow = async function (silent = false, explicitCode = "") {
+    const pend = Sas4License.getPendingTrial();
+    const code = explicitCode || (pend && pend.code) || "";
+    if (!code) return;
+    const res = await Sas4License.pollVerifiedTrial(code);
+    if (res && res.ok) {
+      clearInterval(_webTrialPollTimer);
+      if (typeof setLicFeedback === "function") setLicFeedback("✅ " + res.message, "#4ADE80");
+      setTimeout(() => location.reload(), 900);
+    } else if (!silent && res && res.message) {
+      if (typeof setLicFeedback === "function") setLicFeedback(res.message, "#FBBF24");
+    }
+  };
+
+  window.reopenWebTrialApp = function () {
+    if (_webTrialUrl) window.open(_webTrialUrl, "_blank", "noopener");
+  };
+
+  window.openWebTgProxy = function () {
+    const p = Sas4License.cachedTgProxyUrl();
+    if (p) window.open(p, "_blank", "noopener");
+  };
+
+  window.startWebWhatsappAutoTrial = async function () {
+    const nm = (document.getElementById("licTrialName")?.value || "").trim();
+    const btn = document.getElementById("webWaAutoTrialBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري تجهيز التفعيل الفوري..."; }
+    const res = await Sas4License.startWhatsappAutoTrial(nm);
+    if (btn) { btn.disabled = false; btn.textContent = "💬 تفعيل فوري عبر واتساب (30 يوم مجاناً · بدون VPN)"; }
+    if (!res.ok) {
+      if (typeof setLicFeedback === "function") setLicFeedback("❌ " + (res.message || "تعذر البدء"), "#FCA5A5");
+      return;
+    }
+    if (res.restoredDirect) {
+      if (typeof setLicFeedback === "function") setLicFeedback("✅ " + res.message, "#4ADE80");
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
+    const waTarget = (res.waBotPhone || Sas4License.cachedWaBotPhone() || Sas4License.vendorWhatsApp || "9647750149398").replace(/\D/g, "");
+    const msg = `تفعيل تجربة مجانية (30 يوم) — HARON NET SAS4\nالاسم: ${nm}\nكود التفعيل: TRIAL_${res.sessionCode}`;
+    _webTrialUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`;
+    setWaitUi("⏳ بانتظار إرسال رسالة التأكيد في واتساب...", "اضغط «إرسال» في محادثة واتساب من رقمك العراقي ثم ارجع للمتصفح وسيُفعّل تلقائياً خلال ثانيتين.", "💬 فتح واتساب لإرسال الكود", false);
+    startAutoPolling(res.sessionCode);
+    window.open(_webTrialUrl, "_blank", "noopener");
+  };
+
+  window.startWebTelegramAutoTrial = async function () {
+    const nm = (document.getElementById("licTrialName")?.value || "").trim();
+    const btn = document.getElementById("webTgAutoTrialBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري تجهيز رابط تيليغرام..."; }
+    const res = await Sas4License.startVerifiedTrial(nm, "telegram", "");
+    if (btn) { btn.disabled = false; btn.textContent = "✈️ تفعيل عبر بوت تيليغرام"; }
+    if (!res.ok) {
+      if (typeof setLicFeedback === "function") setLicFeedback("❌ " + (res.message || "تعذر البدء"), "#FCA5A5");
+      return;
+    }
+    if (res.restoredDirect) {
+      if (typeof setLicFeedback === "function") setLicFeedback("✅ " + res.message, "#4ADE80");
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
+    _webTrialUrl = res.tgUrl || "";
+    setWaitUi("⏳ بانتظار تأكيد رقمك في بوت تيليغرام...", "اضغط «تأكيد رقم هاتفي» داخل البوت ثم ارجع للمتصفح وسيُفعّل تلقائياً.", "✈️ فتح بوت تيليغرام مجدداً", true);
+    startAutoPolling(res.sessionCode);
+    if (_webTrialUrl) window.open(_webTrialUrl, "_blank", "noopener");
+  };
+
+  window.openWebReverifyModal = function (reasonMsg) {
+    let m = document.getElementById("webReverifyModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "webReverifyModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "95";
+      document.body.appendChild(m);
+    }
+    let rvCode = "", rvUrl = "", rvTimer = null;
+    m.innerHTML = `<div class="card" style="width:min(94vw,430px);background:#0B0F17;border:1px solid #F59E0B88;border-radius:18px;padding:16px">
+      <b style="font-size:16px;color:#FBBF24;display:block;margin-bottom:6px">🔒 توثيق رقم الهاتف مطلوب</b>
+      <div style="font-size:12.5px;color:#CBD5E1;line-height:1.6;margin-bottom:12px">${reasonMsg || "يرجى تأكيد رقم هاتفك العراقي الحقيقي للمتابعة مع الحفاظ على كامل أيامك المتبقية ومفتاح اشتراكك."}</div>
+      <div id="rvStatusMsg" class="status" style="display:none;margin-bottom:10px"></div>
+      <button id="rvWaBtn" type="button" class="btn" style="background:#10B981;color:#042016;margin-bottom:8px">💬 تأكيد رقمي عبر واتساب (بدون VPN)</button>
+      <button id="rvTgBtn" type="button" class="btn btn-ghost" style="border-color:#38BDF866;color:#38BDF8;margin-bottom:8px">✈️ تأكيد رقمي عبر بوت تيليغرام</button>
+      <button id="rvPollBtn" type="button" class="btn btn-sm btn-amber" style="display:none;width:100%" >🔄 فحص التوثيق الآن</button>
+    </div>`;
+    m.style.display = "flex";
+    const st = m.querySelector("#rvStatusMsg");
+    const showSt = (t, c) => { st.style.display = "block"; st.style.color = c; st.textContent = t; };
+    const pollRv = async (silent) => {
+      if (!rvCode) return;
+      const r = await Sas4License.pollVerifiedTrial(rvCode);
+      if (r && r.ok) { clearInterval(rvTimer); showSt("✅ تم توثيق رقمك بنجاح!", "#4ADE80"); setTimeout(() => location.reload(), 900); }
+      else if (!silent && r && r.message) showSt(r.message, "#FBBF24");
+    };
+    m.querySelector("#rvPollBtn").onclick = () => pollRv(false);
+    m.querySelector("#rvWaBtn").onclick = async () => {
+      showSt("⏳ جاري تجهيز كود التوثيق عبر واتساب...", "#10B981");
+      const r = await Sas4License.startPhoneReverify();
+      if (!r.ok) return showSt("❌ " + r.message, "#FCA5A5");
+      rvCode = r.sessionCode;
+      const waTarget = (r.waBotPhone || Sas4License.cachedWaBotPhone() || Sas4License.vendorWhatsApp || "9647750149398").replace(/\D/g, "");
+      rvUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent("تأكيد رقم الهاتف — HARON NET SAS4\nكود الطلب: VERIFY_" + rvCode)}`;
+      m.querySelector("#rvPollBtn").style.display = "block";
+      showSt("أرسل الرسالة الجاهزة في واتساب من رقمك العراقي ثم ارجع هنا.", "#4ADE80");
+      clearInterval(rvTimer); rvTimer = setInterval(() => pollRv(true), 3500);
+      window.open(rvUrl, "_blank", "noopener");
+    };
+    m.querySelector("#rvTgBtn").onclick = async () => {
+      showSt("⏳ جاري تجهيز رابط بوت تيليغرام...", "#38BDF8");
+      const r = await Sas4License.startPhoneReverify();
+      if (!r.ok) return showSt("❌ " + r.message, "#FCA5A5");
+      rvCode = r.sessionCode;
+      rvUrl = r.tgUrl;
+      m.querySelector("#rvPollBtn").style.display = "block";
+      showSt("اضغط «تأكيد رقم هاتفي» داخل بوت تيليغرام ثم ارجع هنا.", "#38BDF8");
+      clearInterval(rvTimer); rvTimer = setInterval(() => pollRv(true), 3500);
+      if (rvUrl) window.open(rvUrl, "_blank", "noopener");
+    };
+  };
+})();
