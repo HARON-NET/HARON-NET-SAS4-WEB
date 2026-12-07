@@ -828,10 +828,8 @@
     const comms = (res && res.comms) || {};
     const waPhone = prompt("رقم واتساب التفعيل (بدون +، مثال: 9647750149398):", comms.waBotPhone || "9647750149398");
     if (waPhone === null) return;
-    const tgProxy = prompt("رابط بروكسي تيليغرام (tg://proxy?... أو اتركه فارغاً):", comms.tgProxyUrl || "");
-    if (tgProxy === null) return;
-    const r = await apiWorker("/admin/comms/config", "POST", { waBotPhone: waPhone.trim(), tgProxyUrl: tgProxy.trim() }, sec);
-    webToast(r && r.ok ? "✅ تم حفظ إعدادات واتساب والبروكسي" : "❌ تعذر الحفظ");
+    const r = await apiWorker("/admin/comms/config", "POST", { waBotPhone: waPhone.trim(), tgProxyUrl: "" }, sec);
+    webToast(r && r.ok ? "✅ تم حفظ رقم واتساب التفعيل" : "❌ تعذر الحفظ");
   };
 
 })();

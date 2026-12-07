@@ -1007,7 +1007,7 @@ const Sas4License = (() => {
   }
 
   async function registerTrial(rawName, rawPhone) {
-    return startVerifiedTrial(rawName, "telegram", rawPhone);
+    return startWhatsappAutoTrial(rawName);
   }
 
   async function syncInBackground(force = false) {
@@ -1990,7 +1990,7 @@ window.submitWebManualRef = submitWebManualRef;
       return;
     }
     const waTarget = (res.waBotPhone || Sas4License.cachedWaBotPhone() || Sas4License.vendorWhatsApp || "9647750149398").replace(/\D/g, "");
-    const msg = `تفعيل تجربة مجانية (30 يوم) — HARON NET SAS4\nالاسم: ${nm}\nكود التفعيل: TRIAL_${res.sessionCode}`;
+    const msg = `TRIAL_${res.sessionCode}`;
     _webTrialUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`;
     setWaitUi("⏳ بانتظار إرسال رسالة التأكيد في واتساب...", "اضغط «إرسال» في محادثة واتساب من رقمك العراقي ثم ارجع للمتصفح وسيُفعّل تلقائياً خلال ثانيتين.", "💬 فتح واتساب لإرسال الكود", false);
     startAutoPolling(res.sessionCode);

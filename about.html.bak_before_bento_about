@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>عن منصة HARON NET PRO — إدارة شبكات الإنترنت والوكلاء</title>
+  <meta name="description" content="منصة HARON NET PRO لإدارة المشتركين والوكلاء والاشتراكات والتفعيلات والديون لشبكات الإنترنت وبوابات SAS4 وFTTH.">
+  <style>
+    :root {
+      --bg: #070B12;
+      --card: #0F172A;
+      --card-2: #131E33;
+      --border: #1E293B;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --sky: #38BDF8;
+      --green: #34D399;
+      --amber: #FBBF24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #0F1D34 0%, var(--bg) 58%);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--sky);
+      box-shadow: 0 0 12px var(--sky);
+    }
+    .nav-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 15px;
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 13.5px;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--sky);
+      color: #041322;
+    }
+    .btn-green {
+      background: var(--green);
+      color: #042016;
+    }
+    .btn-ghost {
+      background: var(--card-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .hero {
+      background: linear-gradient(145deg, rgba(19, 30, 51, 0.95), rgba(15, 23, 42, 0.92));
+      border: 1px solid #223450;
+      border-radius: 22px;
+      padding: 28px 22px;
+      margin-bottom: 20px;
+    }
+    .tag {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--sky);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.3;
+    }
+    .lead {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 740px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: var(--sky);
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0;
+    }
+    .plan-box {
+      background: var(--card-2);
+      border: 1px solid #243652;
+      border-radius: 15px;
+      padding: 15px;
+      text-align: center;
+    }
+    .plan-title { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+    .plan-price { font-size: 20px; font-weight: 900; color: var(--green); margin-bottom: 4px; }
+    .plan-note { font-size: 12px; color: var(--muted); }
+    .policy-list {
+      margin: 8px 0 0;
+      padding-right: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .policy-list li { margin-bottom: 7px; }
+    .contact-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="nav">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>HARON NET PRO</span>
+      </div>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="#features">المزايا</a>
+        <a class="btn btn-ghost" href="#plans">الباقات</a>
+        <a class="btn btn-ghost" href="#policies">الشروط والخصوصية</a>
+        <a class="btn btn-primary" href="./index.html">الدخول إلى المنصة</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <span class="tag">منصة إدارة شبكات الإنترنت والوكلاء • العراق</span>
+      <h1>إدارة متكاملة للمشتركين والوكلاء والاشتراكات في HARON NET PRO</h1>
+      <p class="lead">
+        حل رقمي عملي مصمم لأصحاب شبكات الإنترنت والوكلاء لمتابعة المشتركين، وتنفيذ التفعيلات، ومراجعة السجلات والديون وحالات الاتصال على بوابات SAS4 وFTTH بسرعة وموثوقية.
+      </p>
+      <div class="nav-actions">
+        <a class="btn btn-green" href="./index.html">بدء الاستخدام / تجربة 7 أيام</a>
+        <a class="btn btn-ghost" href="https://wa.me/9647750149398" target="_blank" rel="noopener">التواصل عبر واتساب</a>
+      </div>
+    </section>
+
+    <section id="features" class="grid-3">
+      <div class="card" style="margin-bottom:0">
+        <h3>متابعة المشتركين والاتصال</h3>
+        <p class="muted">عرض حالة المشتركين (متصل، غير متصل، فعال، منتهي، قريب الانتهاء) والبحث والفرز السريع لتسهيل المتابعة اليومية.</p>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <h3>التفعيلات والديون والسجلات</h3>
+        <p class="muted">تنظيم عمليات التفعيل ومراجعة سجل التفعيلات والإيرادات ومتابعة الديون المستحقة بوضوح ودقة للوكلاء والإدارة.</p>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <h3>تحقق موثّق وحماية الحسابات</h3>
+        <p class="muted">ربط التجربة المجانية بالتحقق من رقم الهاتف عبر بوت تيليغرام الرسمي أو واتساب مع حماية صلاحيات الأجهزة والوصول.</p>
+      </div>
+    </section>
+
+    <section id="plans" class="card">
+      <h2>الباقات والاشتراكات</h2>
+      <p class="muted">
+        تتوفر تجربة مجانية لمدة 7 أيام بعد التحقق من رقم الموبايل، تليها باقات اشتراك واضحة حسب المدة وعدد الأجهزة المفعّلة (+2,500 د.ع لكل جهاز إضافي):
+      </p>
+      <div class="grid-4">
+        <div class="plan-box">
+          <div class="plan-title">باقة شهر واحد</div>
+          <div class="plan-price">15,000 د.ع</div>
+          <div class="plan-note">يشمل جهازاً أساسياً</div>
+        </div>
+        <div class="plan-box">
+          <div class="plan-title">باقة 3 أشهر</div>
+          <div class="plan-price">25,000 د.ع</div>
+          <div class="plan-note">توفير إضافي للوكلاء</div>
+        </div>
+        <div class="plan-box">
+          <div class="plan-title">باقة 6 أشهر</div>
+          <div class="plan-price">35,000 د.ع</div>
+          <div class="plan-note">مناسب للتشغيل المستمر</div>
+        </div>
+        <div class="plan-box">
+          <div class="plan-title">باقة سنة كاملة</div>
+          <div class="plan-price">50,000 د.ع</div>
+          <div class="plan-note">أفضل قيمة سنوية</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="policies" class="card">
+      <h2>الشروط والأحكام وسياسة الخصوصية</h2>
+      <ul class="policy-list">
+        <li><strong>طبيعة الخدمة:</strong> منصة برمجية لإدارة شبكات الإنترنت والوكلاء والمشتركين، ولا تمثل جهة حكومية أو شركة اتصالات بعينها.</li>
+        <li><strong>البيانات والخصوصية:</strong> تُستخدم بيانات التسجيل ورقم الهاتف المؤكّد لأغراض إدارة الاشتراك ومنع إساءة الاستخدام فقط، ولا تُباع أو تُشارك لأغراض إعلانية خارجية.</li>
+        <li><strong>الاشتراكات والتجديد:</strong> تبدأ صلاحية الاشتراك فور إتمام الدفع أو تفعيل المفتاح السحابي، وتُطبق شروط الاسترجاع أو المعالجة عند وجود خلل تقني مثبت يمنع الاستفادة من الخدمة.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>الدعم والتواصل</h2>
+      <p class="muted">
+        للاستفسارات وطلبات التفعيل أو دعم الوكلاء، يمكنك التواصل مباشرة عبر قنوات HARON NET الرسمية:
+      </p>
+      <div class="contact-row">
+        <a class="btn btn-green" href="https://wa.me/9647750149398" target="_blank" rel="noopener">واتساب الدعم: 9647750149398</a>
+        <a class="btn btn-ghost" href="https://t.me/HaronNetPro_Bot" target="_blank" rel="noopener">بوت التحقق: @HaronNetPro_Bot</a>
+        <a class="btn" style="background:#1877F2;color:#FFFFFF" href="https://www.facebook.com/share/1FEQFN5bqc/" target="_blank" rel="noopener">صفحة فيسبوك الرسمية</a>
+        <a class="btn btn-ghost" href="./index.html">العودة إلى لوحة الدخول</a>
+      </div>
+    </section>
+
+    <footer>
+      HARON NET PRO — جميع الحقوق محفوظة
+    </footer>
+  </div>
+</body>
+</html>
