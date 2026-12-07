@@ -522,7 +522,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 <!-- License Modal -->
 <div id="licenseModal" class="modal-bg" style="z-index:70" onclick="if(event.target===this&&licAllowClose)this.style.display='none'">
   <div class="card" style="width:100%;max-width:430px;max-height:92vh;overflow-y:auto">
-    <b style="font-size:17px;display:block;margin-bottom:6px">الاشتراك السحابي (Cloud)</b>
+    <b id="licModalTitle" style="font-size:17px;display:block;margin-bottom:6px">الاشتراك السحابي (Cloud)</b>
     <div id="licSummary" class="meta" style="margin-bottom:10px;line-height:1.6"></div>
 
     <div id="googleAuthBox" style="display:none !important;background:#0F172A;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:12px">
@@ -545,7 +545,11 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       </div>
     </div>
 
-    <label>رقم الموبايل (مرتبط بالسحابة)</label>
+    <div id="licLockedNameWrap" style="display:none">
+      <label style="color:#38BDF8">اسم الوكيل / الشبكة (ثابت ومقفول 🔒)</label>
+      <input id="licLockedNameInput" type="text" readonly disabled style="background:#111827;border-color:#1E3A5F;color:#CBD5E1;opacity:0.85;cursor:not-allowed">
+    </div>
+    <label id="licPhoneLabel">رقم الموبايل (مرتبط بالسحابة)</label>
     <input id="licPhoneInput" type="tel" dir="ltr" placeholder="077xxxxxxxx">
 
     <label>مفتاح الاشتراك السحابي</label>
@@ -617,7 +621,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js?v=20261207a", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
+  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js?v=20261207b", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
   let idx = 0;
 
   function loadNext() {
@@ -662,7 +666,7 @@ function toggleFullScreen() {
 }
   </script>
   
-  <script src="./web_upgrades.js?v=20261207a"></script>
+  <script src="./web_upgrades.js?v=20261207b"></script>
   <script src="./web_full_parity.js?v=20261201i"></script>
   <script src="./web_sas_actions.js?v=20261201i"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>

@@ -1164,8 +1164,89 @@ const Sas4License = (() => {
     }
   }
 
+
+  const idLockKey = "lic_identity_locked_v1";
+
+  function lockDeviceIdentity(phone, name = "", stateHint = "", expiryHint = "") {
+    try {
+      const cleanPh = normalizePhone(phone || "");
+      const prev = getLockedIdentity();
+      const obj = {
+        locked: true,
+        phone: cleanPh || prev.phone || "",
+        name: String(name || "").trim() || prev.name || "",
+        stateHint: String(stateHint || "").trim() || prev.stateHint || "",
+        expiryHint: String(expiryHint || "").trim() || prev.expiryHint || "",
+        ts: Date.now()
+      };
+      if (obj.phone) localStorage.setItem(idLockKey, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  function getLockedIdentity() {
+    try {
+      const raw = localStorage.getItem(idLockKey);
+      if (!raw) return { locked: false, phone: "", name: "", stateHint: "", expiryHint: "" };
+      const j = JSON.parse(raw);
+      return {
+        locked: !!(j && j.locked && j.phone),
+        phone: String((j && j.phone) || "").trim(),
+        name: String((j && j.name) || "").trim(),
+        stateHint: String((j && j.stateHint) || "").trim(),
+        expiryHint: String((j && j.expiryHint) || "").trim()
+      };
+    } catch (_) {
+      return { locked: false, phone: "", name: "", stateHint: "", expiryHint: "" };
+    }
+  }
+
+  function isIdentityLocked() {
+    const info = getLockedIdentity();
+    return !!(info.locked && info.phone && !info.phone.includes("@"));
+  }
+
+  async function probeDeviceIdentity() {
+    const dev = await deviceCode();
+    try {
+      const r = await fetch(CLOUD_LIC_WORKER + "/api/device/identity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId: dev, hwHash: "" })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp && resp.ok && resp.found) {
+        const action = resp.action || "";
+        const ph = resp.phone || "";
+        const nm = resp.name || "";
+        const exp = resp.expiry || "";
+        const stHint = resp.status || "";
+        if (action === "restore_active" && resp.token) {
+          const parsed = await verifyCloudToken(resp.token, dev);
+          if (parsed) {
+            await saveCloudState(
+              resp.token,
+              parsed.phone || ph,
+              parsed.name || nm,
+              parsed.key || resp.key || "",
+              Number(resp.activeDevices || 1),
+              Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+            );
+            lockDeviceIdentity(parsed.phone || ph, parsed.name || nm, stHint, parsed.expiry || exp);
+            clearPendingTrial();
+            return { ok: true, found: true, action, restoredDirect: true, phone: parsed.phone || ph, name: parsed.name || nm, expiry: parsed.expiry || exp };
+          }
+        }
+        if (ph) lockDeviceIdentity(ph, nm, stHint, exp);
+        return { ok: true, found: true, action, restoredDirect: false, phone: ph, name: nm, expiry: exp, status: stHint };
+      }
+      return { ok: true, found: false, action: "new_user" };
+    } catch (_) {
+      return { ok: false, found: false, action: "network_skip" };
+    }
+  }
+
   return {
-    status, activate, startWhatsappAutoTrial, startPhoneReverify, cachedTgProxyUrl, cachedWaBotPhone, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
+    status, activate, lockDeviceIdentity, getLockedIdentity, isIdentityLocked, probeDeviceIdentity, startWhatsappAutoTrial, startPhoneReverify, cachedTgProxyUrl, cachedWaBotPhone, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
     startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin, normalizeReferralCode, savePendingReferralCode, getPendingReferralCode, isReferralClaimed, fetchReferralInfo, bindReferralCode, claimReferralIfEligible,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
     createWaylOrder, checkWaylOrderStatus, getPendingPayOrder,
@@ -1989,4 +2070,208 @@ window.submitWebManualRef = submitWebManualRef;
       if (rvUrl) window.open(rvUrl, "_blank", "noopener");
     };
   };
+})();
+
+
+// ==================== قفل الهوية والتعرف التلقائي الشامل للويب (Smart Identity Lock) ====================
+(function () {
+  let _webIdentityProbed = false;
+
+  function applyLockedStyle(el, locked) {
+    if (!el) return;
+    if (locked) {
+      el.readOnly = true;
+      el.disabled = true;
+      el.style.background = "#111827";
+      el.style.borderColor = "#1E3A5F";
+      el.style.color = "#CBD5E1";
+      el.style.opacity = "0.85";
+      el.style.cursor = "not-allowed";
+    } else {
+      el.readOnly = false;
+      el.disabled = false;
+      el.style.background = "";
+      el.style.borderColor = "";
+      el.style.color = "";
+      el.style.opacity = "";
+      el.style.cursor = "";
+    }
+  }
+
+  window.__haronLockWebPayFields = function () {
+    if (typeof Sas4License === "undefined" || !Sas4License.isIdentityLocked) return;
+    const locked = Sas4License.isIdentityLocked();
+    const idInfo = Sas4License.getLockedIdentity();
+    const payPh = document.getElementById("tgPayPhone");
+    const payNm = document.getElementById("tgPayName");
+
+    if (payPh) {
+      if (locked && idInfo.phone) {
+        if (payPh.value !== idInfo.phone) payPh.value = idInfo.phone;
+        applyLockedStyle(payPh, true);
+        const lbl = payPh.previousElementSibling;
+        if (lbl && lbl.tagName === "LABEL") {
+          lbl.textContent = "رقم الموبايل المسجّل (ثابت ومقفول 🔒)";
+          lbl.style.color = "#38BDF8";
+        }
+      } else if (!locked && payPh.disabled) {
+        applyLockedStyle(payPh, false);
+      }
+    }
+
+    if (payNm) {
+      if (locked && idInfo.name) {
+        if (payNm.value !== idInfo.name) payNm.value = idInfo.name;
+        applyLockedStyle(payNm, true);
+        const lbl = payNm.previousElementSibling;
+        if (lbl && lbl.tagName === "LABEL") {
+          lbl.textContent = "اسم الوكيل / الشبكة (ثابت ومقفول 🔒)";
+          lbl.style.color = "#38BDF8";
+        }
+      } else if (!locked && payNm.disabled) {
+        applyLockedStyle(payNm, false);
+      }
+    }
+  };
+
+  window.__haronSyncWebIdentityUI = async function (allowClose = true) {
+    if (typeof Sas4License === "undefined") return;
+    const st = await Sas4License.status();
+
+    // تثبيت الهوية تلقائياً بمجرد وجود سجل سحابي برقم موبايل موثّق
+    if (st && st.cloud && st.phone && !String(st.phone).includes("@")) {
+      const hint = st.allowed
+        ? (st.isTrial ? "trial" : "active")
+        : (st.isTrial ? "trial_expired" : "paid_expired");
+      Sas4License.lockDeviceIdentity(st.phone, st.name || "", hint, st.expiry || "");
+    }
+
+    const locked = Sas4License.isIdentityLocked();
+    const idInfo = Sas4License.getLockedIdentity();
+    const curPhone = (locked && idInfo.phone)
+      ? idInfo.phone
+      : (st.phone && !String(st.phone).includes("@") ? st.phone : "");
+    const curName = (locked && idInfo.name) ? idInfo.name : (st.name || "");
+    const hint = idInfo.stateHint || "";
+    const expStr = st.expiry || idInfo.expiryHint || "";
+
+    // تحديث العنوان والوصف ديناميكياً وفق الحالات السبع
+    const titleEl = document.getElementById("licModalTitle");
+    const sumEl = document.getElementById("licSummary");
+    if (titleEl) {
+      if (st.state === "offline_expired") {
+        titleEl.textContent = "مطلوب تجديد التحقق";
+      } else if (hint === "suspended" && !st.allowed) {
+        titleEl.textContent = "الحساب موقوف مؤقتاً";
+      } else if ((st.state === "expired" && st.licensed) || hint === "paid_expired") {
+        titleEl.textContent = "انتهى اشتراكك — جدّد للمتابعة";
+      } else if ((st.state === "expired" && !st.licensed) || hint === "trial_expired") {
+        titleEl.textContent = "انتهت الفترة التجريبية — فعّل اشتراكك";
+      } else if (st.state === "trial") {
+        titleEl.textContent = "التجربة المجانية مفعّلة";
+      } else if (st.state === "licensed") {
+        titleEl.textContent = "الاشتراك السحابي مفعّل";
+      } else if (locked) {
+        titleEl.textContent = "تفعيل وإدارة الاشتراك السحابي";
+      } else {
+        titleEl.textContent = "مرحباً بك في HARON NET SAS4";
+      }
+    }
+
+    if (sumEl && !st.cloud && locked) {
+      if (hint === "suspended") {
+        sumEl.textContent = "تم إيقاف هذا الاشتراك من قِبل الإدارة. تواصل عبر واتساب للاستفسار.";
+      } else if (hint === "paid_expired") {
+        sumEl.textContent = `انتهت صلاحية اشتراكك${expStr ? " بتاريخ " + expStr : ""}. يمكنك التجديد الفوري بالبطاقة على نفس حسابك أو إدخال مفتاح التجديد.`;
+      } else {
+        sumEl.textContent = `انتهت تجربتك المجانية (30 يوماً)${expStr ? " بتاريخ " + expStr : ""}. اضغط الدفع بالبطاقة للتفعيل الفوري أو أدخل مفتاح الاشتراك.`;
+      }
+    }
+
+    // إخفاء خيار التجربة المجانية تماماً للمستخدم المسجّل/التجريبي مسبقاً، وإظهاره فقط للجديد كلياً
+    const trBtn = document.getElementById("licTrialToggleBtn");
+    const tBox = document.getElementById("cloudTrialBox");
+    if (locked || (st && st.allowed)) {
+      if (trBtn) trBtn.style.display = "none";
+      if (tBox) tBox.style.display = "none";
+    } else {
+      if (trBtn) trBtn.style.display = "block";
+      if (tBox) tBox.style.display = "block";
+    }
+
+    // تعبئة وقفل حقل الرقم والاسم في نافذة التفعيل
+    const phEl = document.getElementById("licPhoneInput");
+    const phLbl = document.getElementById("licPhoneLabel");
+    const nmWrap = document.getElementById("licLockedNameWrap");
+    const nmEl = document.getElementById("licLockedNameInput");
+
+    if (phEl) {
+      if (locked && curPhone) {
+        phEl.value = curPhone;
+        applyLockedStyle(phEl, true);
+        if (phLbl) {
+          phLbl.textContent = "رقم الموبايل المسجّل بالاشتراك (ثابت ومقفول 🔒)";
+          phLbl.style.color = "#38BDF8";
+        }
+      } else {
+        applyLockedStyle(phEl, false);
+        if (phLbl) {
+          phLbl.textContent = "رقم الموبايل (مرتبط بالسحابة)";
+          phLbl.style.color = "";
+        }
+      }
+    }
+
+    if (nmWrap && nmEl) {
+      if (locked && curName) {
+        nmEl.value = curName;
+        nmWrap.style.display = "block";
+      } else {
+        nmWrap.style.display = "none";
+      }
+    }
+
+    window.__haronLockWebPayFields();
+
+    // فحص بصمة الجهاز في السحابة مرة واحدة عند الفتح للمستخدم غير المفعّل (Anti-Reset)
+    if (!_webIdentityProbed && !st.allowed && !locked) {
+      _webIdentityProbed = true;
+      const probe = await Sas4License.probeDeviceIdentity();
+      if (probe && probe.found) {
+        if (probe.restoredDirect) {
+          if (typeof setLicFeedback === "function") setLicFeedback("✅ تم استعادة اشتراكك تلقائياً", "#4ADE80");
+          setTimeout(() => location.reload(), 800);
+        } else {
+          await window.__haronSyncWebIdentityUI(allowClose);
+        }
+      }
+    }
+  };
+
+  if (typeof openLicenseModal === "function") {
+    const __origOpenLicenseModal = openLicenseModal;
+    openLicenseModal = async function (allowClose = true) {
+      await __origOpenLicenseModal(allowClose);
+      await window.__haronSyncWebIdentityUI(allowClose);
+    };
+  }
+
+  // مراقبة أي إعادة رسم لبطاقة الدفع الفوري لتطبيق القفل فوراً دون تأخير
+  if (typeof MutationObserver !== "undefined") {
+    const startObs = () => {
+      const target = document.getElementById("licenseModal") || document.body;
+      if (!target) return;
+      const obs = new MutationObserver(() => {
+        if (document.getElementById("tgPayPhone") || document.getElementById("tgPayName")) {
+          window.__haronLockWebPayFields();
+        }
+      });
+      obs.observe(target, { childList: true, subtree: true });
+    };
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", startObs);
+    } else {
+      startObs();
+    }
+  }
 })();

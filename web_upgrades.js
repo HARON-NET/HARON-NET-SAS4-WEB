@@ -184,7 +184,7 @@
 
       box.innerHTML = `
         <div style="font-size:13.5px;font-weight:800;color:#F8FAFC;margin-bottom:4px">💳 الشراء / التجديد الفوري (بدون عمولة)</div>
-        <div style="font-size:11.5px;color:#94A3B8;margin-bottom:10px">ادفع عبر زين كاش أو سوبر كي أو FIB ليتم التفعيل تلقائياً أو بموافقة فورية عبر البوت.</div>
+        <div style="font-size:11.5px;color:#94A3B8;margin-bottom:10px">ادفع عبر زين كاش أو سوبر كي أو FIB ليتم التفعيل تلقائياً أو بموافقة فورية من الإدارة.</div>
         <label style="font-size:11.5px;color:#94A3B8;display:block;margin-bottom:4px">رقم الموبايل</label>
         <input id="tgPayPhone" type="tel" dir="ltr" value="${escHtml(creds.phone)}" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
         <label style="font-size:11.5px;color:#94A3B8;display:block;margin-bottom:4px">اسم الوكيل (اختياري)</label>
@@ -260,8 +260,11 @@
   window.__haronResetPayOrder = () => { clearInterval(payPollTimer); payOrder = null; payReceiptB64 = ""; renderTgPayBox(); };
 
   window.__haronCreatePayOrder = async () => {
-    const ph = normPhone(document.getElementById("tgPayPhone")?.value || "");
-    const nm = (document.getElementById("tgPayName")?.value || "").trim();
+    const lockedId = (typeof Sas4License !== "undefined" && Sas4License.isIdentityLocked && Sas4License.isIdentityLocked())
+      ? Sas4License.getLockedIdentity()
+      : null;
+    const ph = normPhone((lockedId && lockedId.phone) || document.getElementById("tgPayPhone")?.value || "");
+    const nm = ((lockedId && lockedId.name) || document.getElementById("tgPayName")?.value || "").trim();
     const errEl = document.getElementById("tgPayErr");
     if (ph.length < 9) {
       if (errEl) { errEl.textContent = "أدخل رقم موبايل عراقي صحيح"; errEl.style.display = "block"; }
