@@ -751,7 +751,7 @@ const Sas4License = (() => {
           sessionCode: info.code,
           tgUrl: info.tgUrl,
           phone: info.phone,
-          message: mode === "whatsapp" ? "تم تسجيل طلبك، أرسل رسالة واتساب للتأكيد" : "تم تجهيز رابط التحقق عبر تيليغرام"
+          message: mode === "whatsapp" ? "تم تسجيل طلبك، أرسل رسالة واتساب للتأكيد" : "أرسل كود التأكيد في واتساب للتفعيل الفوري"
         };
       }
       return { ok: false, code: resp.code || "ERROR", message: resp.error || "تعذر بدء التجربة المجانية السحابية" };
@@ -1581,9 +1581,9 @@ function showWebTrialWaitState(info) {
     if (reBtn) reBtn.textContent = "💬 فتح واتساب لإرسال الطلب";
   } else {
     _webTrialOpenUrl = info.tgUrl || "";
-    if (ttl) ttl.textContent = "⏳ بانتظار تأكيد رقمك في بوت @HaronNetPro_Bot";
-    if (sub) sub.textContent = "اضغط «تأكيد رقم هاتفي» داخل بوت تيليغرام ثم ارجع لهذه الصفحة وسيُفتح تلقائياً.";
-    if (reBtn) reBtn.textContent = "✈️ فتح بوت تيليغرام الآن";
+    if (ttl) ttl.textContent = "⏳ بانتظار إرسال كود التأكيد في واتساب...";
+    if (sub) sub.textContent = "اضغط زر الإرسال في واتساب دون تعديل الكود ثم ارجع لهذه الصفحة وسيُفتح تلقائياً.";
+    if (reBtn) reBtn.textContent = "💬 فتح واتساب الآن";
   }
   box.style.display = "block";
 }
@@ -1619,7 +1619,7 @@ async function startWebVerifiedTrial(mode = "telegram") {
   const ph = (document.getElementById("licTrialWaPhone")?.value || document.getElementById("licPhoneInput")?.value || "").trim();
   const btn = document.getElementById(mode === "whatsapp" ? "webWaTrialBtn" : "webTgTrialBtn");
   if (btn) btn.disabled = true;
-  setLicFeedback(mode === "whatsapp" ? "جارٍ تسجيل طلب التجربة عبر واتساب..." : "جارٍ تجهيز رابط التحقق عبر بوت تيليغرام...", "#38BDF8");
+  setLicFeedback(mode === "whatsapp" ? "جارٍ تسجيل طلب التجربة عبر واتساب..." : "جارٍ تجهيز التفعيل عبر واتساب...", "#38BDF8");
 
   const res = await Sas4License.startVerifiedTrial(nm, mode, ph);
   if (btn) btn.disabled = false;
@@ -1631,10 +1631,10 @@ async function startWebVerifiedTrial(mode = "telegram") {
   if (res.ok) {
     const info = { code: res.sessionCode, mode, name: nm, phone: res.phone || ph, tgUrl: res.tgUrl || "" };
     showWebTrialWaitState(info);
-    setLicFeedback(mode === "whatsapp" ? "افتح واتساب وأرسل الرسالة الجاهزة من رقمك الحقيقي." : "تم تجهيز البوت؛ اضغط «تأكيد رقم هاتفي» في تيليغرام ثم ارجع هنا.", "#38BDF8");
+    setLicFeedback(mode === "whatsapp" ? "افتح واتساب وأرسل الرسالة الجاهزة من رقمك الحقيقي." : "افتح واتساب وأرسل الكود الجاهز دون تعديل من رقمك الحقيقي.", "#38BDF8");
     const opened = _webTrialOpenUrl ? window.open(_webTrialOpenUrl, "_blank") : null;
     if (!opened && _webTrialOpenUrl) {
-      setLicFeedback("اضغط على زر الفتح الأزرق أعلاه للانتقال إلى " + (mode === "whatsapp" ? "واتساب" : "تيليغرام"), "#FBBF24");
+      setLicFeedback("اضغط على زر الفتح الأزرق أعلاه للانتقال إلى " + "واتساب", "#FBBF24");
     }
   } else {
     setLicFeedback(res.message || "تعذر بدء التجربة المجانية", "#FCA5A5");
@@ -1667,7 +1667,7 @@ async function pollWebTrialNow(silentWaiting = false) {
 }
 
 async function submitCloudTrial() {
-  return startWebVerifiedTrial("telegram");
+  return window.startWebWhatsappAutoTrial ? window.startWebWhatsappAutoTrial() : startWebVerifiedTrial("whatsapp");
 }
 
 function toggleWaylPayBox() {
@@ -2033,7 +2033,7 @@ window.submitWebManualRef = submitWebManualRef;
       <div style="font-size:12.5px;color:#CBD5E1;line-height:1.6;margin-bottom:12px">${reasonMsg || "يرجى تأكيد رقم هاتفك العراقي الحقيقي للمتابعة مع الحفاظ على كامل أيامك المتبقية ومفتاح اشتراكك."}</div>
       <div id="rvStatusMsg" class="status" style="display:none;margin-bottom:10px"></div>
       <button id="rvWaBtn" type="button" class="btn" style="background:#10B981;color:#042016;margin-bottom:8px">💬 تأكيد رقمي عبر واتساب (بدون VPN)</button>
-      <button id="rvTgBtn" type="button" class="btn btn-ghost" style="border-color:#38BDF866;color:#38BDF8;margin-bottom:8px">✈️ تأكيد رقمي عبر بوت تيليغرام</button>
+      <button id="rvTgBtn" type="button" class="btn btn-ghost" style="display:none">تأكيد عبر واتساب</button>
       <button id="rvPollBtn" type="button" class="btn btn-sm btn-amber" style="display:none;width:100%" >🔄 فحص التوثيق الآن</button>
     </div>`;
     m.style.display = "flex";
