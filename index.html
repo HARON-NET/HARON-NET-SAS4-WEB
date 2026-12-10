@@ -161,7 +161,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
-  <link rel="stylesheet" href="./web_responsive.css?v=20261210r">
+  <link rel="stylesheet" href="./web_responsive.css?v=20261211p">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -384,10 +384,21 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
         <div id="elDashChrome" style="display:none;margin-bottom:10px"></div>
 
-        <!-- شريط إضافة مشترك جديد الزمردي -->
-        <div class="bento-add-bar" onclick="haronWebOpenAddSub()">
-          <span>إضافة مشترك جديد</span>
-          <span style="font-size:22px;line-height:1">+</span>
+        <!-- بطاقة تطبيق المشتركين (HARON NET) — مطابقة 100% للرئيسية في التطبيق -->
+        <div id="bentoSubAppCard" class="bento-subapp-card" onclick="openWebSubAppModal()">
+          <div class="bento-subapp-top">
+            <div class="bento-subapp-icon">📱</div>
+            <div class="bento-subapp-info">
+              <div class="bento-subapp-title">تطبيق المشتركين (HARON NET)</div>
+              <div class="bento-subapp-sub">مشاركة الرابط المباشر · مزامنة · تبليغات</div>
+            </div>
+            <span class="bento-subapp-btn">إدارة ✦</span>
+          </div>
+          <div class="bento-subapp-foot">
+            <span class="bento-subapp-lbl">كود الشبكة:</span>
+            <b id="webSubAppCode" class="bento-subapp-code" dir="ltr">غير مفعّل</b>
+            <span id="webSubAppCount" class="bento-subapp-pill">● 0 مشترك</span>
+          </div>
         </div>
 
         <!-- بطاقة الديون (غير واصل) الذهبية -->
@@ -413,6 +424,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <button type="button" class="bento-fchip" data-flt="expired" onclick="haronSubsChipFilter('expired')">منتهي</button>
           <button type="button" class="bento-fchip" data-flt="expiring" onclick="haronSubsChipFilter('expiring')">قرب الانتهاء</button>
           <button type="button" class="bento-fchip" data-flt="debts" onclick="haronSubsChipFilter('debts')">💳 الديون</button>
+          <button id="webSubsAddChip" type="button" class="bento-fchip" style="border-color:rgba(52,211,153,.45);color:var(--m-green,#34D399)" onclick="haronWebOpenAddSub()">+ إضافة مشترك</button>
         </div>
         <div id="ftthZonesMount"></div>
         <div id="haronFatBarMount"></div>
@@ -709,7 +721,7 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261207c"></script>
-  <script src="./web_tools_parity.js?v=20261210a"></script>
+  <script src="./web_tools_parity.js?v=20261211p"></script>
   <script src="./web_responsive.js?v=20261210r"></script>
 </body>
 </html>

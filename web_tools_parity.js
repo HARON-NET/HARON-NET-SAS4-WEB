@@ -1247,3 +1247,418 @@
   });
   setTimeout(hookLifecycle, 200);
 })();
+
+
+// === HARON_WEB_SUB_BRIDGE_START ===
+(function () {
+  const WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
+  const NOTICE_EP = "/api/sub/agent/notice";
+  const SUB_APK_URL = "https://github.com/HARON-NET/HARON-NET/releases/latest/download/HARON_NET.apk";
+  const SUB_SITE_URL = "https://haron-net.github.io/";
+  const K_CODE = "haron_sub_agent_code";
+  const K_SEC = "haron_sub_sync_secret";
+  const K_CNT = "haron_sub_last_count";
+  const K_TS = "haron_sub_last_sync_ts";
+  const K_NET = "haron_sub_net_name";
+  const K_WA = "haron_sub_wa_phone";
+  const K_CALL = "haron_sub_call_phone";
+  const K_AUTO = "haron_sub_auto_sync";
+
+  let _autoSyncBusy = false;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function showToast(msg) {
+    if (typeof window.elToast === "function") return window.elToast(msg);
+    let el = document.getElementById("haronParityToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "haronParityToast";
+      el.style.cssText =
+        "position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:9999;" +
+        "background:var(--m-card,#0F172A);color:var(--m-text,#F8FAFC);border:1px solid var(--m-sky,#38BDF8);" +
+        "padding:9px 16px;border-radius:13px;font-size:13px;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.45);" +
+        "transition:opacity .2s;max-width:92vw;text-align:center;";
+      document.body.appendChild(el);
+    }
+    el.textContent = String(msg || "");
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 2800);
+  }
+
+  function copyTxt(val, msg = "تم النسخ ✓") {
+    const s = String(val || "").trim();
+    if (!s) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).then(() => showToast(msg)).catch(() => showToast(msg));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = s;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      showToast(msg);
+    }
+  }
+
+  function fmtUptime(sec) {
+    const s = Math.max(0, Number(sec || 0));
+    if (!s) return "";
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+  }
+
+  function buildUsersArray(subs) {
+    if (!Array.isArray(subs)) return [];
+    const out = [];
+    for (const u of subs) {
+      const uname = String(u.username || "").trim();
+      if (!uname) continue;
+      out.push({
+        u: uname,
+        n: String(u.fullName || uname).trim(),
+        p: String(u.profile || u.profileName || "").trim(),
+        exp: String(u.expiration || "").trim(),
+        d: Number(u.days ?? u.remainingDays ?? 0),
+        on: Boolean(u.isOnline),
+        act: Boolean(u.isActive !== undefined ? u.isActive : (Number(u.days || 0) > 0)),
+        ip: String(u.ip || u.ipAddress || "").trim(),
+        up: fmtUptime(u.uptime || u.uptimeSec || 0),
+        debt: Number(u.loan || u.loanBalance || 0),
+        price: String(u.balance || u.price || "").trim(),
+        ph: String(u.phone || u.mobile || "").trim()
+      });
+    }
+    return out;
+  }
+
+  async function resolveCloudIdentity() {
+    const ls = window.localStorage;
+    let phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
+    let deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    try {
+      if (window.Sas4License) {
+        if (typeof window.Sas4License.getSavedCloudInfo === "function") {
+          const ci = await window.Sas4License.getSavedCloudInfo();
+          if (ci && ci.phone && !phone) phone = String(ci.phone).trim();
+        }
+        if (typeof window.Sas4License.getStatus === "function") {
+          const st = await Promise.resolve(window.Sas4License.getStatus());
+          if (st) {
+            if (st.phone && !phone) phone = String(st.phone).trim();
+            if (st.device && !deviceId) deviceId = String(st.device).trim();
+          }
+        }
+        if (!deviceId && typeof window.Sas4License.deviceCode === "function") {
+          deviceId = String(await window.Sas4License.deviceCode() || "").trim();
+        }
+      }
+    } catch (_) {}
+    return { phone, deviceId };
+  }
+
+  function paintSubCardSummary() {
+    const codeEl = document.getElementById("webSubAppCode");
+    const cntEl = document.getElementById("webSubAppCount");
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const savedCnt = parseInt(localStorage.getItem(K_CNT) || "0", 10) || 0;
+    const displayCnt = subs.length > 0 ? subs.length : savedCnt;
+    if (codeEl) codeEl.textContent = code || "اضغط للتفعيل";
+    if (cntEl) cntEl.textContent = `● ${displayCnt} مشترك`;
+  }
+  window.paintWebSubAppCard = paintSubCardSummary;
+
+  async function autoSyncIfEnabled() {
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    if (!subs.length) return;
+    if (localStorage.getItem(K_AUTO) === "0") return;
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    if (!code) return;
+    const lastTs = parseInt(localStorage.getItem(K_TS) || "0", 10) || 0;
+    if (Date.now() - lastTs < 300000) return;
+    if (_autoSyncBusy) return;
+    _autoSyncBusy = true;
+    try {
+      const id = await resolveCloudIdentity();
+      if (!id.phone) return;
+      const res = await fetch(WORKER + "/api/sub/agent/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          users: buildUsersArray(subs)
+        })
+      }).then((r) => r.json()).catch(() => ({}));
+      if (res && res.ok) {
+        if (res.agentCode) localStorage.setItem(K_CODE, String(res.agentCode));
+        if (res.syncSecret) localStorage.setItem(K_SEC, String(res.syncSecret));
+        localStorage.setItem(K_CNT, String(res.syncedCount ?? subs.length));
+        localStorage.setItem(K_TS, String(Date.now()));
+        paintSubCardSummary();
+      }
+    } catch (_) {
+    } finally {
+      _autoSyncBusy = false;
+    }
+  }
+
+  function openSheet(title, sub, bodyHtml) {
+    if (typeof window.elOpenSheet === "function") {
+      window.elOpenSheet(title, sub, bodyHtml);
+      return;
+    }
+    let m = document.getElementById("haronParityModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "haronParityModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "88";
+      m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `<div class="card" style="width:100%;max-width:520px;max-height:90vh;display:flex;flex-direction:column;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid var(--m-divider,#1E293B);padding-bottom:8px">
+        <div><b style="font-size:15.5px">${esc(title)}</b>${sub ? `<div style="font-size:11.5px;color:var(--m-muted)">${esc(sub)}</div>` : ""}</div>
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto" onclick="document.getElementById('haronParityModal').style.display='none'">إغلاق</button>
+      </div>
+      <div style="overflow-y:auto;flex:1">${bodyHtml}</div>
+    </div>`;
+    m.style.display = "flex";
+  }
+
+  window.openWebSubAppModal = function () {
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const savedCnt = parseInt(localStorage.getItem(K_CNT) || "0", 10) || 0;
+    const netName = localStorage.getItem(K_NET) || localStorage.getItem("web_company_name") || "";
+    const waPh = localStorage.getItem(K_WA) || "";
+    const callPh = localStorage.getItem(K_CALL) || "";
+    const autoOn = localStorage.getItem(K_AUTO) !== "0";
+
+    openSheet("📱 تطبيق المشتركين (HARON NET)", "مشاركة الرابط المباشر · مزامنة المشتركين · تبليغات", `
+      <div class="box" style="background:linear-gradient(135deg,#23194D,#13254A,#0B3045)!important;border-color:#7C6AF6!important;color:#fff!important">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:12px;color:#CBD5E1">كود شبكتك للمشتركين:</span>
+          <span style="font-size:11.5px;color:#4ADE80;font-weight:800">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: ${subs.length}</span>
+        </div>
+        <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:11px;border-radius:13px;background:rgba(8,13,24,.65);border:1px solid rgba(96,165,250,.45);font-size:18px;font-weight:900;letter-spacing:2px;color:#60A5FA;margin-bottom:10px">
+          ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">💬 مشاركة عبر واتساب</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:rgba(96,165,250,.45);color:#93C5FD" onclick="window.__wSubCopyApk()">📋 نسخ رابط التطبيق</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <b style="font-size:13.5px;display:block;margin-bottom:8px">⚙ بيانات الشبكة والمزامنة السحابية</b>
+        <label>اسم الشبكة / البرج (يظهر للمشترك)</label>
+        <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <label>رقم واتساب الدعم</label>
+            <input id="wSubWaInp" type="tel" dir="ltr" value="${esc(waPh)}" placeholder="077XXXXXXXX">
+          </div>
+          <div>
+            <label>رقم الاتصال المباشر</label>
+            <input id="wSubCallInp" type="tel" dir="ltr" value="${esc(callPh)}" placeholder="077XXXXXXXX">
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
+          <input id="wSubAutoChk" type="checkbox" ${autoOn ? "checked" : ""} onchange="localStorage.setItem('${K_AUTO}', this.checked ? '1' : '0')" style="width:auto;margin:0">
+          <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
+        </label>
+        <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
+        <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">🔄 مزامنة المشتركين الآن (${subs.length})</button>
+      </div>
+
+      <div class="box" style="margin-bottom:0">
+        <b style="font-size:13.5px;display:block;margin-bottom:8px">📢 إرسال تبليغ للمشتركين</b>
+        <label>عنوان التبليغ</label>
+        <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
+        <label>نص التبليغ</label>
+        <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
+        <label>المستهدف (اتركه all للجميع أو اكتب اسم مستخدم محدد)</label>
+        <input id="wSubNotTarget" type="text" dir="ltr" value="all" placeholder="all">
+        <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
+        <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">📤 إرسال التبليغ</button>
+      </div>
+    `);
+  };
+
+  window.__wSubCopyCode = function () {
+    const c = (localStorage.getItem(K_CODE) || "").trim();
+    if (!c) return showToast("اضغط «مزامنة المشتركين الآن» أولاً لتوليد كود الشبكة");
+    copyTxt(c, "تم نسخ كود الشبكة: " + c);
+  };
+
+  window.__wSubCopyApk = function () {
+    copyTxt(SUB_APK_URL, "تم نسخ رابط تحميل تطبيق المشتركين ✓");
+  };
+
+  window.__wSubShareWa = function () {
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    const net = (document.getElementById("wSubNetInp")?.value || localStorage.getItem(K_NET) || "شبكتنا").trim();
+    const lines = [
+      `🌐 تطبيق المشتركين (${net})`,
+      "تابع حالة اشتراكك والأيام المتبقية والتنبيهات مباشرةً من هاتفك:",
+      "",
+      code ? `🔑 كود الشبكة: ${code}` : "",
+      `⬇ رابط التحميل المباشر (Android):`,
+      SUB_APK_URL,
+      `🌍 الموقع الرسمي: ${SUB_SITE_URL}`
+    ].filter(Boolean).join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, "_blank", "noopener");
+  };
+
+  window.__wSubDoSync = async function () {
+    const btn = document.getElementById("wSubSyncBtn");
+    const st = document.getElementById("wSubSyncStatus");
+    const nm = String(document.getElementById("wSubNetInp")?.value || "").trim();
+    const wa = String(document.getElementById("wSubWaInp")?.value || "").trim();
+    const cp = String(document.getElementById("wSubCallInp")?.value || "").trim();
+    localStorage.setItem(K_NET, nm);
+    localStorage.setItem(K_WA, wa);
+    localStorage.setItem(K_CALL, cp);
+
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const id = await resolveCloudIdentity();
+    if (!id.phone) {
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = "❌ فعّل الاشتراك السحابي أولاً لتوليد كود الشبكة"; }
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري المزامنة..."; }
+    if (st) { st.style.display = "block"; st.style.color = "var(--m-sky)"; st.textContent = "⏳ جاري رفع المشتركين إلى سحابة HARON NET..."; }
+
+    try {
+      const r = await fetch(WORKER + "/api/sub/agent/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          networkName: nm,
+          whatsappPhone: wa,
+          callPhone: cp,
+          users: buildUsersArray(subs)
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (res && res.ok) {
+        const code = String(res.agentCode || localStorage.getItem(K_CODE) || "").trim();
+        const cnt = Number(res.syncedCount ?? subs.length);
+        if (code) localStorage.setItem(K_CODE, code);
+        if (res.syncSecret) localStorage.setItem(K_SEC, String(res.syncSecret));
+        localStorage.setItem(K_CNT, String(cnt));
+        localStorage.setItem(K_TS, String(Date.now()));
+        const pill = document.getElementById("wSubCodePill");
+        const cEl = document.getElementById("wSubCloudCnt");
+        if (pill && code) pill.textContent = `${code}  •  اضغط للنسخ`;
+        if (cEl) cEl.textContent = String(cnt);
+        if (st) { st.style.color = "var(--m-green)"; st.textContent = `✅ تمت مزامنة ${cnt} مشترك بنجاح!`; }
+        paintSubCardSummary();
+        showToast("تمت المزامنة بنجاح ✓");
+      } else {
+        throw new Error((res && res.error) || "فشلت المزامنة");
+      }
+    } catch (e) {
+      if (st) { st.style.color = "var(--m-red)"; st.textContent = "❌ " + (e.message || e); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = `🔄 مزامنة المشتركين الآن (${subs.length})`; }
+    }
+  };
+
+  window.__wSubSendNotice = async function () {
+    const title = String(document.getElementById("wSubNotTitle")?.value || "").trim();
+    const body = String(document.getElementById("wSubNotBody")?.value || "").trim();
+    const target = String(document.getElementById("wSubNotTarget")?.value || "all").trim() || "all";
+    const btn = document.getElementById("wSubNotBtn");
+    const st = document.getElementById("wSubNotStatus");
+    if (!title && !body) return showToast("اكتب عنوان أو نص التبليغ");
+
+    const id = await resolveCloudIdentity();
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    if (!id.phone || !code) {
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-amber)"; st.textContent = "⚠️ اضغط «مزامنة المشتركين الآن» أولاً قبل إرسال التبليغات"; }
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري الإرسال..."; }
+    try {
+      const r = await fetch(WORKER + NOTICE_EP, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          agentCode: code,
+          title,
+          body,
+          target
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (res && res.ok) {
+        if (st) { st.style.display = "block"; st.style.color = "var(--m-green)"; st.textContent = "✅ تم إرسال التبليغ للمشتركين بنجاح!"; }
+        document.getElementById("wSubNotTitle").value = "";
+        document.getElementById("wSubNotBody").value = "";
+        showToast("تم إرسال التبليغ بنجاح ✓");
+      } else {
+        throw new Error((res && res.error) || "تعذر إرسال التبليغ");
+      }
+    } catch (e) {
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = "❌ " + (e.message || e); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "📤 إرسال التبليغ"; }
+    }
+  };
+
+  function hookSubBridge() {
+    paintSubCardSummary();
+    ["loadSubs", "renderList", "elLoadSubs", "ftthLoadSubs"].forEach((fn) => {
+      if (typeof window[fn] === "function" && !window[fn].__subBridgeWrapped) {
+        const orig = window[fn];
+        const wrapped = function (...args) {
+          const out = orig.apply(this, args);
+          if (out && typeof out.then === "function") {
+            return out.then((res) => {
+              paintSubCardSummary();
+              if (fn !== "renderList") autoSyncIfEnabled();
+              return res;
+            });
+          }
+          paintSubCardSummary();
+          return out;
+        };
+        wrapped.__subBridgeWrapped = true;
+        window[fn] = wrapped;
+      }
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    hookSubBridge();
+    setTimeout(hookSubBridge, 500);
+    setTimeout(paintSubCardSummary, 1400);
+  });
+  setTimeout(hookSubBridge, 250);
+})();
+// === HARON_WEB_SUB_BRIDGE_END ===
