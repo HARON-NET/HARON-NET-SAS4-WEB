@@ -703,7 +703,7 @@ const Sas4License = (() => {
     const name = String(rawName || "").trim();
     const phone = normalizePhone(rawPhone);
     if (name.length < 2) return { ok: false, message: "اكتب اسمك أو اسم البرج / الشبكة" };
-    if (mode === "whatsapp" && !/^07[3-9]\d{8}$/.test(phone)) {
+    if (mode === "whatsapp" && phone && !/^07[3-9]\d{8}$/.test(phone)) {
       return { ok: false, message: "أدخل رقم موبايل عراقي صحيح (مثال: 07701234567)" };
     }
     try {

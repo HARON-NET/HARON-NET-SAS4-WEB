@@ -1662,3 +1662,108 @@
   setTimeout(hookSubBridge, 250);
 })();
 // === HARON_WEB_SUB_BRIDGE_END ===
+
+
+// === HARON_ONBOARDING_STEP_CTRL_START ===
+(function () {
+  function setStep(step) {
+    const modal = document.getElementById("licenseModal");
+    if (!modal) return;
+    const mode = step === "activate" ? "activate" : "trial";
+    modal.setAttribute("data-step", mode);
+
+    const titleEl = document.getElementById("licModalTitle");
+    const subEl = document.getElementById("licOnbSub");
+    const phoneWrap = document.getElementById("licPhoneFieldWrap");
+    const phoneLbl = document.getElementById("licPhoneLabel");
+    const phoneInp = document.getElementById("licPhoneInput");
+    const fbEl = document.getElementById("licFeedback");
+    const slotTrial = document.getElementById("licPhoneSlotTrial");
+    const slotAct = document.getElementById("licPhoneSlotActivate");
+    const fbTrial = document.getElementById("licFeedbackSlotTrial");
+    const fbAct = document.getElementById("licFeedbackSlotActivate");
+    const sumEl = document.getElementById("licSummary");
+    const trialToggle = document.getElementById("licTrialToggleBtn");
+
+    if (trialToggle) trialToggle.textContent = "لدي مفتاح اشتراك مسبقاً";
+
+    if (mode === "trial") {
+      if (titleEl) titleEl.textContent = "مرحباً بك في HARON NET SAS4";
+      if (subEl) subEl.textContent = "احصل على شهر مجاني كامل (30 يوم · جهاز واحد) يتفعّل تلقائياً وفوراً عبر واتساب بدون VPN.";
+      if (phoneWrap && slotTrial && phoneWrap.parentElement !== slotTrial) slotTrial.appendChild(phoneWrap);
+      if (fbEl && fbTrial && fbEl.parentElement !== fbTrial) fbTrial.appendChild(fbEl);
+      if (phoneLbl) phoneLbl.textContent = "رقم الموبايل العراقي (مهم إذا رقمك مخفي في واتساب)";
+      if (phoneInp) phoneInp.placeholder = "07701234567 (اختياري)";
+      if (sumEl) sumEl.classList.remove("show");
+    } else {
+      if (titleEl) titleEl.textContent = "تفعيل اشتراك مسبق";
+      if (subEl) subEl.textContent = "أدخل رقم موبايلك ومفتاح الاشتراك الحصري لتفعيل حسابك على هذا الجهاز، أو اشترك بالبطاقة فوراً.";
+      if (phoneWrap && slotAct && phoneWrap.parentElement !== slotAct) slotAct.appendChild(phoneWrap);
+      if (fbEl && fbAct && fbEl.parentElement !== fbAct) fbAct.appendChild(fbEl);
+      if (phoneLbl) phoneLbl.textContent = "رقم الموبايل المسجّل بالاشتراك";
+      if (phoneInp) phoneInp.placeholder = "07701234567";
+      if (sumEl) {
+        const txt = (sumEl.textContent || "").trim();
+        const showSum = Boolean(txt && /(فعّال|نشط|ينتهي|متبقي|تجريبي)/i.test(txt) && window.licAllowClose);
+        sumEl.classList.toggle("show", showSum);
+      }
+    }
+  }
+
+  window.setWebOnboardingStep = setStep;
+
+  // تحويل toggleCloudTrialBox القديم ليبدّل بسلاسة إلى شاشة التجربة
+  window.toggleCloudTrialBox = function () {
+    const modal = document.getElementById("licenseModal");
+    const cur = modal ? modal.getAttribute("data-step") : "trial";
+    setStep(cur === "trial" ? "activate" : "trial");
+  };
+
+  function resolveInitialStep() {
+    const keyVal = String(document.getElementById("licKeyInput")?.value || "").trim();
+    const sumTxt = String(document.getElementById("licSummary")?.textContent || "");
+    const waitBox = document.getElementById("webTrialWaitBox");
+    if (waitBox && getComputedStyle(waitBox).display !== "none") return "trial";
+    if (window.licAllowClose && (keyVal.length >= 6 || /(اشتراكك|نشط|فعّال|متبقي)/i.test(sumTxt))) {
+      return "activate";
+    }
+    if (!window.licAllowClose && /(انتهت|موقوف|استهلك)/i.test(sumTxt)) {
+      return "activate";
+    }
+    return "trial";
+  }
+
+  function hookOpenLicenseModal() {
+    if (typeof window.openLicenseModal === "function" && !window.openLicenseModal.__onbWrapped) {
+      const orig = window.openLicenseModal;
+      const wrapped = async function (...args) {
+        const out = await orig.apply(this, args);
+        setTimeout(() => setStep(resolveInitialStep()), 60);
+        setTimeout(() => setStep(resolveInitialStep()), 260);
+        return out;
+      };
+      wrapped.__onbWrapped = true;
+      window.openLicenseModal = wrapped;
+    }
+    const modal = document.getElementById("licenseModal");
+    if (modal && !modal.__onbObs) {
+      modal.__onbObs = new MutationObserver(() => {
+        if (getComputedStyle(modal).display !== "none") {
+          setTimeout(() => {
+            const cur = modal.getAttribute("data-step") || resolveInitialStep();
+            setStep(cur);
+          }, 40);
+        }
+      });
+      modal.__onbObs.observe(modal, { attributes: true, attributeFilter: ["style"] });
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    hookOpenLicenseModal();
+    setTimeout(hookOpenLicenseModal, 500);
+    setTimeout(() => setStep(resolveInitialStep()), 300);
+  });
+  setTimeout(hookOpenLicenseModal, 200);
+})();
+// === HARON_ONBOARDING_STEP_CTRL_END ===

@@ -654,3 +654,194 @@
   }
 }
 /* === HARON_SUBAPP_PARITY_END === */
+
+
+/* === HARON_ONBOARDING_PARITY_START === */
+/* شاشتا البداية والتفعيل — تطابق بصري 100% مع تطبيق Android */
+#licenseModal.haron-onb-modal {
+  background: rgba(5, 9, 15, 0.84) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 16px !important;
+}
+#licenseModal .haron-onb-card {
+  width: 100% !important;
+  max-width: 420px !important;
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
+  background: #0F1724 !important;
+  border: 1px solid #1E2C42 !important;
+  border-radius: 24px !important;
+  padding: 22px 18px 20px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+}
+:root[data-theme="light"] #licenseModal .haron-onb-card {
+  background: #FFFFFF !important;
+  border-color: #DCE4F0 !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16) !important;
+}
+.haron-onb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.haron-onb-title {
+  display: block;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  color: var(--m-text, #F8FAFC) !important;
+  line-height: 1.35;
+}
+.haron-onb-sub {
+  font-size: 13px;
+  color: var(--m-muted, #94A3B8);
+  line-height: 1.65;
+  margin-top: 6px;
+}
+.haron-onb-x {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  flex-shrink: 0;
+  font-size: 14px !important;
+}
+.haron-onb-summary {
+  display: none;
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--m-field, #172132);
+  border: 1px solid var(--m-border, #25344B);
+  color: var(--m-text-sub, #CBD5E1);
+  margin-bottom: 14px;
+}
+.haron-onb-summary.show {
+  display: block;
+}
+.haron-onb-flat {
+  display: block !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.haron-onb-lbl {
+  display: block;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--m-muted, #94A3B8) !important;
+  margin: 0 0 7px !important;
+}
+.haron-onb-inp {
+  width: 100% !important;
+  background: #1A2434 !important;
+  border: 1px solid #2A384E !important;
+  border-radius: 15px !important;
+  padding: 13px 14px !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #F8FAFC !important;
+  margin-bottom: 14px !important;
+  text-align: right;
+}
+:root[data-theme="light"] .haron-onb-inp {
+  background: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+.haron-onb-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  resize: none;
+  min-height: 49px;
+  letter-spacing: 0.6px;
+}
+.haron-onb-btn-green {
+  background: #24D17E !important;
+  color: #041D12 !important;
+  border: none !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  margin-top: 6px !important;
+  margin-bottom: 10px !important;
+  box-shadow: 0 8px 22px rgba(36, 209, 126, 0.22);
+}
+.haron-onb-btn-sky {
+  background: #4CC8FF !important;
+  color: #041826 !important;
+  border: none !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  margin-top: 4px !important;
+  margin-bottom: 10px !important;
+  box-shadow: 0 8px 22px rgba(76, 200, 255, 0.22);
+}
+.haron-onb-btn-mint {
+  background: #40E092 !important;
+  color: #041D12 !important;
+  border: none !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  margin-bottom: 10px !important;
+}
+.haron-onb-btn-dark {
+  background: #172133 !important;
+  color: #F1F5F9 !important;
+  border: 1px solid #26354C !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  margin-bottom: 10px !important;
+}
+:root[data-theme="light"] .haron-onb-btn-dark {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+.haron-onb-btn-ret {
+  background: #0F2B23 !important;
+  color: #5CE4A0 !important;
+  border: 1px solid #1E5D47 !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  margin-bottom: 6px !important;
+}
+:root[data-theme="light"] .haron-onb-btn-ret {
+  background: #ECFDF5 !important;
+  color: #15803D !important;
+  border-color: #86EFAC !important;
+}
+.haron-onb-dev-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--m-muted, #64748B);
+  cursor: pointer;
+}
+.haron-onb-dev-row b {
+  font-family: ui-monospace, monospace !important;
+  color: var(--m-sky, #38BDF8);
+  letter-spacing: 1px;
+}
+
+/* إظهار شاشة واحدة فقط حسب الوضع النشط */
+#licenseModal[data-step="trial"] #licStepTrialWrap { display: block !important; }
+#licenseModal[data-step="trial"] #licStepActivateWrap { display: none !important; }
+#licenseModal[data-step="activate"] #licStepTrialWrap { display: none !important; }
+#licenseModal[data-step="activate"] #licStepActivateWrap { display: block !important; }
+/* === HARON_ONBOARDING_PARITY_END === */
