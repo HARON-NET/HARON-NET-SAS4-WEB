@@ -1,0 +1,511 @@
+/* HARON NET PRO WEB — Adaptive Multi-Screen Engine (iPad · Windows · macOS · 2K/4K) */
+
+/* عناصر سطح المكتب مخفية افتراضياً على الهاتف والآيباد */
+.haron-desk-brand,
+.haron-desk-foot,
+.haron-nav-kbd,
+.haron-density-btn {
+  display: none;
+}
+
+.bento-home-grid {
+  display: block;
+}
+
+/* شريط تمرير عصري متناسق لـ Windows و macOS */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.5);
+  }
+  .sub-card:hover,
+  .bento-stat-card:hover,
+  .bento-hero-card:hover,
+  #bentoWaHomeCard:hover,
+  #debtCard.bento-debt-card:hover {
+    border-color: rgba(56, 189, 248, 0.45) !important;
+    transform: translateY(-2px);
+  }
+  .bento-add-bar:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+}
+
+/* ============================================================================
+   1. الآيباد والتابلت (768px فأكثر)
+   ============================================================================ */
+@media (min-width: 768px) {
+  .wrap {
+    max-width: 980px !important;
+    padding: 14px 22px 28px !important;
+  }
+
+  /* شاشة تسجيل الدخول المتكيفة */
+  .bento-login-shell {
+    max-width: 760px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+  }
+  .bento-login-card {
+    padding: 24px 26px !important;
+  }
+  .bento-isp-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  /* الشريط العلوي */
+  .bento-topbar {
+    padding: 8px 4px 16px !important;
+  }
+  .bento-brand-title {
+    font-size: 18px !important;
+  }
+
+  /* شبكة الرئيسية الذكية (10 أعمدة لصف إحصائيات موحّد من 5 بطاقات متساوية تماماً) */
+  .bento-home-grid {
+    display: grid !important;
+    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: stretch !important;
+  }
+  .bento-home-grid > * {
+    margin-bottom: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .bento-home-grid > .bento-hero-card {
+    grid-column: span 5;
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .bento-home-grid > #bentoSas4ToolsCard,
+  .bento-home-grid > #bentoEarthlinkToolsCard {
+    grid-column: span 5;
+    order: 2;
+  }
+  .bento-home-grid > .bento-stats-3 {
+    grid-column: span 6;
+    order: 3;
+    height: 100%;
+  }
+  .bento-home-grid > .bento-stats-2 {
+    grid-column: span 4;
+    order: 4;
+    height: 100%;
+  }
+  .bento-stats-3 > .bento-stat-card,
+  .bento-stats-2 > .bento-stat-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 8px 16px !important;
+  }
+  .bento-stat-card b {
+    font-size: clamp(26px, 2.8vw, 34px) !important;
+  }
+  .bento-home-grid > #ftthDashChrome,
+  .bento-home-grid > #elDashChrome {
+    grid-column: span 10;
+    order: 5;
+  }
+  .bento-home-grid > #bentoWaHomeCard {
+    grid-column: span 5;
+    order: 6;
+  }
+  .bento-home-grid > #debtCard {
+    grid-column: span 5;
+    order: 7;
+  }
+  .bento-home-grid > .bento-add-bar {
+    grid-column: span 10;
+    order: 8;
+  }
+
+  /* تكيّف تلقائي لوضع FTTH (لا توجد بطاقة أدوات SAS4/EL في الصف الأول فتصعد بطاقة واتساب بجانب الرصيد) */
+  :root[data-portal="ftth"] .bento-home-grid > .bento-hero-card {
+    grid-column: span 6;
+    order: 1;
+  }
+  :root[data-portal="ftth"] .bento-home-grid > #bentoWaHomeCard {
+    grid-column: span 4;
+    order: 2;
+    align-self: stretch;
+  }
+  :root[data-portal="ftth"] .bento-home-grid > #debtCard {
+    grid-column: span 6;
+    order: 6;
+  }
+  :root[data-portal="ftth"] .bento-home-grid > .bento-add-bar {
+    grid-column: span 4;
+    order: 7;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ftth-tiles-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  /* شبكة المشتركين: عمودان تلقائياً على الآيباد */
+  #subsList {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: start !important;
+  }
+  #subsList > * {
+    margin-bottom: 0 !important;
+  }
+  #subsList > :not(.sub-card) {
+    grid-column: 1 / -1 !important;
+  }
+  body.haron-subs-list #subsList {
+    grid-template-columns: 1fr !important;
+  }
+
+  .haron-density-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  /* تفاصيل المشترك: شبكة Bento من عمودين */
+  #detTabBody {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: start !important;
+  }
+  #detTabBody > * {
+    margin-bottom: 0 !important;
+  }
+  #detTabBody > .card:first-child {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* تبويب الصفحات المحفوظة */
+  #bentoPagesHost {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  #bentoPagesHost > .card:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* مساحة المساعد الذكي AI */
+  .bento-ai-chat-box {
+    max-width: 820px;
+    margin: 0 auto;
+  }
+  .bento-ai-msgs {
+    min-height: 360px !important;
+    max-height: calc(100dvh - 340px) !important;
+  }
+
+  /* شريط التنقل العائم على الآيباد */
+  #haronBottomNav {
+    max-width: 520px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* توسيع النوافذ المنبثقة للآيباد وسطح المكتب */
+  .modal-bg > .card {
+    max-width: 620px !important;
+    padding: 18px 20px !important;
+  }
+  #ftthModal > .card,
+  #haronParityModal > .card {
+    max-width: 680px !important;
+  }
+}
+
+/* ============================================================================
+   2. سطح المكتب — Windows & macOS (1080px فأكثر)
+   ============================================================================ */
+@media (min-width: 1080px) {
+  .wrap {
+    max-width: 1440px !important;
+    padding: 18px 30px 36px !important;
+  }
+
+  /* إفساح مجال للشريط الجانبي الأيمن فقط عند فتح لوحة التحكم أو تفاصيل المشترك */
+  body.haron-desktop-app .wrap {
+    padding-right: 266px !important;
+  }
+  body.haron-desktop-app #appView {
+    padding-bottom: 34px !important;
+  }
+
+  /* تحويل الشريط السفلي إلى قائمة جانبية زجاجية احترافية (RTL Right Sidebar) */
+  #haronBottomNav {
+    position: fixed !important;
+    top: 16px !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    left: auto !important;
+    transform: none !important;
+    width: 234px !important;
+    max-width: 234px !important;
+    height: auto !important;
+    border-radius: 26px !important;
+    padding: 16px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 14px !important;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34) !important;
+  }
+  :root[data-theme="light"] #haronBottomNav {
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.09) !important;
+  }
+  #haronBottomNavPill {
+    display: none !important;
+  }
+
+  .haron-desk-brand {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 14px;
+    border-bottom: 1px solid var(--m-divider, rgba(148, 163, 184, 0.14));
+  }
+  .haron-desk-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #0EA5E9, #2DD4BF);
+    color: #04131D;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 17px;
+    flex-shrink: 0;
+    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.28);
+  }
+  .haron-desk-title {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: var(--m-text);
+    line-height: 1.2;
+  }
+  .haron-desk-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--m-sky);
+    margin-top: 2px;
+  }
+
+  .haron-nav-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+  .haron-nav-item {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 11px !important;
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    border: 1px solid transparent !important;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+  }
+  .haron-nav-item:hover {
+    background: rgba(148, 163, 184, 0.1) !important;
+  }
+  .haron-nav-item svg {
+    width: 20px !important;
+    height: 20px !important;
+    flex-shrink: 0;
+  }
+  .haron-nav-item.on {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(45, 212, 191, 0.12)) !important;
+    border-color: rgba(56, 189, 248, 0.42) !important;
+    box-shadow: 0 6px 18px rgba(14, 165, 233, 0.14) !important;
+  }
+  .haron-nav-item[data-tab="3"].on {
+    background: linear-gradient(135deg, rgba(129, 140, 248, 0.22), rgba(56, 189, 248, 0.14)) !important;
+    border-color: rgba(129, 140, 248, 0.48) !important;
+  }
+  .haron-nav-kbd {
+    display: inline-flex !important;
+    margin-right: auto;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--m-muted);
+    background: var(--m-field);
+    border: 1px solid var(--m-border);
+    border-radius: 7px;
+    padding: 1px 6px;
+    direction: ltr;
+  }
+
+  .haron-desk-foot {
+    display: flex !important;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--m-divider, rgba(148, 163, 184, 0.14));
+  }
+  .haron-desk-quick {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .haron-desk-qbtn {
+    background: var(--m-field);
+    border: 1px solid var(--m-border);
+    color: var(--m-text-sub);
+    border-radius: 12px;
+    padding: 8px 4px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  .haron-desk-qbtn:hover {
+    border-color: var(--m-sky);
+    color: var(--m-sky);
+    transform: translateY(-1px);
+  }
+  .haron-desk-hint {
+    font-size: 11px;
+    color: var(--m-muted);
+    text-align: center;
+    line-height: 1.45;
+  }
+
+  /* توازن بطاقات الرئيسية على سطح المكتب */
+  .bento-home-grid {
+    gap: 14px !important;
+  }
+  .bento-home-grid > .bento-hero-card {
+    grid-column: span 4;
+  }
+  .bento-home-grid > #bentoSas4ToolsCard,
+  .bento-home-grid > #bentoEarthlinkToolsCard {
+    grid-column: span 6;
+  }
+  .bento-hero-val {
+    font-size: clamp(34px, 3.2vw, 44px) !important;
+  }
+  .ftth-tiles-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+
+  /* صف الإجراءات السفلي في الرئيسية للشاشات الأوسع */
+  @media (min-width: 1240px) {
+    .bento-home-grid > #bentoWaHomeCard {
+      grid-column: span 4;
+    }
+    .bento-home-grid > #debtCard {
+      grid-column: span 4;
+    }
+    .bento-home-grid > .bento-add-bar {
+      grid-column: span 2;
+      height: 100%;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      text-align: center;
+      padding: 12px !important;
+    }
+    :root[data-portal="ftth"] .bento-home-grid > #bentoWaHomeCard {
+      grid-column: span 4;
+    }
+    :root[data-portal="ftth"] .bento-home-grid > #debtCard {
+      grid-column: span 6;
+    }
+    :root[data-portal="ftth"] .bento-home-grid > .bento-add-bar {
+      grid-column: span 4;
+      flex-direction: row;
+      justify-content: space-between;
+      padding: 14px 18px !important;
+    }
+  }
+
+  /* شريط الفلاتر والبحث في تبويب المشتركين */
+  .bento-subs-filter-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .bento-ai-chat-box {
+    max-width: 960px;
+  }
+  .bento-ai-msgs {
+    min-height: 440px !important;
+    max-height: calc(100dvh - 300px) !important;
+  }
+
+  .modal-bg > .card {
+    max-width: 680px !important;
+  }
+  #ftthModal > .card,
+  #haronParityModal > .card {
+    max-width: 780px !important;
+  }
+}
+
+/* ============================================================================
+   3. شاشات اللابتوب العريضة وسطح المكتب (1200px+) و شاشات 2K / 4K (1600px+)
+   ============================================================================ */
+@media (min-width: 1200px) {
+  #subsList {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  #bentoPagesHost {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1600px) {
+  .wrap {
+    max-width: 1720px !important;
+    padding: 20px 38px 40px !important;
+  }
+  body.haron-desktop-app .wrap {
+    padding-right: 282px !important;
+  }
+  #subsList {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+  }
+  #detTabBody {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+}
