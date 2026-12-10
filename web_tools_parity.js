@@ -1666,103 +1666,156 @@
 
 // === HARON_ONBOARDING_STEP_CTRL_START ===
 (function () {
-  function setStep(step) {
+  let _activeStep = null;
+  let _userPickedStep = null;
+  let _syncingDom = false;
+
+  const COPY = {
+    trial: {
+      title: "مرحباً بك في HARON NET SAS4",
+      sub: "احصل على شهر مجاني كامل (30 يوم · جهاز واحد) يتفعّل تلقائياً وفوراً عبر واتساب بدون VPN.",
+      phoneLbl: "رقم الموبايل العراقي (مهم إذا رقمك مخفي في واتساب)",
+      phonePh: "07701234567 (اختياري)"
+    },
+    activate: {
+      title: "تفعيل اشتراك مسبق",
+      sub: "أدخل رقم موبايلك ومفتاح الاشتراك الحصري لتفعيل حسابك على هذا الجهاز، أو اشترك بالبطاقة فوراً.",
+      phoneLbl: "رقم الموبايل المسجّل بالاشتراك",
+      phonePh: "07701234567"
+    }
+  };
+
+  function paintStepDom(mode) {
     const modal = document.getElementById("licenseModal");
     if (!modal) return;
-    const mode = step === "activate" ? "activate" : "trial";
-    modal.setAttribute("data-step", mode);
+    _syncingDom = true;
+    try {
+      const cfg = COPY[mode] || COPY.trial;
+      if (modal.getAttribute("data-step") !== mode) modal.setAttribute("data-step", mode);
 
-    const titleEl = document.getElementById("licModalTitle");
-    const subEl = document.getElementById("licOnbSub");
-    const phoneWrap = document.getElementById("licPhoneFieldWrap");
-    const phoneLbl = document.getElementById("licPhoneLabel");
-    const phoneInp = document.getElementById("licPhoneInput");
-    const fbEl = document.getElementById("licFeedback");
-    const slotTrial = document.getElementById("licPhoneSlotTrial");
-    const slotAct = document.getElementById("licPhoneSlotActivate");
-    const fbTrial = document.getElementById("licFeedbackSlotTrial");
-    const fbAct = document.getElementById("licFeedbackSlotActivate");
-    const sumEl = document.getElementById("licSummary");
-    const trialToggle = document.getElementById("licTrialToggleBtn");
+      const titleEl = document.getElementById("licModalTitle");
+      const subEl = document.getElementById("licOnbSub");
+      const phoneWrap = document.getElementById("licPhoneFieldWrap");
+      const phoneLbl = document.getElementById("licPhoneLabel");
+      const phoneInp = document.getElementById("licPhoneInput");
+      const fbEl = document.getElementById("licFeedback");
+      const slotTrial = document.getElementById("licPhoneSlotTrial");
+      const slotAct = document.getElementById("licPhoneSlotActivate");
+      const fbTrial = document.getElementById("licFeedbackSlotTrial");
+      const fbAct = document.getElementById("licFeedbackSlotActivate");
+      const sumEl = document.getElementById("licSummary");
+      const trialToggle = document.getElementById("licTrialToggleBtn");
 
-    if (trialToggle) trialToggle.textContent = "لدي مفتاح اشتراك مسبقاً";
-
-    if (mode === "trial") {
-      if (titleEl) titleEl.textContent = "مرحباً بك في HARON NET SAS4";
-      if (subEl) subEl.textContent = "احصل على شهر مجاني كامل (30 يوم · جهاز واحد) يتفعّل تلقائياً وفوراً عبر واتساب بدون VPN.";
-      if (phoneWrap && slotTrial && phoneWrap.parentElement !== slotTrial) slotTrial.appendChild(phoneWrap);
-      if (fbEl && fbTrial && fbEl.parentElement !== fbTrial) fbTrial.appendChild(fbEl);
-      if (phoneLbl) phoneLbl.textContent = "رقم الموبايل العراقي (مهم إذا رقمك مخفي في واتساب)";
-      if (phoneInp) phoneInp.placeholder = "07701234567 (اختياري)";
-      if (sumEl) sumEl.classList.remove("show");
-    } else {
-      if (titleEl) titleEl.textContent = "تفعيل اشتراك مسبق";
-      if (subEl) subEl.textContent = "أدخل رقم موبايلك ومفتاح الاشتراك الحصري لتفعيل حسابك على هذا الجهاز، أو اشترك بالبطاقة فوراً.";
-      if (phoneWrap && slotAct && phoneWrap.parentElement !== slotAct) slotAct.appendChild(phoneWrap);
-      if (fbEl && fbAct && fbEl.parentElement !== fbAct) fbAct.appendChild(fbEl);
-      if (phoneLbl) phoneLbl.textContent = "رقم الموبايل المسجّل بالاشتراك";
-      if (phoneInp) phoneInp.placeholder = "07701234567";
-      if (sumEl) {
-        const txt = (sumEl.textContent || "").trim();
-        const showSum = Boolean(txt && /(فعّال|نشط|ينتهي|متبقي|تجريبي)/i.test(txt) && window.licAllowClose);
-        sumEl.classList.toggle("show", showSum);
+      if (trialToggle && trialToggle.textContent !== "لدي مفتاح اشتراك مسبقاً") {
+        trialToggle.textContent = "لدي مفتاح اشتراك مسبقاً";
       }
+      if (titleEl && titleEl.textContent !== cfg.title) titleEl.textContent = cfg.title;
+      if (subEl && subEl.textContent !== cfg.sub) subEl.textContent = cfg.sub;
+      if (phoneLbl && phoneLbl.textContent !== cfg.phoneLbl) phoneLbl.textContent = cfg.phoneLbl;
+      if (phoneInp && phoneInp.placeholder !== cfg.phonePh) phoneInp.placeholder = cfg.phonePh;
+
+      if (mode === "trial") {
+        if (phoneWrap && slotTrial && phoneWrap.parentElement !== slotTrial) slotTrial.appendChild(phoneWrap);
+        if (fbEl && fbTrial && fbEl.parentElement !== fbTrial) fbTrial.appendChild(fbEl);
+        if (sumEl) sumEl.classList.remove("show");
+      } else {
+        if (phoneWrap && slotAct && phoneWrap.parentElement !== slotAct) slotAct.appendChild(phoneWrap);
+        if (fbEl && fbAct && fbEl.parentElement !== fbAct) fbAct.appendChild(fbEl);
+        if (sumEl) {
+          const txt = (sumEl.textContent || "").trim();
+          const showSum = Boolean(txt && /(فعّال|نشط|ينتهي|متبقي|تجريبي)/i.test(txt) && window.licAllowClose);
+          sumEl.classList.toggle("show", showSum);
+        }
+      }
+    } finally {
+      _syncingDom = false;
     }
   }
 
-  window.setWebOnboardingStep = setStep;
+  function setStep(step, isAuto = false) {
+    const mode = step === "activate" ? "activate" : "trial";
+    if (!isAuto) _userPickedStep = mode;
+    _activeStep = mode;
+    paintStepDom(mode);
+  }
 
-  // تحويل toggleCloudTrialBox القديم ليبدّل بسلاسة إلى شاشة التجربة
+  window.setWebOnboardingStep = function (step) {
+    setStep(step, false);
+  };
+
   window.toggleCloudTrialBox = function () {
-    const modal = document.getElementById("licenseModal");
-    const cur = modal ? modal.getAttribute("data-step") : "trial";
-    setStep(cur === "trial" ? "activate" : "trial");
+    setStep((_activeStep || "trial") === "trial" ? "activate" : "trial", false);
   };
 
   function resolveInitialStep() {
-    const keyVal = String(document.getElementById("licKeyInput")?.value || "").trim();
-    const sumTxt = String(document.getElementById("licSummary")?.textContent || "");
+    if (_userPickedStep) return _userPickedStep;
     const waitBox = document.getElementById("webTrialWaitBox");
     if (waitBox && getComputedStyle(waitBox).display !== "none") return "trial";
+    const keyVal = String(document.getElementById("licKeyInput")?.value || "").trim();
+    const sumTxt = String(document.getElementById("licSummary")?.textContent || "");
+    if (/(استهلك|موقوف|محظور)/i.test(sumTxt)) return "activate";
     if (window.licAllowClose && (keyVal.length >= 6 || /(اشتراكك|نشط|فعّال|متبقي)/i.test(sumTxt))) {
       return "activate";
     }
-    if (!window.licAllowClose && /(انتهت|موقوف|استهلك)/i.test(sumTxt)) {
-      return "activate";
-    }
     return "trial";
+  }
+
+  function guardDomOverwrites() {
+    if (_syncingDom) return;
+    const modal = document.getElementById("licenseModal");
+    if (!modal || getComputedStyle(modal).display === "none") return;
+    const target = _userPickedStep || _activeStep || resolveInitialStep();
+    _activeStep = target;
+    paintStepDom(target);
   }
 
   function hookOpenLicenseModal() {
     if (typeof window.openLicenseModal === "function" && !window.openLicenseModal.__onbWrapped) {
       const orig = window.openLicenseModal;
       const wrapped = async function (...args) {
+        const modal = document.getElementById("licenseModal");
+        const alreadyOpen = modal && getComputedStyle(modal).display !== "none";
+        const devReady = (document.getElementById("licDevCode")?.textContent || "").trim() !== "-----";
+        if (alreadyOpen && args[0] === false && devReady) {
+          guardDomOverwrites();
+          return;
+        }
         const out = await orig.apply(this, args);
-        setTimeout(() => setStep(resolveInitialStep()), 60);
-        setTimeout(() => setStep(resolveInitialStep()), 260);
+        setStep(resolveInitialStep(), true);
+        setTimeout(() => guardDomOverwrites(), 60);
+        setTimeout(() => guardDomOverwrites(), 260);
         return out;
       };
       wrapped.__onbWrapped = true;
       window.openLicenseModal = wrapped;
     }
+
     const modal = document.getElementById("licenseModal");
     if (modal && !modal.__onbObs) {
       modal.__onbObs = new MutationObserver(() => {
-        if (getComputedStyle(modal).display !== "none") {
-          setTimeout(() => {
-            const cur = modal.getAttribute("data-step") || resolveInitialStep();
-            setStep(cur);
-          }, 40);
+        if (getComputedStyle(modal).display === "none") {
+          _userPickedStep = null;
+          _activeStep = null;
+        } else {
+          guardDomOverwrites();
         }
       });
       modal.__onbObs.observe(modal, { attributes: true, attributeFilter: ["style"] });
     }
+
+    ["licModalTitle", "licPhoneLabel"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.__onbTextObs) {
+        el.__onbTextObs = new MutationObserver(() => guardDomOverwrites());
+        el.__onbTextObs.observe(el, { childList: true, characterData: true, subtree: true });
+      }
+    });
   }
 
   window.addEventListener("DOMContentLoaded", () => {
     hookOpenLicenseModal();
     setTimeout(hookOpenLicenseModal, 500);
-    setTimeout(() => setStep(resolveInitialStep()), 300);
+    setTimeout(() => setStep(resolveInitialStep(), true), 300);
   });
   setTimeout(hookOpenLicenseModal, 200);
 })();
