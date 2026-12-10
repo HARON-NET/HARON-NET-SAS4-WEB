@@ -322,10 +322,48 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           </div>
         </div>
 
-        <!-- شريط المساعد الذكي AI -->
-        <div class="bento-ai-bar" onclick="switchWebTab(3)">
-          <span class="bento-ai-bar-title"><span>المساعد الذكي AI</span><span class="bento-ai-spark">✦</span></span>
-          <span class="bento-ai-chev">‹</span>
+        <!-- بطاقة أدوات وتقارير SAS4 + الإيداع المالي الذاتي (مطابقة للتطبيق) -->
+        <div id="bentoSas4ToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
+          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">🛠️ أدوات وتقارير SAS4</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px">
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(0)">سجل الدخول</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(1)">الأرباح</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(2)">الباقات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(3)">التذاكر</button>
+          </div>
+          <button type="button" class="btn" style="background:var(--m-green-btn,#22C55E);color:#04131D;font-weight:800;font-size:13px;border-radius:14px;padding:11px 10px" onclick="openSas4SelfDepositModal()">💳 إيداع مالي ذاتي (ZainCash / Voucher / Kushok)</button>
+        </div>
+
+        <!-- بطاقة أدوات وتقارير Earthlink الكاملة (مطابقة للتطبيق) -->
+        <div id="bentoEarthlinkToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
+          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">🌐 أدوات وتقارير Earthlink</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px">
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Deposit/AccountStatement.aspx','📊 كشف الحساب · Earthlink')">كشف الحساب</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('UserLog.aspx','⚠️ سجل أخطاء الدخول · Earthlink')">سجل الأخطاء</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/PrePaidNeeded.aspx','🎫 الكارتات المطلوبة · Earthlink')">الكارتات المطلوبة</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/Sessions.aspx','🔌 جلسات المشتركين · Earthlink')">الجلسات</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px">
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/UsersStats.aspx','📈 إحصائيات الاشتراكات · Earthlink')">إحصائيات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/PrepaidStats.aspx','📊 أنواع الحسابات · Earthlink')">أنواع الحسابات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/IncentivePrograms.aspx','🏆 برامج الحوافز · Earthlink')">برامج الحوافز</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('log/AuditLog.aspx','🕵️ سجل التدقيق · Earthlink')">سجل التدقيق</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-green);border-color:var(--m-green-glass-b,#1D5642);border-radius:13px" onclick="elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','💸 تحويل الرصيد · Earthlink')">💸 تحويل رصيد</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenChangeCardAffiliateModal()">🔄 وكيل كارت</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-amber);border-radius:13px" onclick="elOpenAllReportsHubModal()">📑 كل التقارير</button>
+          </div>
+        </div>
+
+        <!-- بطاقة تنبيهات واتساب والقوالب (نُقلت مكان شريط المساعد الذكي AI مطابقةً للتطبيق) -->
+        <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('expiring')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
+          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(52,211,153,.14));display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">💬</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات واتساب والقوالب</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيهات قرب الانتهاء مع الدين وتعديل القوالب</div>
+          </div>
+          <span style="font-size:22px;font-weight:900;color:var(--m-green,#34D399);padding:0 2px">‹</span>
         </div>
 
         <!-- شبكة الإحصائيات 3 + 2 المطابقة للتطبيق -->
@@ -619,7 +657,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261203a", "app.js?v=20261203a", "license.js?v=20261207b", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
+  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261210a", "app.js?v=20261203a", "license.js?v=20261207b", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
   let idx = 0;
 
   function loadNext() {
@@ -670,6 +708,7 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261207c"></script>
+  <script src="./web_tools_parity.js?v=20261210a"></script>
 </body>
 </html>
 

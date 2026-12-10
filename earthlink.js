@@ -132,7 +132,9 @@ async function elProxyCall(urlOrPath, { method = "GET", formFields = null, jsonB
 }
 
 function elIsLoginPage(resp) {
-  return /login\.aspx/i.test(resp.finalUrl || "") || /Login1\$UserName/i.test(resp.body || "");
+  const u = String((resp && resp.finalUrl) || "").toLowerCase();
+  const isMainLogin = /\/login\.aspx/i.test(u) && !u.includes("cardrequestlogin.aspx");
+  return isMainLogin || /Login1\$UserName/i.test((resp && resp.body) || "");
 }
 
 async function elAuthedCall(urlOrPath, opts = {}, retry = true) {

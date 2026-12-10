@@ -1,0 +1,1249 @@
+// HARON NET PRO WEB — Full Android Parity Module
+// (SAS4 Tools + Self-Deposit ZainCash/Voucher/Kushok + Full Earthlink Vault/Reports + WhatsApp Queue & Templates)
+(function () {
+  const SAS_EP_HINTS = {"loginHistory": ["index/userauthlog"], "earnings": ["report/profits"], "tickets": ["index/tickets"], "packages": ["list/profile/0", "user/activationData"]};
+  const WA_STORE_DAYS = "haron_wa_days_thresh";
+  const WA_STORE_AGENT = "haron_wa_agent_name";
+  const WA_STORE_EXP_TPL = "haron_wa_exp_tpl";
+  const WA_STORE_REN_TPL = "haron_wa_ren_tpl";
+  const WA_STORE_SENT = "haron_wa_sent_map_v1";
+
+  const DEFAULT_EXP_TPL =
+    "السلام عليكم {name} المحترم 🌷\n" +
+    "نود تذكيركم بأن اشتراك الإنترنت ({profile}) المتبقي عليه {days} يوم (ينتهي بتاريخ {expiry}).\n" +
+    "{debt_line}" +
+    "يرجى التواصل معنا لتجديد الاشتراك قبل الانقطاع.\n" +
+    "مع تحيات: {agent}";
+
+  const DEFAULT_REN_TPL =
+    "✓ وصل تجديد اشتراك الإنترنت\n" +
+    "المشترك: {name} ({username})\n" +
+    "الباقة: {profile}\n" +
+    "تاريخ الانتهاء الجديد: {expiry}\n" +
+    "{debt_line}" +
+    "شكراً لتواصلكم — {agent}";
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function toast(msg) {
+    if (typeof window.elToast === "function") return window.elToast(msg);
+    let el = document.getElementById("haronParityToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "haronParityToast";
+      el.style.cssText =
+        "position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:9999;" +
+        "background:var(--m-card,#0F172A);color:var(--m-text,#F8FAFC);border:1px solid var(--m-sky,#38BDF8);" +
+        "padding:9px 16px;border-radius:13px;font-size:13px;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.45);" +
+        "transition:opacity .2s;max-width:92vw;text-align:center;";
+      document.body.appendChild(el);
+    }
+    el.textContent = String(msg || "");
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 2800);
+  }
+
+  function copyStr(val, msg = "تم النسخ ✓") {
+    const s = String(val || "").trim();
+    if (!s || s === "—") return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).then(() => toast(msg)).catch(() => toast(msg));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = s;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      toast(msg);
+    }
+  }
+
+  function openModal(title, sub, bodyHtml) {
+    if (typeof window.elOpenSheet === "function") {
+      window.elOpenSheet(title, sub || "", bodyHtml);
+      return;
+    }
+    let m = document.getElementById("haronParityModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "haronParityModal";
+      m.className = "modal-bg";
+      m.style.zIndex = "88";
+      m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `
+      <div class="card" style="width:100%;max-width:500px;max-height:90vh;display:flex;flex-direction:column;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;border-bottom:1px solid var(--m-divider,#1E293B);padding-bottom:8px">
+          <div>
+            <b style="font-size:15.5px;color:var(--m-text);display:block">${esc(title)}</b>
+            ${sub ? `<small style="color:var(--m-muted);font-size:11.5px">${esc(sub)}</small>` : ""}
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 12px" onclick="document.getElementById('haronParityModal').style.display='none'">إغلاق</button>
+        </div>
+        <div style="overflow-y:auto;flex:1;padding-bottom:6px">${bodyHtml}</div>
+      </div>`;
+    m.style.display = "flex";
+  }
+
+  function closeModal() {
+    if (typeof window.closeFtthSheet === "function") window.closeFtthSheet();
+    const m = document.getElementById("haronParityModal");
+    if (m) m.style.display = "none";
+  }
+
+  function getPortalMode() {
+    if (typeof window.isEarthlinkMode === "function" && window.isEarthlinkMode()) return "earthlink";
+    if (typeof window.isFtthMode === "function" && window.isFtthMode()) return "ftth";
+    const t = (localStorage.getItem("sas4_portal_type") || "sas4").toLowerCase();
+    if (t === "earthlink" || t === "ftth") return t;
+    return "sas4";
+  }
+
+  function syncHomeToolsCards() {
+    const mode = getPortalMode();
+    const sasCard = document.getElementById("bentoSas4ToolsCard");
+    const elCard = document.getElementById("bentoEarthlinkToolsCard");
+    if (sasCard) sasCard.style.display = mode === "sas4" ? "block" : "none";
+    if (elCard) elCard.style.display = mode === "earthlink" ? "block" : "none";
+  }
+  window.haronSyncHomeToolsCards = syncHomeToolsCards;
+
+  function parseJsonResp(r) {
+    if (!r) return {};
+    if (r.json && typeof r.json === "object") return r.json;
+    if (typeof r.text === "string" && r.text.trim()) {
+      try { return JSON.parse(r.text); } catch (_) {}
+    }
+    return (typeof r === "object") ? r : {};
+  }
+
+  function extractSasError(r, fallback) {
+    const j = parseJsonResp(r);
+    const parts = [];
+    ["message", "msg", "error", "err", "description"].forEach((k) => {
+      if (j && j[k] && String(j[k]).trim() && String(j[k]).toLowerCase() !== "null") {
+        parts.push(String(j[k]).trim());
+      }
+    });
+    if (j && j.errors && typeof j.errors === "object") {
+      Object.values(j.errors).forEach((v) => {
+        if (Array.isArray(v)) v.forEach((x) => x && parts.push(String(x)));
+        else if (v) parts.push(String(v));
+      });
+    }
+    const merged = parts.join(" · ") || fallback;
+    if (/payment_gateway_error/i.test(merged)) {
+      return `خطأ من بوابة الدفع في سيرفر SAS4 (${merged}) — تحقق من تفعيل وإعدادات ZainCashV2 في لوحة السيرفر`;
+    }
+    return merged;
+  }
+
+  // =========================================================================
+  // 1) الإيداع المالي الذاتي لـ SAS4 (ZainCash / Voucher / Kushok) — مطابق للأندرويد
+  // =========================================================================
+  let _sdGateways = [];
+  let _sdSelected = null;
+  let _sdLastUrl = "";
+  let _sdLastGwName = "zaincashv2";
+
+  function isPinGateway(internalName) {
+    const low = String(internalName || "").toLowerCase();
+    return low === "voucher" || low === "kushok";
+  }
+
+  window.openSas4SelfDepositModal = async function () {
+    if (getPortalMode() !== "sas4") {
+      toast("الإيداع المالي الذاتي خاص ببوابات SAS4");
+      return;
+    }
+    _sdGateways = [];
+    _sdSelected = null;
+    _sdLastUrl = "";
+
+    openModal("💳 الإيداع المالي الذاتي", "ZainCash · Voucher · Kushok", `
+      <div id="sdStatus" class="status" style="margin-top:0;margin-bottom:10px;color:var(--m-sky)">⏳ جاري جلب طرق الإيداع المفعّلة من السيرفر...</div>
+      <div id="sdGwGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px"></div>
+
+      <div id="sdAmountBox" style="display:none;margin-bottom:12px">
+        <label>المبلغ المطلوب إيداعه (IQD)</label>
+        <input id="sdAmountInp" type="number" dir="ltr" placeholder="مثال: 50000" style="font-size:16px;font-weight:800">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">
+          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='25000'">25,000</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='50000'">50,000</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='100000'">100,000</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='250000'">250,000</button>
+        </div>
+      </div>
+
+      <div id="sdPinBox" style="display:none;margin-bottom:12px">
+        <label id="sdPinLbl">رمز القسيمة (Voucher PIN)</label>
+        <input id="sdPinInp" type="text" dir="ltr" placeholder="أدخل رقم الكارت / القسيمة" style="font-size:16px;font-weight:800">
+      </div>
+
+      <button id="sdSubmitBtn" type="button" class="btn btn-green" style="display:none;margin-bottom:10px" onclick="window.__sdSubmit()">متابعة الإيداع</button>
+
+      <div id="sdGatewayBox" style="display:none;background:var(--m-field);border:1px solid var(--m-sky);border-radius:16px;padding:12px">
+        <div style="font-size:14px;font-weight:800;color:var(--m-sky);margin-bottom:6px">🔐 بوابة الدفع جاهزة</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:10px;line-height:1.6">
+          اضغط لفتح صفحة الدفع الآمنة وإتمام العملية، وبعد الانتهاء اضغط «تحديث الرصيد الآن» أو الصق رابط/رمز التأكيد إن ظهر لك.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <button type="button" class="btn btn-green" onclick="window.__sdOpenGatewayUrl()">🔗 فتح بوابة الدفع</button>
+          <button type="button" class="btn btn-ghost" onclick="window.__sdCopyGatewayUrl()">📋 نسخ الرابط</button>
+        </div>
+        <label style="font-size:11.5px">تأكيد يدوي برمز/رابط العودة (اختياري)</label>
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <input id="sdTokInp" type="text" dir="ltr" placeholder="الصق رابط العودة أو token هنا..." style="margin:0;flex:1">
+          <button type="button" class="btn btn-sm" style="width:auto" onclick="window.__sdConfirmToken()">تأكيد</button>
+        </div>
+        <button type="button" class="btn btn-ghost" style="border-color:var(--m-green);color:var(--m-green)" onclick="if(window.refreshAll)window.refreshAll();toast('تم تحديث الرصيد ✓');">🔄 تحديث الرصيد الآن</button>
+      </div>
+    `);
+
+    const stEl = document.getElementById("sdStatus");
+    const grid = document.getElementById("sdGwGrid");
+    try {
+      const r = await window.sasReq("GET", "paymentgateway/list/acp");
+      const j = parseJsonResp(r);
+      const arr = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
+      _sdGateways = arr.map((o) => {
+        const rawInt = String(o.internal_name || o.internalName || "").trim();
+        const low = rawInt.toLowerCase();
+        return {
+          id: Number(o.id || 0),
+          name: String(o.name || rawInt.toUpperCase() || "Gateway").trim(),
+          internalName: low,
+          rawInternalName: rawInt || low
+        };
+      }).filter((g) => g.id > 0 && g.internalName);
+
+      if (!_sdGateways.length) {
+        if (stEl) {
+          stEl.style.color = "var(--m-amber)";
+          stEl.textContent = "لا توجد بوابات إيداع ذاتي مفعّلة في هذا السيرفر حالياً.";
+        }
+        return;
+      }
+
+      if (stEl) {
+        stEl.style.color = "var(--m-muted)";
+        stEl.textContent = "اختر طريقة الإيداع المناسبة وأدخل التفاصيل:";
+      }
+      if (grid) {
+        grid.innerHTML = _sdGateways.map((g, idx) => {
+          const ic = g.internalName === "voucher" ? "🎟️" : (g.internalName === "kushok" ? "🏪" : "💳");
+          return `<button type="button" class="btn btn-ghost" id="sdGwBtn_${idx}" style="padding:11px 8px;border-radius:14px;font-size:13px" onclick="window.__sdSelectGw(${idx})">${ic} ${esc(g.name)}</button>`;
+        }).join("");
+      }
+      window.__sdSelectGw(0);
+    } catch (e) {
+      if (stEl) {
+        stEl.style.color = "var(--m-red)";
+        stEl.textContent = "⚠️ تعذر جلب طرق الإيداع: " + (e.message || e);
+      }
+    }
+  };
+
+  window.__sdSelectGw = function (idx) {
+    const gw = _sdGateways[idx];
+    if (!gw) return;
+    _sdSelected = gw;
+    _sdGateways.forEach((_, i) => {
+      const b = document.getElementById("sdGwBtn_" + i);
+      if (!b) return;
+      if (i === idx) {
+        b.style.borderColor = "var(--m-sky)";
+        b.style.color = "var(--m-sky)";
+        b.style.background = "rgba(56,189,248,0.12)";
+      } else {
+        b.style.borderColor = "var(--m-border)";
+        b.style.color = "var(--m-text)";
+        b.style.background = "";
+      }
+    });
+    const isPin = isPinGateway(gw.internalName);
+    const amtBox = document.getElementById("sdAmountBox");
+    const pinBox = document.getElementById("sdPinBox");
+    const pinLbl = document.getElementById("sdPinLbl");
+    const btn = document.getElementById("sdSubmitBtn");
+    const gwBox = document.getElementById("sdGatewayBox");
+    if (gwBox) gwBox.style.display = "none";
+    if (amtBox) amtBox.style.display = isPin ? "none" : "block";
+    if (pinBox) pinBox.style.display = isPin ? "block" : "none";
+    if (pinLbl) {
+      pinLbl.textContent = gw.internalName === "kushok"
+        ? "رمز قسيمة كشك (Kushok PIN)"
+        : "رمز قسيمة ساس (SAS Voucher PIN)";
+    }
+    if (btn) {
+      btn.style.display = "block";
+      btn.textContent = isPin ? "تعبئة القسيمة الآن" : `بدء الإيداع عبر ${gw.name}`;
+    }
+  };
+
+  window.__sdSubmit = async function () {
+    const gw = _sdSelected;
+    if (!gw) return;
+    const isPin = isPinGateway(gw.internalName);
+    const stEl = document.getElementById("sdStatus");
+    const btn = document.getElementById("sdSubmitBtn");
+    const pin = String(document.getElementById("sdPinInp")?.value || "").trim();
+    const amtRaw = parseFloat(document.getElementById("sdAmountInp")?.value || "0");
+
+    if (isPin && pin.length < 3) {
+      toast("أدخل رمز القسيمة بشكل صحيح");
+      return;
+    }
+    if (!isPin && (!amtRaw || amtRaw <= 0)) {
+      toast("أدخل مبلغ الإيداع بشكل صحيح");
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري إرسال الطلب..."; }
+    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "⏳ جاري التواصل مع بوابة الإيداع..."; }
+
+    function buildPayload(useName, amtStr, incPin, methodStr) {
+      const p = {
+        method: methodStr ? String(gw.id) : gw.id,
+        method_name: useName
+      };
+      if (incPin) p.pin = pin;
+      if (!isPin && amtRaw > 0) {
+        const isWhole = amtRaw % 1 === 0;
+        p.amount = amtStr ? String(isWhole ? Math.round(amtRaw) : amtRaw) : (isWhole ? Math.round(amtRaw) : amtRaw);
+      } else {
+        p.amount = null;
+      }
+      return p;
+    }
+
+    const attempts = isPin
+      ? [buildPayload(gw.rawInternalName, false, true, false)]
+      : [
+          buildPayload(gw.rawInternalName, false, false, false),
+          buildPayload(gw.rawInternalName, true, true, false),
+          buildPayload(gw.internalName, true, false, true)
+        ];
+
+    let lastErr = "تعذر إتمام طلب الإيداع";
+    try {
+      for (const payload of attempts) {
+        const r = await window.sasReq("POST", "paymentgateway/requestSelfDeposit", payload);
+        const j = parseJsonResp(r);
+        const st = Number(j.status !== undefined ? j.status : (r.ok ? 200 : r.status));
+        const dataStr = (j.data && String(j.data) !== "null") ? String(j.data).trim() : "";
+
+        if (st === 200 || (!isPin && /^https?:\/\//i.test(dataStr))) {
+          if (isPin) {
+            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "✓ تم شحن القسيمة وتحديث الرصيد بنجاح!"; }
+            toast("تم شحن القسيمة بنجاح ✓");
+            if (window.refreshAll) window.refreshAll();
+            setTimeout(closeModal, 1200);
+            return;
+          } else {
+            _sdLastUrl = dataStr;
+            _sdLastGwName = gw.internalName;
+            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "✓ تم إنشاء جلسة الدفع بنجاح — افتح بوابة الدفع لإكمال العملية."; }
+            const gwBox = document.getElementById("sdGatewayBox");
+            if (gwBox) gwBox.style.display = "block";
+            if (_sdLastUrl) {
+              try { window.open(_sdLastUrl, "_blank", "noopener"); } catch (_) {}
+            }
+            return;
+          }
+        }
+
+        if (gw.internalName === "kushok" && st === -2) lastErr = "رمز قسيمة كشك (Kushok) غير صحيح";
+        else if (gw.internalName === "voucher" && st !== 200) lastErr = "رمز قسيمة ساس (Voucher) غير صحيح";
+        else lastErr = extractSasError(r, `تعذر إتمام طلب الإيداع (رمز ${st})`);
+        if (st !== -1) break;
+      }
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + lastErr; }
+    } catch (e) {
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + (e.message || lastErr); }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = isPin ? "تعبئة القسيمة الآن" : `بدء الإيداع عبر ${gw.name}`;
+      }
+    }
+  };
+
+  window.__sdOpenGatewayUrl = function () {
+    if (_sdLastUrl) window.open(_sdLastUrl, "_blank", "noopener");
+  };
+  window.__sdCopyGatewayUrl = function () {
+    if (_sdLastUrl) copyStr(_sdLastUrl, "تم نسخ رابط بوابة الدفع ✓");
+  };
+  window.__sdConfirmToken = async function () {
+    let raw = String(document.getElementById("sdTokInp")?.value || "").trim();
+    if (!raw) { toast("الصق رابط العودة أو رمز التأكيد أولاً"); return; }
+    if (raw.includes("token=")) {
+      try {
+        const u = new URL(raw);
+        raw = u.searchParams.get("token") || raw;
+      } catch (_) {
+        const m = raw.match(/[?&]token=([^&]+)/i);
+        if (m) raw = decodeURIComponent(m[1]);
+      }
+    }
+    const stEl = document.getElementById("sdStatus");
+    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "⏳ جاري تأكيد عملية الدفع وتحديث الرصيد..."; }
+    try {
+      const r = await window.sasReq("POST", "paymentgateway/process/" + _sdLastGwName, {
+        gateway: _sdLastGwName,
+        token: raw
+      });
+      const j = parseJsonResp(r);
+      const st = Number(j.status !== undefined ? j.status : (r.ok ? 200 : r.status));
+      if (st === 200) {
+        if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم تأكيد الدفع وتحديث الرصيد بنجاح ✓"; }
+        toast("تم تأكيد الدفع وتحديث الرصيد ✓");
+        if (window.refreshAll) window.refreshAll();
+        setTimeout(closeModal, 1200);
+      } else {
+        const err = extractSasError(r, `لم يتم تأكيد الدفع (رمز ${st})`);
+        if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + err; }
+      }
+    } catch (e) {
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + (e.message || e); }
+    }
+  };
+
+  // =========================================================================
+  // 2) أدوات وتقارير SAS4 (سجل الدخول | الأرباح | الباقات | التذاكر)
+  // =========================================================================
+  let _sasToolTab = 0;
+  let _sasEarnRange = 30; // 1 | 7 | 30 | 0 (all)
+
+  window.openSas4ToolsModal = function (tabIdx = 0) {
+    if (getPortalMode() !== "sas4") {
+      toast("هذه التقارير مخصصة لبوابات SAS4");
+      return;
+    }
+    _sasToolTab = Number(tabIdx || 0);
+    openModal("🛠️ أدوات وتقارير SAS4", "سجل الدخول · الأرباح · الباقات · التذاكر", `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">
+        <button type="button" id="stTab0" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(0)">سجل الدخول</button>
+        <button type="button" id="stTab1" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(1)">الأرباح</button>
+        <button type="button" id="stTab2" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(2)">الباقات</button>
+        <button type="button" id="stTab3" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(3)">التذاكر</button>
+      </div>
+      <div id="sasToolsBody"><div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري التحميل...</div></div>
+    `);
+    window.__sasToolSwitch(_sasToolTab);
+  };
+
+  window.__sasToolSwitch = function (idx) {
+    _sasToolTab = idx;
+    for (let i = 0; i < 4; i++) {
+      const b = document.getElementById("stTab" + i);
+      if (!b) continue;
+      if (i === idx) {
+        b.style.background = "var(--m-sky)";
+        b.style.color = "#04131D";
+        b.style.borderColor = "var(--m-sky)";
+      } else {
+        b.style.background = "";
+        b.style.color = "";
+        b.style.borderColor = "";
+      }
+    }
+    if (idx === 0) loadSasLoginHistory();
+    else if (idx === 1) loadSasEarnings(_sasEarnRange);
+    else if (idx === 2) loadSasPackages();
+    else loadSasTickets();
+  };
+
+  async function trySasEndpoints(candidates) {
+    for (const c of candidates) {
+      try {
+        const r = await window.sasReq(c.m, c.p, c.b || null);
+        const j = parseJsonResp(r);
+        const arr = Array.isArray(j.data) ? j.data : (Array.isArray(j.rows) ? j.rows : (Array.isArray(j) ? j : null));
+        if (r && r.ok && arr) return arr;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function loadSasLoginHistory() {
+    const box = document.getElementById("sasToolsBody");
+    if (!box) return;
+    box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري جلب سجل الدخول...</div>`;
+    const body = { page: 1, count: 60, sortBy: "id", direction: "desc", search: "" };
+    const cands = [];
+    (SAS_EP_HINTS.loginHistory || []).forEach((p) => {
+      cands.push({ m: "POST", p, b: body }, { m: "GET", p });
+    });
+    cands.push(
+      { m: "POST", p: "index/radpostauth", b: body },
+      { m: "POST", p: "index/authLog", b: body },
+      { m: "POST", p: "index/loginHistory", b: body },
+      { m: "POST", p: "reports/auth", b: body },
+      { m: "POST", p: "index/log", b: body },
+      { m: "POST", p: "index/online", b: { page: 1, count: 60, sortBy: "id", direction: "desc", search: "" } }
+    );
+    const rows = await trySasEndpoints(cands);
+    if (!rows || !rows.length) {
+      box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد سجلات دخول متاحة من السيرفر حالياً.</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <input id="stLogSearch" type="search" placeholder="🔍 ابحث باليوزر أو الرسالة أو الـ IP..." oninput="window.__stFilterRows('stLogRow', this.value)" style="margin-bottom:8px">
+      <div style="font-size:11.5px;color:var(--m-muted);margin-bottom:6px">النتائج: ${rows.length} سجل</div>
+      ${rows.slice(0, 80).map((o) => {
+        const u = o.username || o.user_details?.username || o.user || "—";
+        const reply = String(o.reply || o.status || o.message || o.reason || "").trim();
+        const isBad = /reject|fail|error|invalid|wrong|expir/i.test(reply);
+        const dt = o.authdate || o.created_at || o.date || o.acctstarttime || "—";
+        const ip = o.framedipaddress || o.ip || o.callingstationid || o.mac || "";
+        const q = `${u} ${reply} ${ip} ${dt}`.toLowerCase();
+        return `<div class="box stLogRow" data-q="${esc(q)}" style="margin-bottom:7px;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <b dir="ltr" style="font-size:13.5px">${esc(u)}</b>
+            <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:${isBad ? "var(--m-red-bg)" : "var(--m-green-bg)"};color:${isBad ? "var(--m-red)" : "var(--m-green)"}">${esc(reply || "دخول")}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:11.5px;color:var(--m-muted)" dir="ltr">
+            <span>${esc(ip || "—")}</span><span>${esc(dt)}</span>
+          </div>
+        </div>`;
+      }).join("")}
+    `;
+  }
+
+  window.__sasEarnRange = function (days) {
+    _sasEarnRange = days;
+    loadSasEarnings(days);
+  };
+
+  async function loadSasEarnings(daysRange) {
+    const box = document.getElementById("sasToolsBody");
+    if (!box) return;
+    box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري حساب الأرباح والتفعيلات...</div>`;
+    const r = await window.sasReq("POST", "index/activations", {
+      page: 1, count: 250, sortBy: "id", direction: "desc", search: "",
+      columns: ["created_at", "username", "firstname", "lastname", "name", "price", "user_price", "activation_method", "refunded"]
+    });
+    const j = parseJsonResp(r);
+    const all = Array.isArray(j.data) ? j.data : [];
+    const nowMs = Date.now();
+    const cutoff = daysRange > 0 ? (nowMs - daysRange * 86400000) : 0;
+    const rows = all.filter((o) => {
+      if (!cutoff) return true;
+      const t = Date.parse(String(o.created_at || "").replace(" ", "T"));
+      return !isNaN(t) ? t >= cutoff : true;
+    });
+    let totalCost = 0, totalUserPrice = 0, refundedCnt = 0;
+    rows.forEach((o) => {
+      if (Number(o.refunded || 0) === 1 || o.refunded === true) { refundedCnt++; return; }
+      const p = parseFloat(String(o.price || "0").replace(/[^0-9.-]/g, "")) || 0;
+      const up = parseFloat(String(o.user_price || o.price || "0").replace(/[^0-9.-]/g, "")) || 0;
+      totalCost += p;
+      totalUserPrice += up;
+    });
+    const netProfit = Math.max(0, totalUserPrice - totalCost);
+    const btnRange = (d, lbl) => {
+      const on = d === daysRange;
+      return `<button type="button" class="btn btn-sm btn-ghost" style="${on ? "background:var(--m-sky);color:#04131D;border-color:var(--m-sky)" : ""}" onclick="window.__sasEarnRange(${d})">${lbl}</button>`;
+    };
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">
+        ${btnRange(1, "اليوم")}
+        ${btnRange(7, "7 أيام")}
+        ${btnRange(30, "30 يوم")}
+        ${btnRange(0, "الكل")}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div class="box" style="margin:0;text-align:center">
+          <div style="font-size:11px;color:var(--m-muted)">إجمالي التكلفة</div>
+          <b dir="ltr" style="font-size:16px;color:var(--m-sky)">${Math.round(totalCost).toLocaleString("en-US")} IQD</b>
+        </div>
+        <div class="box" style="margin:0;text-align:center">
+          <div style="font-size:11px;color:var(--m-muted)">صافي الربح التقديري</div>
+          <b dir="ltr" style="font-size:16px;color:var(--m-green)">${Math.round(netProfit).toLocaleString("en-US")} IQD</b>
+        </div>
+      </div>
+      <div style="font-size:11.5px;color:var(--m-muted);margin-bottom:8px">عدد العمليات: <b>${rows.length}</b> ${refundedCnt ? `· مسترجع: ${refundedCnt}` : ""}</div>
+      ${rows.slice(0, 40).map((o) => {
+        const ud = o.user_details || {};
+        const nm = [ud.firstname, ud.lastname].filter((x) => x && x !== "null").join(" ").trim() || ud.username || o.username || "—";
+        const prof = o.profile_details?.name || o.name || "—";
+        const p = parseFloat(String(o.price || "0").replace(/[^0-9.-]/g, "")) || 0;
+        return `<div class="box" style="margin-bottom:6px;padding:9px 11px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <b style="font-size:13px">${esc(nm)}</b>
+            <b dir="ltr" style="color:var(--m-amber);font-size:13px">${Math.round(p).toLocaleString("en-US")} IQD</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--m-muted);margin-top:4px">
+            <span>${esc(prof)}</span><span dir="ltr">${esc(String(o.created_at || ""))}</span>
+          </div>
+        </div>`;
+      }).join("") || `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد عمليات في هذه الفترة</div>`}
+    `;
+  }
+
+  async function loadSasPackages() {
+    const box = document.getElementById("sasToolsBody");
+    if (!box) return;
+    box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري جلب الباقات...</div>`;
+    const rows = await trySasEndpoints([
+      { m: "POST", p: "index/profile", b: { page: 1, count: 100 } },
+      { m: "GET", p: "index/profile" },
+      { m: "GET", p: "list/profile/0" }
+    ]);
+    if (!rows || !rows.length) {
+      box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">تعذر جلب قائمة الباقات حالياً.</div>`;
+      return;
+    }
+    box.innerHTML = rows.map((p) => {
+      const nm = p.name || p.title || ("باقة #" + p.id);
+      const price = p.price ?? p.unit_price ?? p.user_price ?? "—";
+      const dl = p.downrate || p.download || p.rx || "";
+      const ul = p.uprate || p.upload || p.tx || "";
+      const exp = p.expiration_amount ? `${p.expiration_amount} ${p.expiration_unit || ""}` : "";
+      return `<div class="box" style="margin-bottom:7px;padding:11px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <b style="font-size:14px">${esc(nm)}</b>
+          <b dir="ltr" style="color:var(--m-green);font-size:13.5px">${esc(price)} IQD</b>
+        </div>
+        <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;display:flex;justify-content:space-between">
+          <span>${dl || ul ? `↓ ${esc(dl)} / ↑ ${esc(ul)}` : "معرّف #" + esc(p.id)}</span>
+          <span>${esc(exp)}</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  async function loadSasTickets() {
+    const box = document.getElementById("sasToolsBody");
+    if (!box) return;
+    box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري جلب التذاكر...</div>`;
+    const body = { page: 1, count: 50, sortBy: "id", direction: "desc", search: "" };
+    const cands = [];
+    (SAS_EP_HINTS.tickets || []).forEach((p) => {
+      cands.push({ m: "POST", p, b: body }, { m: "GET", p });
+    });
+    cands.push(
+      { m: "POST", p: "index/ticket", b: body },
+      { m: "GET", p: "index/ticket" },
+      { m: "POST", p: "index/tickets", b: body }
+    );
+    const rows = await trySasEndpoints(cands);
+    box.innerHTML = `
+      <div class="box" style="margin-bottom:10px">
+        <b style="font-size:13px;display:block;margin-bottom:6px">🎫 فتح تذكرة دعم جديدة</b>
+        <input id="sasNewTktSubj" type="text" placeholder="عنوان التذكرة" style="margin-bottom:6px">
+        <textarea id="sasNewTktMsg" rows="2" placeholder="تفاصيل المشكلة أو الطلب..." style="margin-bottom:8px"></textarea>
+        <button type="button" class="btn btn-sm btn-green" onclick="window.__sasCreateTicket()">📤 إرسال التذكرة</button>
+      </div>
+      ${(rows && rows.length) ? rows.map((t) => {
+        const subj = t.subject || t.title || ("تذكرة #" + (t.id || ""));
+        const st = t.status_text || t.status || "مفتوحة";
+        const dt = t.created_at || t.updated_at || "";
+        return `<div class="box" style="margin-bottom:7px;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <b style="font-size:13.5px">🎫 ${esc(subj)}</b>
+            <span class="badge" style="margin:0">${esc(st)}</span>
+          </div>
+          ${t.message || t.description ? `<div style="font-size:12px;color:var(--m-muted);margin-top:4px">${esc(String(t.message || t.description).slice(0, 180))}</div>` : ""}
+          ${dt ? `<div style="font-size:11px;color:var(--m-muted);margin-top:4px" dir="ltr">${esc(dt)}</div>` : ""}
+        </div>`;
+      }).join("") : `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد تذاكر مسجلة حالياً.</div>`}
+    `;
+  }
+
+  window.__sasCreateTicket = async function () {
+    const subject = String(document.getElementById("sasNewTktSubj")?.value || "").trim();
+    const message = String(document.getElementById("sasNewTktMsg")?.value || "").trim();
+    if (!subject || !message) return toast("أدخل عنوان التذكرة والتفاصيل");
+    const r = await window.sasReq("POST", "ticket", { subject, message, description: message, priority: 1 });
+    if (r && r.ok) {
+      toast("تم إرسال التذكرة بنجاح ✓");
+      loadSasTickets();
+    } else {
+      toast("⚠️ " + extractSasError(r, "تعذر إرسال التذكرة"));
+    }
+  };
+
+  window.__stFilterRows = function (cls, q) {
+    const low = String(q || "").trim().toLowerCase();
+    document.querySelectorAll("." + cls).forEach((el) => {
+      el.style.display = (!low || (el.getAttribute("data-q") || "").includes(low)) ? "" : "none";
+    });
+  };
+
+  // =========================================================================
+  // 3) دعم إيرثلنك الكامل (التقارير + قفل كلمة مرور الإيداع + تحويل الرصيد + وكيل الكارت + كل التقارير)
+  // =========================================================================
+  let _elVaultState = null;
+
+  function elParseDynamicForm(url, html) {
+    const doc = window.elParseHtml(html);
+    const hidden = window.elHiddenInputs(doc);
+    const fields = [];
+    const submits = [];
+    const summaries = [];
+
+    doc.querySelectorAll('span[id*="Balance" i], span[id*="Deposit" i], span[id*="Credit" i], span[id*="Total" i], span[id*="Limit" i], span[id*="Info" i]').forEach((sp) => {
+      const t = sp.textContent.trim().replace(/\s+/g, " ");
+      if (t && t.length > 1 && t.length < 140 && !summaries.includes(t)) summaries.push(t);
+    });
+
+    const labelMap = {};
+    doc.querySelectorAll("label[for]").forEach((lb) => {
+      const f = lb.getAttribute("for");
+      if (f) labelMap[f] = lb.textContent.trim();
+    });
+
+    doc.querySelectorAll("input, select, textarea").forEach((el) => {
+      const tag = el.tagName.toLowerCase();
+      const type = (el.getAttribute("type") || "text").toLowerCase();
+      const name = el.getAttribute("name") || "";
+      const id = el.getAttribute("id") || "";
+      if (!name || el.disabled) return;
+      if (type === "hidden") return;
+      if (type === "submit" || type === "button" || type === "image") {
+        const val = el.value || el.textContent.trim() || "تنفيذ";
+        if (!/cancel|reset|back|print|export/i.test(name + " " + val)) {
+          submits.push({ name, value: val });
+        }
+        return;
+      }
+      if (/^__/.test(name) || /ClientState/i.test(name)) return;
+      const rawLabel = labelMap[id] || el.getAttribute("placeholder") || el.getAttribute("title") || name.split("$").pop() || name;
+      if (tag === "select") {
+        const options = Array.from(el.options || []).map((o) => ({ value: o.value, text: o.textContent.trim(), selected: o.selected }));
+        fields.push({ tag: "select", type: "select", name, id, label: rawLabel, value: el.value || "", options });
+      } else {
+        fields.push({
+          tag,
+          type: (type === "password" || /pass/i.test(name)) ? "password" : type,
+          name,
+          id,
+          label: rawLabel,
+          value: type === "checkbox" ? (el.checked ? "on" : "") : (el.value || ""),
+          checked: !!el.checked
+        });
+      }
+    });
+
+    const lowUrl = String(url || "").toLowerCase();
+    const needsDepositLogin =
+      lowUrl.includes("cardrequestlogin.aspx") ||
+      fields.some((f) => /depositpass|cardrequest|txtpassword/i.test(f.name) && fields.length <= 2);
+
+    return { url, html, hidden, fields, submits, summaries, needsDepositLogin };
+  }
+
+  function elExtractTableData(html) {
+    const doc = window.elParseHtml(html);
+    let bestTable = null;
+    let bestScore = -1;
+    doc.querySelectorAll("table").forEach((tbl) => {
+      const rows = tbl.querySelectorAll("tr");
+      if (rows.length < 2) return;
+      const score = rows.length + (tbl.className && /rgMasterTable|grid/i.test(tbl.className) ? 50 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestTable = tbl;
+      }
+    });
+    const headers = [];
+    const outRows = [];
+    if (bestTable) {
+      const trs = Array.from(bestTable.querySelectorAll("tr"));
+      trs.forEach((tr, idx) => {
+        const ths = Array.from(tr.querySelectorAll("th")).map((c) => c.textContent.trim().replace(/\s+/g, " ")).filter(Boolean);
+        if (ths.length && !headers.length && idx < 3) {
+          ths.forEach((h) => headers.push(h));
+          return;
+        }
+        const tds = Array.from(tr.querySelectorAll("td")).map((c) => c.textContent.trim().replace(/\s+/g, " "));
+        const nonEmpty = tds.filter((x) => x && x !== "\u00a0");
+        if (nonEmpty.length && !/no records to display|command item/i.test(nonEmpty.join(" "))) {
+          outRows.push(tds);
+        }
+      });
+    }
+    return { headers, rows: outRows };
+  }
+
+  function elBuildDefaultSearchPost(html) {
+    const doc = window.elParseHtml(html);
+    const searchBtn = Array.from(doc.querySelectorAll('input[type="submit"], button[type="submit"]')).find((b) =>
+      /search|show|view|filter|submit|عرض|بحث/i.test((b.name || "") + " " + (b.value || "") + " " + (b.textContent || ""))
+    );
+    if (!searchBtn || !searchBtn.name) return null;
+    const form = window.elHiddenInputs(doc);
+    doc.querySelectorAll('input[type="radio"][name*="range" i]').forEach((r) => {
+      if (/all/i.test(r.value || "")) form[r.name] = r.value;
+    });
+    doc.querySelectorAll("select[name]").forEach((s) => {
+      if (s.value !== undefined) form[s.name] = s.value;
+    });
+    form[searchBtn.name] = searchBtn.value || "Search";
+    return form;
+  }
+
+  async function elUnlockDepositPassword(state, depPass, targetRelativePath) {
+    const form = Object.assign({}, state.hidden);
+    const passField = state.fields.find((f) => f.type === "password") || state.fields[0];
+    if (passField) form[passField.name] = depPass;
+    const subBtn = state.submits[0];
+    if (subBtn) form[subBtn.name] = subBtn.value || "Login";
+    const r = await window.elAuthedCall(state.url, { method: "POST", formFields: form, referer: state.url });
+    const err = window.elExtractError(window.elParseHtml(r.body), r.body);
+    if (/cardrequestlogin\.aspx/i.test(r.finalUrl || "")) {
+      throw new Error(err || "كلمة مرور الإيداع غير صحيحة");
+    }
+    if (targetRelativePath) {
+      const cleanPath = "/" + String(targetRelativePath).replace(/^\/+/, "");
+      return await window.elAuthedCall(cleanPath, { referer: r.finalUrl });
+    }
+    return r;
+  }
+
+  window.elOpenNativeReportModal = async function (relativePath, title) {
+    const cleanPath = "/" + String(relativePath || "").replace(/^\/+/, "");
+    openModal(title || "📊 تقرير Earthlink", cleanPath, `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري تحميل التقرير من بوابة إيرثلنك...</div>`);
+    try {
+      let r = await window.elAuthedCall(cleanPath);
+      const st = elParseDynamicForm(r.finalUrl, r.body);
+      if (st.needsDepositLogin) {
+        _elVaultState = { state: st, targetPath: cleanPath, title, mode: "report" };
+        openModal(title, "🔐 محمي بكلمة مرور الإيداع", `
+          <div class="box" style="border-color:var(--m-amber);color:var(--m-amber);font-size:12.5px">
+            🔐 هذا التقرير محمي بكلمة مرور الإيداع (Deposit Password) الخاصة بحسابك في إيرثلنك.
+          </div>
+          <label>كلمة مرور الإيداع</label>
+          <input id="elVaultPassInp" type="password" dir="ltr" placeholder="Deposit Password" onkeydown="if(event.key==='Enter')window.__elSubmitVaultUnlock()">
+          <div id="elVaultMsg" class="status" style="display:none;margin-bottom:8px"></div>
+          <button id="elVaultBtn" type="button" class="btn btn-green" onclick="window.__elSubmitVaultUnlock()">🔓 فتح التقرير</button>
+        `);
+        return;
+      }
+
+      let parsed = elExtractTableData(r.body);
+      if (!parsed.rows.length) {
+        const postForm = elBuildDefaultSearchPost(r.body);
+        if (postForm) {
+          const r2 = await window.elAuthedCall(r.finalUrl, { method: "POST", formFields: postForm, referer: r.finalUrl });
+          const parsed2 = elExtractTableData(r2.body);
+          if (parsed2.rows.length) {
+            r = r2;
+            parsed = parsed2;
+          }
+        }
+      }
+
+      renderElReportTable(title, cleanPath, parsed, st.summaries);
+    } catch (e) {
+      openModal(title, cleanPath, `
+        <div class="box" style="color:var(--m-red)">⚠️ ${esc(e.message || e)}</div>
+        <a class="btn btn-ghost" href="https://admin.earthlink.iq${cleanPath}" target="_blank" rel="noopener">🌐 فتح الصفحة في بوابة إيرثلنك</a>
+      `);
+    }
+  };
+
+  function renderElReportTable(title, cleanPath, parsed, summaries) {
+    const hdrs = parsed.headers || [];
+    const rows = parsed.rows || [];
+    const sumHtml = (summaries && summaries.length)
+      ? `<div class="box" style="border-color:var(--m-sky);font-size:12px">${summaries.slice(0, 6).map((x) => `<div>• ${esc(x)}</div>`).join("")}</div>`
+      : "";
+    const rowsHtml = rows.length
+      ? rows.slice(0, 120).map((cols) => {
+          const pairs = cols.map((v, i) => {
+            const k = hdrs[i] || `#${i + 1}`;
+            return v ? `<div class="ftth-kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>` : "";
+          }).filter(Boolean).join("");
+          const q = cols.join(" ").toLowerCase();
+          return `<div class="box elRepRow" data-q="${esc(q)}" style="margin-bottom:7px;padding:9px 11px">${pairs}</div>`;
+        }).join("")
+      : `<div class="box" style="text-align:center;color:var(--m-muted);padding:18px">لا توجد بيانات مسجلة في هذا التقرير حالياً.</div>`;
+
+    openModal(title, `${rows.length} سجل`, `
+      ${sumHtml}
+      ${rows.length ? `<input type="search" placeholder="🔍 بحث داخل التقرير..." oninput="window.__stFilterRows('elRepRow', this.value)" style="margin-bottom:8px">` : ""}
+      ${rowsHtml}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+        <button type="button" class="btn btn-sm btn-ghost" onclick="elOpenNativeReportModal('${esc(cleanPath)}','${esc(title)}')">↻ تحديث</button>
+        <a class="btn btn-sm btn-ghost" style="text-align:center;text-decoration:none" href="https://admin.earthlink.iq${cleanPath}" target="_blank" rel="noopener">🌐 فتح بالمتصفح</a>
+      </div>
+    `);
+  }
+
+  window.elOpenDepositProtectedModal = async function (relativePath, title) {
+    const cleanPath = "/" + String(relativePath || "").replace(/^\/+/, "");
+    openModal(title || "🔐 إجراء إيرثلنك", cleanPath, `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري تحميل النموذج من بوابة إيرثلنك...</div>`);
+    try {
+      const r = await window.elAuthedCall(cleanPath);
+      const st = elParseDynamicForm(r.finalUrl, r.body);
+      renderElDynamicFormModal(st, cleanPath, title);
+    } catch (e) {
+      openModal(title, cleanPath, `
+        <div class="box" style="color:var(--m-red)">⚠️ ${esc(e.message || e)}</div>
+        <a class="btn btn-ghost" href="https://admin.earthlink.iq${cleanPath}" target="_blank" rel="noopener">🌐 فتح في بوابة إيرثلنك</a>
+      `);
+    }
+  };
+
+  function renderElDynamicFormModal(st, cleanPath, title) {
+    if (st.needsDepositLogin) {
+      _elVaultState = { state: st, targetPath: cleanPath, title, mode: "form" };
+      openModal(title, "🔐 محمي بكلمة مرور الإيداع", `
+        <div class="box" style="border-color:var(--m-amber);color:var(--m-amber);font-size:12.5px">
+          🔐 هذا القسم محمي بكلمة مرور الإيداع (Deposit Password) الخاصة بحسابك.
+        </div>
+        <label>كلمة مرور الإيداع</label>
+        <input id="elVaultPassInp" type="password" dir="ltr" placeholder="Deposit Password" onkeydown="if(event.key==='Enter')window.__elSubmitVaultUnlock()">
+        <div id="elVaultMsg" class="status" style="display:none;margin-bottom:8px"></div>
+        <button id="elVaultBtn" type="button" class="btn btn-green" onclick="window.__elSubmitVaultUnlock()">🔓 فتح القسم</button>
+      `);
+      return;
+    }
+
+    _elVaultState = { state: st, targetPath: cleanPath, title, mode: "submit" };
+    const sumHtml = st.summaries.length
+      ? `<div class="box" style="border-color:var(--m-green);font-size:12.5px">${st.summaries.slice(0, 6).map((x) => `<div>• ${esc(x)}</div>`).join("")}</div>`
+      : "";
+    const fieldsHtml = st.fields.map((f, i) => {
+      if (f.tag === "select") {
+        const opts = f.options.map((o) => `<option value="${esc(o.value)}" ${o.selected ? "selected" : ""}>${esc(o.text)}</option>`).join("");
+        return `<label>${esc(f.label)}</label><select id="elDynF_${i}">${opts}</select>`;
+      }
+      if (f.type === "checkbox") {
+        return `<label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer"><input id="elDynF_${i}" type="checkbox" ${f.checked ? "checked" : ""} style="width:auto;margin:0"><span>${esc(f.label)}</span></label>`;
+      }
+      return `<label>${esc(f.label)}</label><input id="elDynF_${i}" type="${esc(f.type === "password" ? "password" : "text")}" dir="ltr" value="${esc(f.value)}">`;
+    }).join("");
+
+    const btnLbl = (st.submits[0] && st.submits[0].value) ? st.submits[0].value : "تنفيذ العملية";
+    openModal(title, cleanPath, `
+      ${sumHtml}
+      ${fieldsHtml || `<div class="box" style="color:var(--m-muted)">لا توجد حقول إدخال متاحة في هذه الصفحة.</div>`}
+      <div id="elDynMsg" class="status" style="display:none;margin-bottom:8px"></div>
+      ${st.fields.length ? `<button id="elDynBtn" type="button" class="btn btn-green" style="margin-bottom:8px" onclick="window.__elSubmitDynamicForm()">✅ ${esc(btnLbl)}</button>` : ""}
+      <a class="btn btn-sm btn-ghost" style="display:block;text-align:center;text-decoration:none" href="https://admin.earthlink.iq${cleanPath}" target="_blank" rel="noopener">🌐 فتح الصفحة الأصلية بالمتصفح</a>
+    `);
+  }
+
+  window.__elSubmitVaultUnlock = async function () {
+    const ctx = _elVaultState;
+    if (!ctx) return;
+    const pw = String(document.getElementById("elVaultPassInp")?.value || "").trim();
+    const msgEl = document.getElementById("elVaultMsg");
+    const btn = document.getElementById("elVaultBtn");
+    if (!pw) { toast("أدخل كلمة مرور الإيداع"); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري التحقق..."; }
+    try {
+      const r = await elUnlockDepositPassword(ctx.state, pw, ctx.targetPath);
+      if (ctx.mode === "report") {
+        let parsed = elExtractTableData(r.body);
+        if (!parsed.rows.length) {
+          const postForm = elBuildDefaultSearchPost(r.body);
+          if (postForm) {
+            const r2 = await window.elAuthedCall(r.finalUrl, { method: "POST", formFields: postForm, referer: r.finalUrl });
+            const p2 = elExtractTableData(r2.body);
+            if (p2.rows.length) parsed = p2;
+          }
+        }
+        renderElReportTable(ctx.title, ctx.targetPath, parsed, elParseDynamicForm(r.finalUrl, r.body).summaries);
+      } else {
+        renderElDynamicFormModal(elParseDynamicForm(r.finalUrl, r.body), ctx.targetPath, ctx.title);
+      }
+    } catch (e) {
+      if (msgEl) { msgEl.style.display = "block"; msgEl.style.color = "var(--m-red)"; msgEl.textContent = "⚠️ " + (e.message || e); }
+      if (btn) { btn.disabled = false; btn.textContent = "🔓 فتح"; }
+    }
+  };
+
+  window.__elSubmitDynamicForm = async function () {
+    const ctx = _elVaultState;
+    if (!ctx || !ctx.state) return;
+    const st = ctx.state;
+    const btn = document.getElementById("elDynBtn");
+    const msgEl = document.getElementById("elDynMsg");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري التنفيذ..."; }
+    try {
+      const form = Object.assign({}, st.hidden);
+      st.fields.forEach((f, i) => {
+        const el = document.getElementById("elDynF_" + i);
+        if (!el) return;
+        if (f.type === "checkbox") { if (el.checked) form[f.name] = "on"; }
+        else form[f.name] = el.value;
+      });
+      if (st.submits[0]) form[st.submits[0].name] = st.submits[0].value;
+      const r = await window.elAuthedCall(st.url, { method: "POST", formFields: form, referer: st.url });
+      const err = window.elExtractError(window.elParseHtml(r.body), r.body);
+      if (err) throw new Error(err);
+      toast("تم تنفيذ العملية بنجاح ✓");
+      if (msgEl) { msgEl.style.display = "block"; msgEl.style.color = "var(--m-green)"; msgEl.textContent = "✓ تم التنفيذ بنجاح"; }
+      if (typeof window.elLoadMetrics === "function") window.elLoadMetrics();
+    } catch (e) {
+      if (msgEl) { msgEl.style.display = "block"; msgEl.style.color = "var(--m-red)"; msgEl.textContent = "⚠️ " + (e.message || e); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "✅ تنفيذ العملية"; }
+    }
+  };
+
+  window.elOpenChangeCardAffiliateModal = async function () {
+    await window.elOpenDepositProtectedModal("PrepayCard/ChangeCardAffiliate.aspx", "🔄 تغيير وكيل الكارت · Earthlink");
+  };
+
+  window.elOpenChangeAccountPasswordModal = async function () {
+    await window.elOpenDepositProtectedModal("ResellerInfo/Account.aspx", "🔐 تغيير كلمة مرور الحساب · Earthlink");
+  };
+
+  window.elOpenAllReportsHubModal = function () {
+    const items = [
+      { ic: "💸", t: "تحويل الرصيد", fn: "elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','💸 تحويل الرصيد · Earthlink')" },
+      { ic: "💳", t: "طلب كارتات / إيداع", fn: "elOpenDepositProtectedModal('Deposit/PAddRequest.aspx','💳 طلب كارتات / إيداع · Earthlink')" },
+      { ic: "🔄", t: "تغيير وكيل الكارت", fn: "elOpenChangeCardAffiliateModal()" },
+      { ic: "🔐", t: "كلمة مرور الحساب", fn: "elOpenChangeAccountPasswordModal()" },
+      { ic: "🔑", t: "كلمة مرور الإيداع", fn: "elOpenDepositPassModal()" },
+      { ic: "📊", t: "كشف الحساب", fn: "elOpenNativeReportModal('Deposit/AccountStatement.aspx','📊 كشف الحساب · Earthlink')" },
+      { ic: "⚠️", t: "سجل أخطاء الدخول", fn: "elOpenNativeReportModal('UserLog.aspx','⚠️ سجل أخطاء الدخول · Earthlink')" },
+      { ic: "🎫", t: "الكارتات المطلوبة", fn: "elOpenNativeReportModal('PrepayCard/PrePaidNeeded.aspx','🎫 الكارتات المطلوبة · Earthlink')" },
+      { ic: "🔌", t: "جلسات المشتركين", fn: "elOpenNativeReportModal('Reports/Sessions.aspx','🔌 جلسات المشتركين · Earthlink')" },
+      { ic: "🕵️", t: "سجل التدقيق", fn: "elOpenNativeReportModal('log/AuditLog.aspx','🕵️ سجل التدقيق · Earthlink')" },
+      { ic: "📈", t: "إحصائيات الاشتراكات", fn: "elOpenNativeReportModal('Reports/UsersStats.aspx','📈 إحصائيات الاشتراكات · Earthlink')" },
+      { ic: "📊", t: "أنواع الحسابات", fn: "elOpenNativeReportModal('Reports/PrepaidStats.aspx','📊 أنواع الحسابات · Earthlink')" },
+      { ic: "🧪", t: "تقرير استهلاك التيستات", fn: "elOpenNativeReportModal('Reports/TestsUsageReport.aspx','🧪 استهلاك التيستات · Earthlink')" },
+      { ic: "🏆", t: "برامج الحوافز", fn: "elOpenNativeReportModal('PrepayCard/IncentivePrograms.aspx','🏆 برامج الحوافز · Earthlink')" },
+      { ic: "📡", t: "سجل فحوصات اللنك", fn: "elOpenNativeReportModal('Reports/LinkStatsHistory.aspx','📡 سجل فحوصات اللنك · Earthlink')" },
+      { ic: "👥", t: "تقرير المجموعات", fn: "elOpenNativeReportModal('Reports/AffiliateGroupReport.aspx','👥 تقرير المجموعات · Earthlink')" },
+      { ic: "❓", t: "الأسئلة الشائعة", fn: "elOpenNativeReportModal('Support/FAQ.aspx','❓ الأسئلة الشائعة · Earthlink')" },
+      { ic: "🟢", t: "المتصلين الآن", fn: "elOpenOnlineUsersModal()" },
+      { ic: "📢", t: "الإعلانات", fn: "elOpenAnnouncementsModal()" },
+      { ic: "💰", t: "أسعار الكارتات", fn: "elOpenCardPricesModal()" },
+      { ic: "🎫", t: "التذاكر والدعم", fn: "elOpenTicketsModal()" },
+      { ic: "🔍", t: "فحص الكارتات", fn: "elOpenPrepaidCardsModal()" }
+    ];
+    openModal("📑 كل تقارير وأدوات إيرثلنك", "بوابة admin.earthlink.iq الكاملة", `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${items.map((x) => `<button type="button" class="btn btn-ghost" style="padding:11px 8px;font-size:12.5px;border-radius:14px" onclick="${x.fn}">${x.ic} ${esc(x.t)}</button>`).join("")}
+      </div>
+    `);
+  };
+
+  // =========================================================================
+  // 4) تنبيهات واتساب والقوالب (مطابق لـ Sas4WhatsAppEngine في التطبيق)
+  // =========================================================================
+  let _waTab = "expiring"; // expiring | expired | all | templates
+
+  function normalizeIraqPhone(raw) {
+    let d = String(raw || "").replace(/[^0-9]/g, "");
+    if (!d) return "";
+    if (d.startsWith("00964")) d = d.slice(2);
+    if (d.startsWith("07") && d.length >= 11) d = "964" + d.slice(1);
+    else if (d.startsWith("7") && d.length === 10) d = "964" + d;
+    return d.length >= 10 ? d : "";
+  }
+
+  function getWaThreshold() {
+    const v = parseInt(localStorage.getItem(WA_STORE_DAYS) || "3", 10);
+    return (isNaN(v) || v < 1 || v > 14) ? 3 : v;
+  }
+
+  function getWaSentMap() {
+    try { return JSON.parse(localStorage.getItem(WA_STORE_SENT) || "{}"); } catch (_) { return {}; }
+  }
+  function markWaSent(uid, exp) {
+    const m = getWaSentMap();
+    m[`${uid}_${String(exp || "").slice(0, 10)}`] = Date.now();
+    try { localStorage.setItem(WA_STORE_SENT, JSON.stringify(m)); } catch (_) {}
+  }
+  function isWaSent(uid, exp) {
+    const m = getWaSentMap();
+    return Boolean(m[`${uid}_${String(exp || "").slice(0, 10)}`]);
+  }
+
+  function renderWaMsg(tpl, sub) {
+    const agent = localStorage.getItem(WA_STORE_AGENT) || localStorage.getItem("web_company_name") || "HARON NET";
+    const debt = Number(sub.loan || sub.loanBalance || 0);
+    const debtStr = debt > 0 ? Math.round(debt).toLocaleString("en-US") + " IQD" : "0 IQD";
+    const debtLine = debt > 0 ? `المبلغ المتبقي (دين): ${debtStr}\n` : "";
+    return String(tpl || DEFAULT_EXP_TPL)
+      .replace(/\{name\}/g, sub.fullName || sub.username || "")
+      .replace(/\{username\}/g, sub.username || "")
+      .replace(/\{days\}/g, String(sub.days ?? 0))
+      .replace(/\{expiry\}/g, String(sub.expiration || "—").slice(0, 10))
+      .replace(/\{profile\}/g, sub.profile || "—")
+      .replace(/\{debt\}/g, debtStr)
+      .replace(/\{debt_line\}/g, debtLine)
+      .replace(/\{agent\}/g, agent);
+  }
+
+  window.openWebWhatsAppQueueModal = function (tab = "expiring") {
+    _waTab = tab;
+    renderWaModal();
+  };
+
+  function renderWaModal() {
+    const thresh = getWaThreshold();
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const expSoon = subs.filter((s) => s.isActive && Number(s.days || 0) <= thresh);
+    const expired = subs.filter((s) => !s.isActive || Number(s.days || 0) <= 0);
+    const withPhone = subs.filter((s) => normalizeIraqPhone(s.phone || s.mobile || s.phoneNumber));
+
+    const tabBtn = (k, lbl) => {
+      const on = _waTab === k;
+      return `<button type="button" class="btn btn-sm btn-ghost" style="${on ? "background:var(--m-green);color:#041A12;border-color:var(--m-green)" : ""}" onclick="window.openWebWhatsAppQueueModal('${k}')">${lbl}</button>`;
+    };
+
+    let body = "";
+    if (_waTab === "templates") {
+      const expTpl = localStorage.getItem(WA_STORE_EXP_TPL) || DEFAULT_EXP_TPL;
+      const renTpl = localStorage.getItem(WA_STORE_REN_TPL) || DEFAULT_REN_TPL;
+      const agent = localStorage.getItem(WA_STORE_AGENT) || localStorage.getItem("web_company_name") || "";
+      body = `
+        <div class="box">
+          <label>عدد أيام تنبيه «قرب الانتهاء» (1 إلى 14 يوم)</label>
+          <input id="waCfgDays" type="number" min="1" max="14" dir="ltr" value="${thresh}">
+          <label>اسم الشبكة / الوكيل (يظهر مكان {agent})</label>
+          <input id="waCfgAgent" type="text" value="${esc(agent)}" placeholder="مثال: شبكة هارون نت">
+          <label>قالب تنبيه قرب الانتهاء</label>
+          <textarea id="waCfgExpTpl" rows="5">${esc(expTpl)}</textarea>
+          <label>قالب وصل التجديد</label>
+          <textarea id="waCfgRenTpl" rows="4">${esc(renTpl)}</textarea>
+          <div style="font-size:11px;color:var(--m-muted);margin-bottom:10px;line-height:1.6">
+            المتغيرات المتاحة: <b dir="ltr">{name} {username} {days} {expiry} {profile} {debt} {debt_line} {agent}</b>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button type="button" class="btn btn-green" onclick="window.__waSaveSettings()">✓ حفظ القوالب</button>
+            <button type="button" class="btn btn-ghost" onclick="window.__waResetTemplates()">↺ الافتراضي</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const list = _waTab === "expiring" ? expSoon : (_waTab === "expired" ? expired : withPhone);
+      body = list.length ? list.slice(0, 80).map((s) => {
+        const rawPh = s.phone || s.mobile || s.phoneNumber || "";
+        const intl = normalizeIraqPhone(rawPh);
+        const sent = isWaSent(s.id, s.expiration);
+        const debt = Number(s.loan || s.loanBalance || 0);
+        return `<div class="box" style="margin-bottom:8px;padding:10px 12px;border-color:${sent ? "var(--m-green)" : "var(--m-border)"}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <b style="font-size:14px">${esc(s.fullName || s.username)}</b>
+              <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px" dir="ltr">${esc(s.username)} · ${esc(rawPh || "بدون رقم")}</div>
+            </div>
+            <span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:${Number(s.days || 0) <= 0 ? "var(--m-red-bg)" : "var(--m-amber-bg)"};color:${Number(s.days || 0) <= 0 ? "var(--m-red)" : "var(--m-amber)"}">${Number(s.days || 0)} يوم</span>
+          </div>
+          ${debt > 0 ? `<div style="font-size:11.5px;color:var(--m-amber);margin-top:4px">💳 دين مسجّل: ${Math.round(debt).toLocaleString("en-US")} IQD</div>` : ""}
+          <div style="display:flex;gap:6px;margin-top:8px">
+            ${intl
+              ? `<button type="button" class="btn btn-sm ${sent ? "btn-ghost" : "btn-green"}" style="flex:1" onclick="window.__waSendToSub(${Number(s.id) || 0},'${esc(s.username)}')">${sent ? "✓ أُرسل (إعادة إرسال)" : "💬 إرسال عبر واتساب"}</button>`
+              : `<button type="button" class="btn btn-sm btn-ghost" style="flex:1;opacity:.65" onclick="toast('لا يوجد رقم هاتف مسجل لهذا المشترك')">بدون رقم هاتف</button>`
+            }
+            <button type="button" class="btn btn-sm btn-ghost" onclick="window.__waCopyForSub(${Number(s.id) || 0},'${esc(s.username)}')">📋 نسخ</button>
+          </div>
+        </div>`;
+      }).join("") : `<div class="box" style="text-align:center;color:var(--m-muted);padding:20px">لا يوجد مشتركين في هذا القسم حالياً.</div>`;
+    }
+
+    openModal("💬 تنبيهات واتساب والقوالب", `قرب الانتهاء ≤ ${thresh} أيام`, `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px">
+        ${tabBtn("expiring", `قرب الانتهاء (${expSoon.length})`)}
+        ${tabBtn("expired", `منتهي (${expired.length})`)}
+        ${tabBtn("all", `الكل (${withPhone.length})`)}
+        ${tabBtn("templates", "⚙ القوالب")}
+      </div>
+      ${body}
+    `);
+  }
+
+  function findSub(id, uname) {
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    return subs.find((s) => (id && Number(s.id) === Number(id)) || (uname && s.username === uname)) || null;
+  }
+
+  window.__waSendToSub = function (id, uname) {
+    const s = findSub(id, uname);
+    if (!s) return;
+    const intl = normalizeIraqPhone(s.phone || s.mobile || s.phoneNumber || "");
+    if (!intl) return toast("لا يوجد رقم هاتف صحيح");
+    const tpl = localStorage.getItem(WA_STORE_EXP_TPL) || DEFAULT_EXP_TPL;
+    const txt = renderWaMsg(tpl, s);
+    markWaSent(s.id, s.expiration);
+    window.open(`https://wa.me/${intl}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+    renderWaModal();
+  };
+
+  window.__waCopyForSub = function (id, uname) {
+    const s = findSub(id, uname);
+    if (!s) return;
+    const tpl = localStorage.getItem(WA_STORE_EXP_TPL) || DEFAULT_EXP_TPL;
+    copyStr(renderWaMsg(tpl, s), "تم نسخ رسالة التنبيه ✓");
+  };
+
+  window.__waSaveSettings = function () {
+    const d = Math.max(1, Math.min(14, parseInt(document.getElementById("waCfgDays")?.value || "3", 10) || 3));
+    const ag = String(document.getElementById("waCfgAgent")?.value || "").trim();
+    const exp = String(document.getElementById("waCfgExpTpl")?.value || "").trim() || DEFAULT_EXP_TPL;
+    const ren = String(document.getElementById("waCfgRenTpl")?.value || "").trim() || DEFAULT_REN_TPL;
+    localStorage.setItem(WA_STORE_DAYS, String(d));
+    localStorage.setItem(WA_STORE_AGENT, ag);
+    localStorage.setItem(WA_STORE_EXP_TPL, exp);
+    localStorage.setItem(WA_STORE_REN_TPL, ren);
+    toast("تم حفظ القوالب وإعدادات واتساب ✓");
+    renderWaModal();
+  };
+
+  window.__waResetTemplates = function () {
+    localStorage.removeItem(WA_STORE_EXP_TPL);
+    localStorage.removeItem(WA_STORE_REN_TPL);
+    toast("تمت استعادة القوالب الافتراضية ✓");
+    renderWaModal();
+  };
+
+  // =========================================================================
+  // 5) ربط تلقائي مع دورة حياة الصفحة وتبديل البوابات
+  // =========================================================================
+  function hookLifecycle() {
+    syncHomeToolsCards();
+    ["loadMetrics", "doLogin", "updateElBrandChrome", "renderList"].forEach((fn) => {
+      if (typeof window[fn] === "function" && !window[fn].__parityWrapped) {
+        const orig = window[fn];
+        const wrapped = function (...args) {
+          syncHomeToolsCards();
+          return orig.apply(this, args);
+        };
+        wrapped.__parityWrapped = true;
+        window[fn] = wrapped;
+      }
+    });
+    if (typeof window.haronWebOpenAddSub === "function" && !window.haronWebOpenAddSub.__elWrapped) {
+      const origAdd = window.haronWebOpenAddSub;
+      const wrappedAdd = function (...args) {
+        if (getPortalMode() === "earthlink" && typeof window.elOpenCreateUserModal === "function") {
+          return window.elOpenCreateUserModal();
+        }
+        return origAdd.apply(this, args);
+      };
+      wrappedAdd.__elWrapped = true;
+      window.haronWebOpenAddSub = wrappedAdd;
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    hookLifecycle();
+    setTimeout(hookLifecycle, 400);
+    setTimeout(hookLifecycle, 1200);
+  });
+  setTimeout(hookLifecycle, 200);
+})();
