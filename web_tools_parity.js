@@ -1619,36 +1619,42 @@
   }
 
   async function resolveCloudIdentity() {
-    let phone = "";
-    let deviceId = "";
+    let token = "", phone = "", key = "", deviceId = "", name = "";
     try {
       if (typeof window.haronGetCloudIdentity === "function") {
         const id = await window.haronGetCloudIdentity();
         if (id) {
+          token = String(id.token || "").trim();
           phone = String(id.phone || "").trim();
+          key = String(id.key || "").trim();
           deviceId = String(id.deviceId || "").trim();
+          name = String(id.name || "").trim();
         }
       }
     } catch (_) {}
     const ls = window.localStorage;
     if (!phone) phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
-    if (!deviceId) deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
-    try {
-      if ((!phone || !deviceId) && window.Sas4License) {
-        if (typeof window.Sas4License.status === "function") {
+    if (!token) token = (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim();
+    if (!key) key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
+    if (!deviceId || deviceId.startsWith("web_")) {
+      try {
+        if (window.Sas4License && typeof window.Sas4License.status === "function") {
           const st = await window.Sas4License.status();
-          if (st) {
-            if (!phone && st.phone) phone = String(st.phone).trim();
-            if (!deviceId && st.device) deviceId = String(st.device).trim();
-          }
+          const rd = st && (st.deviceCode || st.devCode || st.deviceId || st.device);
+          if (rd) deviceId = String(rd).trim();
+          if (!phone && st && st.phone) phone = String(st.phone).trim();
         }
-      }
-    } catch (_) {}
-    if (!deviceId) {
-      deviceId = "web_" + Math.random().toString(36).slice(2, 10);
-      try { ls.setItem("lic_device_id", deviceId); } catch (_) {}
+      } catch (_) {}
     }
-    return { phone, deviceId };
+    if (!deviceId) {
+      const domDev = String(document.getElementById("licDevCode")?.textContent || "").trim();
+      if (domDev && domDev !== "-----") deviceId = domDev;
+    }
+    // توحيد صيغة الرقم العراقي (07XXXXXXXXX)
+    const pDigits = phone.replace(/[^0-9]/g, "");
+    if (pDigits.startsWith("9647") && pDigits.length === 13) phone = "0" + pDigits.slice(3);
+    else if (pDigits.startsWith("7") && pDigits.length === 10) phone = "0" + pDigits;
+    return { token, phone, key, deviceId, name };
   }
 
   function paintSubCardSummary() {
@@ -1680,8 +1686,12 @@
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
+          token: id.token || undefined,
+          cloudToken: id.token || undefined,
+          key: id.key || undefined,
           phone: id.phone,
           deviceId: id.deviceId,
+          deviceCode: id.deviceId,
           syncSecret: localStorage.getItem(K_SEC) || "",
           users: buildUsersArray(subs)
         })
@@ -1861,7 +1871,7 @@
         throw new Error((res && res.error) || "فشلت المزامنة");
       }
     } catch (e) {
-      if (st) { st.style.color = "var(--m-red)"; st.textContent = "❌ " + (e.message || e); }
+      if (st) { st.style.color = "var(--m-red)"; st.textContent = String(e.message || e); }
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = `مزامنة المشتركين الآن (${subs.length})`; }
     }
@@ -1888,8 +1898,12 @@
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
+          token: id.token || undefined,
+          cloudToken: id.token || undefined,
+          key: id.key || undefined,
           phone: id.phone,
           deviceId: id.deviceId,
+          deviceCode: id.deviceId,
           syncSecret: localStorage.getItem(K_SEC) || "",
           agentCode: code,
           title,
@@ -1907,7 +1921,7 @@
         throw new Error((res && res.error) || "تعذر إرسال التبليغ");
       }
     } catch (e) {
-      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = "❌ " + (e.message || e); }
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = String(e.message || e); }
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "📤 إرسال التبليغ"; }
     }

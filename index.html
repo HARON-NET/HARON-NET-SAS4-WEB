@@ -167,6 +167,8 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   <link rel="stylesheet" href="./web_polish.css?v=20261211fix6">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
+<script>try{if(localStorage.getItem("sas4_token"))document.documentElement.classList.add("haron-has-session");}catch(_){}</script>
+<style>/* HARON_PREPAINT_SESSION_GUARD */html.haron-has-session #loginView{display:none!important}html.haron-has-session #appView{display:block!important}</style>
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -748,34 +750,13 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     </div>
   </div>
 </div>
-<script>
-(function() {
-  if (location.search) {
-    history.replaceState(null, "", location.pathname);
-  }
-  let domFired = document.readyState !== "loading";
-  window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
-
-  const v = Date.now();
-  const files = ["ftth.js?v=20261211iso1", "earthlink.js?v=20261211iso1", "app.js?v=20261211iso1", "license.js?v=20261211fix6", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
-  let idx = 0;
-
-  function loadNext() {
-    if (idx >= files.length) {
-      if (domFired) window.dispatchEvent(new Event("DOMContentLoaded"));
-      return;
-    }
-    const s = document.createElement("script");
-    const _f = files[idx++]; s.src = _f + (_f.includes("?") ? "&t=" : "?t=") + v;
-    s.onload = loadNext;
-    s.onerror = loadNext;
-    document.body.appendChild(s);
-  }
-  loadNext();
-
-  /* تم إيقاف إعادة التحميل القسري لمنع وميض الشاشة */
-})();
-</script>
+<script>if(location.search)try{history.replaceState(null,"",location.pathname);}catch(_){}</script>
+  <script src="./ftth.js?v=20261211fix7"></script>
+  <script src="./earthlink.js?v=20261211fix7"></script>
+  <script src="./app.js?v=20261211fix7"></script>
+  <script src="./license.js?v=20261211fix7"></script>
+  <script src="./details.js?v=20261211fix7"></script>
+  <script src="./manager_theme.js?v=20261211fix7"></script>
   <script>
 function toggleFullScreen() {
   const doc = document.documentElement;
@@ -789,17 +770,17 @@ function toggleFullScreen() {
 }
   </script>
   
-  <script src="./web_upgrades.js?v=20261211fix6"></script>
+  <script src="./web_upgrades.js?v=20261211fix7"></script>
   <script src="./web_full_parity.js?v=20261211fix5"></script>
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261211iso1"></script>
-  <script src="./web_tools_parity.js?v=20261211fix6"></script>
+  <script src="./web_bento_ui.js?v=20261211fix7"></script>
+  <script src="./web_tools_parity.js?v=20261211fix7"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
-  <script src="./web_applock.js?v=20261211fix6"></script>
-  <script src="./web_nav_engine.js?v=20261211m4"></script>
-  <script src="./web_portal_isolation.js?v=20261211fix5"></script>
+  <script src="./web_applock.js?v=20261211fix7"></script>
+  <script src="./web_nav_engine.js?v=20261211fix7"></script>
+  <script src="./web_portal_isolation.js?v=20261211fix7"></script>
 </body>
 </html>
 

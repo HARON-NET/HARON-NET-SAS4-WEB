@@ -1283,8 +1283,19 @@ const Sas4License = (() => {
       }
     } catch (_) {}
     try {
+      const st2 = await status().catch(() => null);
+      if (st2) {
+        const realD = st2.deviceCode || st2.devCode || st2.deviceId || st2.device || "";
+        if (realD && !String(realD).startsWith("web_")) deviceId = String(realD).trim();
+      }
+      if (!deviceId && typeof deviceCode === "function") deviceId = String(await deviceCode() || "").trim();
       if (!deviceId && typeof deviceCode === "function") {
         deviceId = String(await deviceCode() || "").trim();
+      }
+      if (!deviceId) {
+        const elDev = document.getElementById("licDevCode");
+        const txtDev = elDev ? String(elDev.textContent || "").trim() : "";
+        if (txtDev && txtDev !== "-----" && txtDev.length >= 4) deviceId = txtDev;
       }
     } catch (_) {}
     try {
@@ -1293,7 +1304,7 @@ const Sas4License = (() => {
       if (!phone) phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
       if (!name) name = (ls.getItem("lic_cloud_name") || ls.getItem("cloud_name") || "").trim();
       if (!key) key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
-      if (!deviceId) deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+      if (!deviceId) { const _d = (ls.getItem("sas4_device_id") || ls.getItem("lic_device_id") || "").trim(); if (_d && !_d.startsWith("web_")) deviceId = _d; }
       if (phone) ls.setItem("lic_cloud_phone", phone);
       if (name) ls.setItem("lic_cloud_name", name);
       if (deviceId) ls.setItem("lic_device_id", deviceId);

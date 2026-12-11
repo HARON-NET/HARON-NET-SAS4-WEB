@@ -253,7 +253,7 @@ async function sasReq(m, p, o = null) {
   return r;
 }
 
-function refreshAll() { loadMetrics(); loadSubs(); }
+function refreshAll() { loadMetrics(); loadSubs(); if (typeof window.haronPreloadSas4Gateways === "function") window.haronPreloadSas4Gateways(false); }
 
 async function loadMetrics() {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadMetrics();
@@ -747,6 +747,7 @@ function logout() {
   ["detailModal", "settingsModal"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
   const dv = document.getElementById("subDetailView"); if (dv) dv.style.display = "none";
   document.getElementById("appView").style.display = "none";
+  document.documentElement.classList.remove("haron-has-session");
   document.getElementById("loginView").style.display = "flex";
 }
 
@@ -762,8 +763,11 @@ window.addEventListener("DOMContentLoaded", () => {
   if (gs("sas4_token")) {
     document.getElementById("loginView").style.display = "none";
     document.getElementById("appView").style.display = "block";
+    document.documentElement.classList.remove("haron-has-session");
     startLiveLoop();
     refreshAll();
+  } else {
+    document.documentElement.classList.remove("haron-has-session");
   }
 });
     

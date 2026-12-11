@@ -94,10 +94,7 @@
     let key = ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "";
     let name = ls.getItem("lic_cloud_name") || ls.getItem("cloud_name") || "";
     let deviceId = ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "";
-    if (!deviceId) {
-      deviceId = "web_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-      ls.setItem("lic_device_id", deviceId);
-    }
+    if (deviceId && deviceId.startsWith("web_") && ls.getItem("sas4_device_id")) deviceId = ls.getItem("sas4_device_id");
     try {
       if (window.Sas4License && typeof window.Sas4License.getStatus === "function") {
         const st = window.Sas4License.getStatus();

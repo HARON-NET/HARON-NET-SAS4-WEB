@@ -9,6 +9,7 @@
   let _seq = 1;
   let _lastBackAt = 0;
   let _allowRealExit = false;
+  let _gestureArmed = false;
 
   function isElVisible(el) {
     if (!el || !el.isConnected) return false;
@@ -16,14 +17,17 @@
     return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
   }
 
-  function armHistoryGuard() {
+  function armHistoryGuard(fromGesture = false) {
     if (_allowRealExit) return;
+    const activeGesture = fromGesture || Boolean(navigator.userActivation && navigator.userActivation.hasBeenActive);
+    if (!activeGesture) return;
     try {
-      if (!history.state || !history.state.haronGuard) {
+      if (!_gestureArmed || !history.state || !history.state.haronGuard) {
         if (!history.state || !history.state.haronBase) {
           history.replaceState({ haronBase: true }, "", location.pathname);
         }
         history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname);
+        _gestureArmed = true;
       }
     } catch (_) {}
   }
@@ -207,13 +211,14 @@
 
   // تفعيل الحارس مع أول تفاعل للمستخدم (لضمان التزام Chrome/Safari بـ popstate)
   const onUserAct = () => {
-    armHistoryGuard();
+    armHistoryGuard(true);
     setTimeout(syncModalScrollLock, 60);
   };
   document.addEventListener("pointerdown", onUserAct, { passive: true, capture: true });
+  document.addEventListener("touchstart", () => armHistoryGuard(true), { passive: true, capture: true });
   document.addEventListener("click", () => setTimeout(syncModalScrollLock, 80), { passive: true, capture: true });
   document.addEventListener("keydown", (e) => {
-    armHistoryGuard();
+    armHistoryGuard(true);
     if (e.key === "Escape") {
       if (performInAppBack()) {
         e.preventDefault();
@@ -257,7 +262,6 @@
   };
 
   function boot() {
-    armHistoryGuard();
     initScrollTopBtn();
     syncModalScrollLock();
   }
