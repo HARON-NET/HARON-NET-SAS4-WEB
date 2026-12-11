@@ -151,108 +151,308 @@
   }
 
   // =========================================================================
-  // 1) الإيداع المالي الذاتي لـ SAS4 (ZainCash / Voucher / Kushok) — مطابق للأندرويد
+  // 1) الإيداع المالي الذاتي الديناميكي لـ SAS4 (يسحب طرق كل شركة تلقائياً 1:1 مع التطبيق)
   // =========================================================================
   let _sdGateways = [];
   let _sdSelected = null;
   let _sdLastUrl = "";
-  let _sdLastGwName = "zaincashv2";
+  let _sdLastGwName = "";
+  let _sdCacheScope = "";
+  let _sdPreloadBusy = false;
+  let _sdReturnWatchArmed = false;
+
+  const SD_SVG_WALLET = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"></rect><line x1="2" y1="10" x2="22" y2="10"></line><line x1="6" y1="15" x2="10" y2="15"></line></svg>';
+  const SD_SVG_TICKET = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2M13 17v2M13 11v2"></path></svg>';
+  const SD_SVG_RECEIPT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2H4z"></path><path d="M8 7h8M8 11h8M8 15h5"></path></svg>';
+  const SD_SVG_ZAP = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>';
+  const SD_SVG_EXT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>';
+
+  function sdNormalizeDigits(raw) {
+    return String(raw || "")
+      .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06F0))
+      .trim();
+  }
 
   function isPinGateway(internalName) {
     const low = String(internalName || "").toLowerCase();
     return low === "voucher" || low === "kushok";
   }
 
-  window.openSas4SelfDepositModal = async function () {
-    if (getPortalMode() !== "sas4") {
-      toast("الإيداع المالي الذاتي خاص ببوابات SAS4");
+  function sdGatewayIcon(internalName) {
+    const low = String(internalName || "").toLowerCase();
+    if (low === "voucher" || low === "kushok") return SD_SVG_TICKET;
+    if (low === "tasdid") return SD_SVG_RECEIPT;
+    if (low.includes("zaincash")) return SD_SVG_ZAP;
+    return SD_SVG_WALLET;
+  }
+
+  function sdGatewayTag(internalName) {
+    const low = String(internalName || "").toLowerCase();
+    if (low === "voucher") return "قسيمة ساس";
+    if (low === "kushok") return "قسيمة كشك";
+    if (low === "tasdid") return "فاتورة تسديد";
+    if (low.includes("zaincash")) return "محفظة إلكترونية";
+    if (low === "hyperpay") return "بطاقة مصرفية";
+    return "دفع إلكتروني";
+  }
+
+  function sdCurrentScopeKey() {
+    const base = (localStorage.getItem("sas4_api_base") || localStorage.getItem("sas4_login_url") || "").trim().toLowerCase();
+    const usr = (localStorage.getItem("sas4_user") || "").trim().toLowerCase();
+    return base + "|" + usr;
+  }
+
+  function sdHostLabel() {
+    const raw = (localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "").trim();
+    const host = raw.replace(/^https?:\/\//i, "").split("/")[0];
+    return host || "سيرفر SAS4";
+  }
+
+  function sdParseGateways(r) {
+    const j = parseJsonResp(r);
+    const arr = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
+    return arr.map((o) => {
+      const rawInt = String(o.internal_name || o.internalName || "").trim();
+      const low = rawInt.toLowerCase();
+      return {
+        id: Number(o.id || 0),
+        name: String(o.name || rawInt.toUpperCase() || "Gateway").trim(),
+        internalName: low,
+        rawInternalName: rawInt || low
+      };
+    }).filter((g) => g.id > 0 && g.internalName);
+  }
+
+  function sdSyncHomeButtonUi(list, state = "ready") {
+    const btn = document.getElementById("bentoSas4SelfDepositBtn");
+    if (!btn) return;
+    const titleEl = btn.querySelector(".sd-btn-title");
+    const subEl = btn.querySelector(".sd-btn-sub");
+    if (!titleEl || !subEl) return;
+
+    if (state === "loading") {
+      btn.classList.remove("sd-btn-empty");
+      titleEl.textContent = "الإيداع المالي الذاتي";
+      subEl.textContent = "جاري جلب الطرق المفعّلة من صفحة الشركة...";
       return;
     }
+    if (!Array.isArray(list) || !list.length) {
+      btn.classList.add("sd-btn-empty");
+      titleEl.textContent = "الإيداع المالي الذاتي";
+      subEl.textContent = "غير مفعّل في هذه الشركة (اضغط لإعادة الفحص)";
+      return;
+    }
+    btn.classList.remove("sd-btn-empty");
+    const shownNames = list.slice(0, 3).map((g) => g.name).join(" · ");
+    const extra = list.length > 3 ? ` +${list.length - 3}` : "";
+    titleEl.textContent = `إيداع مالي ذاتي (${list.length} ${list.length === 1 ? "طريقة" : (list.length === 2 ? "طريقتان" : "طرق")})`;
+    subEl.textContent = shownNames + extra;
+  }
+
+  window.haronResetSelfDepositCache = function () {
     _sdGateways = [];
     _sdSelected = null;
     _sdLastUrl = "";
+    _sdLastGwName = "";
+    _sdCacheScope = "";
+    _sdReturnWatchArmed = false;
+    sdSyncHomeButtonUi([], "loading");
+  };
 
-    openModal("💳 الإيداع المالي الذاتي", "ZainCash · Voucher · Kushok", `
-      <div id="sdStatus" class="status" style="margin-top:0;margin-bottom:10px;color:var(--m-sky)">⏳ جاري جلب طرق الإيداع المفعّلة من السيرفر...</div>
-      <div id="sdGwGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px"></div>
+  window.haronPreloadSas4Gateways = async function (force = false) {
+    if (getPortalMode() !== "sas4") return;
+    if (!localStorage.getItem("sas4_token") || typeof window.sasReq !== "function") return;
+    const scope = sdCurrentScopeKey();
+    if (!force && _sdCacheScope === scope && _sdGateways.length) {
+      sdSyncHomeButtonUi(_sdGateways, "ready");
+      return;
+    }
+    if (_sdPreloadBusy) return;
+    _sdPreloadBusy = true;
+    sdSyncHomeButtonUi([], "loading");
+    try {
+      const r = await window.sasReq("GET", "paymentgateway/list/acp");
+      if (sdCurrentScopeKey() !== scope || getPortalMode() !== "sas4") return;
+      const list = sdParseGateways(r);
+      _sdGateways = list;
+      _sdCacheScope = scope;
+      sdSyncHomeButtonUi(list, "ready");
+    } catch (_) {
+      sdSyncHomeButtonUi(_sdGateways, "ready");
+    } finally {
+      _sdPreloadBusy = false;
+    }
+  };
 
-      <div id="sdAmountBox" style="display:none;margin-bottom:12px">
-        <label>المبلغ المطلوب إيداعه (IQD)</label>
-        <input id="sdAmountInp" type="number" dir="ltr" placeholder="مثال: 50000" style="font-size:16px;font-weight:800">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">
-          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='25000'">25,000</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='50000'">50,000</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='100000'">100,000</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sdAmountInp').value='250000'">250,000</button>
+  // تحديث تلقائي للرصيد فور عودة المستخدم من صفحة بوابة الدفع
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && _sdReturnWatchArmed && getPortalMode() === "sas4") {
+      _sdReturnWatchArmed = false;
+      if (typeof window.loadMetrics === "function") window.loadMetrics();
+      const stEl = document.getElementById("sdStatus");
+      if (stEl) {
+        stEl.style.color = "var(--m-green)";
+        stEl.textContent = "تم فحص وتحديث رصيدك بعد العودة من بوابة الدفع.";
+      }
+      toast("تم تحديث الرصيد بعد العودة من بوابة الدفع ✓");
+    }
+  });
+
+  function sdRenderGatewaysInModal(list) {
+    const stEl = document.getElementById("sdStatus");
+    const grid = document.getElementById("sdGwGrid");
+    const amtBox = document.getElementById("sdAmountBox");
+    const pinBox = document.getElementById("sdPinBox");
+    const submitBtn = document.getElementById("sdSubmitBtn");
+    const gwBox = document.getElementById("sdGatewayBox");
+    const invBox = document.getElementById("sdInvoiceBox");
+
+    if (gwBox) gwBox.style.display = "none";
+    if (invBox) invBox.style.display = "none";
+
+    if (!list.length) {
+      if (amtBox) amtBox.style.display = "none";
+      if (pinBox) pinBox.style.display = "none";
+      if (submitBtn) submitBtn.style.display = "none";
+      if (stEl) {
+        stEl.style.color = "var(--m-amber)";
+        stEl.textContent = "لا توجد طرق إيداع ذاتي مفعّلة لحسابك في سيرفر هذه الشركة حالياً.";
+      }
+      if (grid) {
+        grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center;color:var(--m-muted);padding:16px;margin:0">
+          لم يفعّل مزوّد الخدمة أي بوابة إيداع ذاتي على هذه الصفحة.<br>
+          <button type="button" class="btn btn-sm btn-ghost" style="margin-top:10px;width:auto" onclick="window.__sdReloadGateways()">إعادة فحص السيرفر</button>
+        </div>`;
+      }
+      return;
+    }
+
+    if (stEl) {
+      stEl.style.color = "var(--m-muted)";
+      stEl.textContent = `اختر طريقة الإيداع المناسبة (${list.length} ${list.length === 1 ? "طريقة متاحة" : (list.length === 2 ? "طريقتان متاحتان" : "طرق متاحة")} في هذه الشركة):`;
+    }
+    if (grid) {
+      grid.innerHTML = list.map((g, idx) => `
+        <button type="button" class="sd-gw-card" id="sdGwBtn_${idx}" onclick="window.__sdSelectGw(${idx})">
+          <span class="sd-gw-ico">${sdGatewayIcon(g.internalName)}</span>
+          <span class="sd-gw-meta">
+            <b>${esc(g.name)}</b>
+            <small>${esc(sdGatewayTag(g.internalName))}</small>
+          </span>
+          <span class="sd-gw-radio" aria-hidden="true"></span>
+        </button>`).join("");
+    }
+    window.__sdSelectGw(0);
+  }
+
+  window.__sdReloadGateways = async function () {
+    const stEl = document.getElementById("sdStatus");
+    const grid = document.getElementById("sdGwGrid");
+    if (stEl) {
+      stEl.style.color = "var(--m-sky)";
+      stEl.textContent = "جاري سحب طرق الإيداع المفعّلة من سيرفر الشركة...";
+    }
+    if (grid) {
+      grid.innerHTML = '<div class="haron-skel" style="height:56px"></div><div class="haron-skel" style="height:56px"></div>';
+    }
+    const scope = sdCurrentScopeKey();
+    try {
+      const r = await window.sasReq("GET", "paymentgateway/list/acp");
+      if (!r || (!r.ok && !r.json)) {
+        throw new Error(extractSasError(r, "تعذر الاتصال بسيرفر الشركة"));
+      }
+      const list = sdParseGateways(r);
+      _sdGateways = list;
+      _sdCacheScope = scope;
+      sdSyncHomeButtonUi(list, "ready");
+      sdRenderGatewaysInModal(list);
+    } catch (e) {
+      if (stEl) {
+        stEl.style.color = "var(--m-red)";
+        stEl.textContent = "تعذر جلب طرق الإيداع: " + (e.message || e);
+      }
+      if (grid) {
+        grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center;margin:0">
+          <button type="button" class="btn btn-sm btn-ghost" style="width:auto" onclick="window.__sdReloadGateways()">إعادة المحاولة</button>
+        </div>`;
+      }
+    }
+  };
+
+  window.openSas4SelfDepositModal = async function () {
+    if (getPortalMode() !== "sas4") {
+      toast("الإيداع المالي الذاتي مخصص لبوابات SAS4 فقط");
+      return;
+    }
+    _sdSelected = null;
+    _sdLastUrl = "";
+    _sdLastGwName = "";
+
+    openModal("الإيداع المالي الذاتي", `الطرق المفعّلة في ${sdHostLabel()}`, `
+      <div id="sdStatus" class="status" style="margin-top:0;margin-bottom:10px;color:var(--m-sky)">جاري سحب طرق الإيداع المفعّلة من سيرفر الشركة...</div>
+      <div id="sdGwGrid" class="sd-gw-list"></div>
+
+      <div id="sdAmountBox" style="display:none;margin-top:12px;margin-bottom:12px">
+        <label for="sdAmountInp">المبلغ المطلوب إيداعه (دينار عراقي IQD)</label>
+        <input id="sdAmountInp" type="text" inputmode="numeric" dir="ltr" placeholder="مثال: 100000" style="font-size:17px;font-weight:700;font-variant-numeric:tabular-nums" onkeydown="if(event.key==='Enter')window.__sdSubmit()">
+        <div class="sd-quick-row">
+          <button type="button" class="btn btn-sm btn-ghost" onclick="window.__sdSetAmount('25000')">25 ألف</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="window.__sdSetAmount('50000')">50 ألف</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="window.__sdSetAmount('100000')">100 ألف</button>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="window.__sdSetAmount('250000')">250 ألف</button>
         </div>
       </div>
 
-      <div id="sdPinBox" style="display:none;margin-bottom:12px">
-        <label id="sdPinLbl">رمز القسيمة (Voucher PIN)</label>
-        <input id="sdPinInp" type="text" dir="ltr" placeholder="أدخل رقم الكارت / القسيمة" style="font-size:16px;font-weight:800">
+      <div id="sdPinBox" style="display:none;margin-top:12px;margin-bottom:12px">
+        <label id="sdPinLbl" for="sdPinInp">رمز القسيمة (Voucher PIN)</label>
+        <input id="sdPinInp" type="text" dir="ltr" autocomplete="off" placeholder="أدخل رقم الكارت أو القسيمة" style="font-size:16px;font-weight:700;font-variant-numeric:tabular-nums" onkeydown="if(event.key==='Enter')window.__sdSubmit()">
       </div>
 
       <button id="sdSubmitBtn" type="button" class="btn btn-green" style="display:none;margin-bottom:10px" onclick="window.__sdSubmit()">متابعة الإيداع</button>
 
-      <div id="sdGatewayBox" style="display:none;background:var(--m-field);border:1px solid var(--m-sky);border-radius:16px;padding:12px">
-        <div style="font-size:14px;font-weight:800;color:var(--m-sky);margin-bottom:6px">🔐 بوابة الدفع جاهزة</div>
-        <div style="font-size:12px;color:var(--m-muted);margin-bottom:10px;line-height:1.6">
-          اضغط لفتح صفحة الدفع الآمنة وإتمام العملية، وبعد الانتهاء اضغط «تحديث الرصيد الآن» أو الصق رابط/رمز التأكيد إن ظهر لك.
+      <!-- صندوق نتيجة الفواتير (Tasdid أو الإيداع المباشر) -->
+      <div id="sdInvoiceBox" class="sd-result-box success" style="display:none">
+        <div id="sdInvoiceTitle" style="font-size:14.5px;font-weight:700;color:var(--m-green);margin-bottom:5px">تم إنشاء الفاتورة بنجاح</div>
+        <div id="sdInvoiceMsg" style="font-size:12.5px;color:var(--m-text-sub);line-height:1.65;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <button id="sdInvoiceCopyBtn" type="button" class="btn btn-sm btn-ghost" style="display:none;flex:1" onclick="window.__sdCopyInvoiceRef()">نسخ رقم الفاتورة</button>
+          <button type="button" class="btn btn-sm btn-green" style="flex:1" onclick="if(window.refreshAll)window.refreshAll();toast('تم تحديث الرصيد ✓');">تحديث الرصيد الآن</button>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-          <button type="button" class="btn btn-green" onclick="window.__sdOpenGatewayUrl()">🔗 فتح بوابة الدفع</button>
-          <button type="button" class="btn btn-ghost" onclick="window.__sdCopyGatewayUrl()">📋 نسخ الرابط</button>
+      </div>
+
+      <!-- صندوق بوابة الدفع الإلكترونية (ZainCash / HyperPay / إلخ) -->
+      <div id="sdGatewayBox" class="sd-result-box sky" style="display:none">
+        <div style="font-size:14.5px;font-weight:700;color:var(--m-sky);margin-bottom:4px">بوابة الدفع الآمنة جاهزة</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:11px;line-height:1.6">
+          افتح صفحة الدفع لإتمام العملية، وسيتحدّث رصيدك تلقائياً فور عودتك لهذه الصفحة.
         </div>
-        <label style="font-size:11.5px">تأكيد يدوي برمز/رابط العودة (اختياري)</label>
-        <div style="display:flex;gap:6px;margin-bottom:8px">
+        <div style="display:grid;grid-template-columns:1.35fr 0.65fr;gap:8px;margin-bottom:12px">
+          <a id="sdDirectLinkBtn" class="btn btn-green" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px" href="#" target="_blank" rel="noopener" onclick="window.__sdMarkReturnWatch()">${SD_SVG_EXT}<span>فتح بوابة الدفع</span></a>
+          <button type="button" class="btn btn-ghost" onclick="window.__sdCopyGatewayUrl()">نسخ الرابط</button>
+        </div>
+        <label for="sdTokInp" style="font-size:11.5px">تأكيد يدوي برابط العودة أو رمز Token (إن طُلب)</label>
+        <div style="display:flex;gap:6px;margin-bottom:9px">
           <input id="sdTokInp" type="text" dir="ltr" placeholder="الصق رابط العودة أو token هنا..." style="margin:0;flex:1">
+          <button type="button" class="btn btn-sm btn-ghost" style="width:auto" onclick="window.__sdPasteToken()">لصق</button>
           <button type="button" class="btn btn-sm" style="width:auto" onclick="window.__sdConfirmToken()">تأكيد</button>
         </div>
-        <button type="button" class="btn btn-ghost" style="border-color:var(--m-green);color:var(--m-green)" onclick="if(window.refreshAll)window.refreshAll();toast('تم تحديث الرصيد ✓');">🔄 تحديث الرصيد الآن</button>
+        <button type="button" class="btn btn-ghost" style="border-color:var(--m-green);color:var(--m-green)" onclick="if(window.refreshAll)window.refreshAll();toast('تم تحديث الرصيد ✓');">تحديث الرصيد الآن</button>
       </div>
     `);
 
-    const stEl = document.getElementById("sdStatus");
-    const grid = document.getElementById("sdGwGrid");
-    try {
-      const r = await window.sasReq("GET", "paymentgateway/list/acp");
-      const j = parseJsonResp(r);
-      const arr = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
-      _sdGateways = arr.map((o) => {
-        const rawInt = String(o.internal_name || o.internalName || "").trim();
-        const low = rawInt.toLowerCase();
-        return {
-          id: Number(o.id || 0),
-          name: String(o.name || rawInt.toUpperCase() || "Gateway").trim(),
-          internalName: low,
-          rawInternalName: rawInt || low
-        };
-      }).filter((g) => g.id > 0 && g.internalName);
+    const scope = sdCurrentScopeKey();
+    if (_sdCacheScope === scope && _sdGateways.length) {
+      sdRenderGatewaysInModal(_sdGateways);
+    }
+    await window.__sdReloadGateways();
+  };
 
-      if (!_sdGateways.length) {
-        if (stEl) {
-          stEl.style.color = "var(--m-amber)";
-          stEl.textContent = "لا توجد بوابات إيداع ذاتي مفعّلة في هذا السيرفر حالياً.";
-        }
-        return;
-      }
-
-      if (stEl) {
-        stEl.style.color = "var(--m-muted)";
-        stEl.textContent = "اختر طريقة الإيداع المناسبة وأدخل التفاصيل:";
-      }
-      if (grid) {
-        grid.innerHTML = _sdGateways.map((g, idx) => {
-          const ic = g.internalName === "voucher" ? "🎟️" : (g.internalName === "kushok" ? "🏪" : "💳");
-          return `<button type="button" class="btn btn-ghost" id="sdGwBtn_${idx}" style="padding:11px 8px;border-radius:14px;font-size:13px" onclick="window.__sdSelectGw(${idx})">${ic} ${esc(g.name)}</button>`;
-        }).join("");
-      }
-      window.__sdSelectGw(0);
-    } catch (e) {
-      if (stEl) {
-        stEl.style.color = "var(--m-red)";
-        stEl.textContent = "⚠️ تعذر جلب طرق الإيداع: " + (e.message || e);
-      }
+  window.__sdSetAmount = function (valStr) {
+    const inp = document.getElementById("sdAmountInp");
+    if (inp) {
+      inp.value = valStr;
+      inp.focus();
     }
   };
 
@@ -262,16 +462,7 @@
     _sdSelected = gw;
     _sdGateways.forEach((_, i) => {
       const b = document.getElementById("sdGwBtn_" + i);
-      if (!b) return;
-      if (i === idx) {
-        b.style.borderColor = "var(--m-sky)";
-        b.style.color = "var(--m-sky)";
-        b.style.background = "rgba(56,189,248,0.12)";
-      } else {
-        b.style.borderColor = "var(--m-border)";
-        b.style.color = "var(--m-text)";
-        b.style.background = "";
-      }
+      if (b) b.classList.toggle("on", i === idx);
     });
     const isPin = isPinGateway(gw.internalName);
     const amtBox = document.getElementById("sdAmountBox");
@@ -279,7 +470,10 @@
     const pinLbl = document.getElementById("sdPinLbl");
     const btn = document.getElementById("sdSubmitBtn");
     const gwBox = document.getElementById("sdGatewayBox");
+    const invBox = document.getElementById("sdInvoiceBox");
+
     if (gwBox) gwBox.style.display = "none";
+    if (invBox) invBox.style.display = "none";
     if (amtBox) amtBox.style.display = isPin ? "none" : "block";
     if (pinBox) pinBox.style.display = isPin ? "block" : "none";
     if (pinLbl) {
@@ -293,26 +487,51 @@
     }
   };
 
+  window.__sdMarkReturnWatch = function () {
+    _sdReturnWatchArmed = true;
+  };
+
+  window.__sdCopyInvoiceRef = function () {
+    const btn = document.getElementById("sdInvoiceCopyBtn");
+    const val = btn ? btn.getAttribute("data-ref") : "";
+    if (val) copyStr(val, "تم نسخ رقم الفاتورة ✓");
+  };
+
+  window.__sdPasteToken = async function () {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const txt = await navigator.clipboard.readText();
+        const inp = document.getElementById("sdTokInp");
+        if (inp && txt) inp.value = txt.trim();
+      } else {
+        toast("الصق الرمز يدوياً داخل الحقل");
+      }
+    } catch (_) {
+      toast("الصق الرمز يدوياً داخل الحقل");
+    }
+  };
+
   window.__sdSubmit = async function () {
     const gw = _sdSelected;
     if (!gw) return;
     const isPin = isPinGateway(gw.internalName);
     const stEl = document.getElementById("sdStatus");
     const btn = document.getElementById("sdSubmitBtn");
-    const pin = String(document.getElementById("sdPinInp")?.value || "").trim();
-    const amtRaw = parseFloat(document.getElementById("sdAmountInp")?.value || "0");
+    const pin = sdNormalizeDigits(document.getElementById("sdPinInp")?.value || "");
+    const amtClean = sdNormalizeDigits(document.getElementById("sdAmountInp")?.value || "").replace(/[,\s]/g, "");
+    const amtRaw = parseFloat(amtClean);
 
     if (isPin && pin.length < 3) {
       toast("أدخل رمز القسيمة بشكل صحيح");
       return;
     }
-    if (!isPin && (!amtRaw || amtRaw <= 0)) {
+    if (!isPin && (!Number.isFinite(amtRaw) || amtRaw <= 0)) {
       toast("أدخل مبلغ الإيداع بشكل صحيح");
       return;
     }
 
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري إرسال الطلب..."; }
-    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "⏳ جاري التواصل مع بوابة الإيداع..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "جاري إرسال طلب الإيداع..."; }
+    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "جاري التواصل مع سيرفر SAS4 وتجهيز العملية..."; }
 
     function buildPayload(useName, amtStr, incPin, methodStr) {
       const p = {
@@ -344,25 +563,69 @@
         const j = parseJsonResp(r);
         const st = Number(j.status !== undefined ? j.status : (r.ok ? 200 : r.status));
         const dataStr = (j.data && String(j.data) !== "null") ? String(j.data).trim() : "";
+        const integrity = (j.integrity && String(j.integrity) !== "null") ? String(j.integrity).trim() : "";
 
         if (st === 200 || (!isPin && /^https?:\/\//i.test(dataStr))) {
           if (isPin) {
-            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "✓ تم شحن القسيمة وتحديث الرصيد بنجاح!"; }
-            toast("تم شحن القسيمة بنجاح ✓");
+            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم شحن القسيمة وتحديث رصيدك بنجاح."; }
+            toast("تم شحن القسيمة وتحديث الرصيد بنجاح ✓");
             if (window.refreshAll) window.refreshAll();
             setTimeout(closeModal, 1200);
             return;
-          } else {
-            _sdLastUrl = dataStr;
-            _sdLastGwName = gw.internalName;
-            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "✓ تم إنشاء جلسة الدفع بنجاح — افتح بوابة الدفع لإكمال العملية."; }
-            const gwBox = document.getElementById("sdGatewayBox");
-            if (gwBox) gwBox.style.display = "block";
-            if (_sdLastUrl) {
-              try { window.open(_sdLastUrl, "_blank", "noopener"); } catch (_) {}
+          }
+
+          if (gw.internalName === "tasdid") {
+            const invBox = document.getElementById("sdInvoiceBox");
+            const invTitle = document.getElementById("sdInvoiceTitle");
+            const invMsg = document.getElementById("sdInvoiceMsg");
+            const invCopy = document.getElementById("sdInvoiceCopyBtn");
+            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم إنشاء فاتورة تسديد بنجاح."; }
+            if (invTitle) invTitle.textContent = "تم إنشاء فاتورة تسديد بنجاح";
+            if (invMsg) {
+              invMsg.textContent = dataStr
+                ? `رقم/تفاصيل الفاتورة: ${dataStr} — يرجى تسديدها في أقرب منفذ حسب الرسالة النصية.`
+                : "يرجى تسديد الفاتورة في أقرب منفذ حسب الرسالة النصية، وسيتحدث رصيدك تلقائياً.";
             }
+            if (invCopy) {
+              invCopy.style.display = dataStr ? "inline-flex" : "none";
+              invCopy.setAttribute("data-ref", dataStr);
+            }
+            if (invBox) invBox.style.display = "block";
+            toast("تم إنشاء فاتورة تسديد بنجاح ✓");
             return;
           }
+
+          let targetUrl = dataStr;
+          if (gw.internalName === "hyperpay" && integrity && targetUrl) {
+            targetUrl += (targetUrl.includes("?") ? "&" : "?") + "integrity=" + encodeURIComponent(integrity);
+          }
+
+          if (/^https?:\/\//i.test(targetUrl)) {
+            _sdLastUrl = targetUrl;
+            _sdLastGwName = gw.internalName;
+            _sdReturnWatchArmed = true;
+            if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم إنشاء جلسة الدفع بنجاح — اضغط «فتح بوابة الدفع» لإكمال العملية."; }
+            const gwBox = document.getElementById("sdGatewayBox");
+            const directA = document.getElementById("sdDirectLinkBtn");
+            if (directA) directA.setAttribute("href", _sdLastUrl);
+            if (gwBox) gwBox.style.display = "block";
+            try { window.open(_sdLastUrl, "_blank", "noopener"); } catch (_) {}
+            return;
+          }
+
+          // أي استجابة نجاح مباشرة غير رابط (مطابق لـ else في الأندرويد)
+          const invBox = document.getElementById("sdInvoiceBox");
+          const invTitle = document.getElementById("sdInvoiceTitle");
+          const invMsg = document.getElementById("sdInvoiceMsg");
+          const invCopy = document.getElementById("sdInvoiceCopyBtn");
+          if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تمت عملية الإيداع بنجاح."; }
+          if (invTitle) invTitle.textContent = "تم تنفيذ الطلب بنجاح";
+          if (invMsg) invMsg.textContent = dataStr || (j.message ? String(j.message) : "تم تحديث رصيدك في السيرفر.");
+          if (invCopy) invCopy.style.display = "none";
+          if (invBox) invBox.style.display = "block";
+          toast("تمت العملية بنجاح ✓");
+          if (window.refreshAll) window.refreshAll();
+          return;
         }
 
         if (gw.internalName === "kushok" && st === -2) lastErr = "رمز قسيمة كشك (Kushok) غير صحيح";
@@ -370,9 +633,9 @@
         else lastErr = extractSasError(r, `تعذر إتمام طلب الإيداع (رمز ${st})`);
         if (st !== -1) break;
       }
-      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + lastErr; }
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = lastErr; }
     } catch (e) {
-      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + (e.message || lastErr); }
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = (e && e.message) ? e.message : lastErr; }
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -382,7 +645,10 @@
   };
 
   window.__sdOpenGatewayUrl = function () {
-    if (_sdLastUrl) window.open(_sdLastUrl, "_blank", "noopener");
+    if (_sdLastUrl) {
+      _sdReturnWatchArmed = true;
+      window.open(_sdLastUrl, "_blank", "noopener");
+    }
   };
   window.__sdCopyGatewayUrl = function () {
     if (_sdLastUrl) copyStr(_sdLastUrl, "تم نسخ رابط بوابة الدفع ✓");
@@ -400,25 +666,26 @@
       }
     }
     const stEl = document.getElementById("sdStatus");
-    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "⏳ جاري تأكيد عملية الدفع وتحديث الرصيد..."; }
+    if (stEl) { stEl.style.color = "var(--m-sky)"; stEl.textContent = "جاري تأكيد عملية الدفع وتحديث الرصيد..."; }
     try {
-      const r = await window.sasReq("POST", "paymentgateway/process/" + _sdLastGwName, {
-        gateway: _sdLastGwName,
+      const gwName = _sdLastGwName || (_sdSelected && _sdSelected.internalName) || "zaincashv2";
+      const r = await window.sasReq("POST", "paymentgateway/process/" + gwName, {
+        gateway: gwName,
         token: raw
       });
       const j = parseJsonResp(r);
       const st = Number(j.status !== undefined ? j.status : (r.ok ? 200 : r.status));
       if (st === 200) {
-        if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم تأكيد الدفع وتحديث الرصيد بنجاح ✓"; }
+        if (stEl) { stEl.style.color = "var(--m-green)"; stEl.textContent = "تم تأكيد الدفع وتحديث الرصيد بنجاح."; }
         toast("تم تأكيد الدفع وتحديث الرصيد ✓");
         if (window.refreshAll) window.refreshAll();
         setTimeout(closeModal, 1200);
       } else {
         const err = extractSasError(r, `لم يتم تأكيد الدفع (رمز ${st})`);
-        if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + err; }
+        if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = err; }
       }
     } catch (e) {
-      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = "⚠️ " + (e.message || e); }
+      if (stEl) { stEl.style.color = "var(--m-red)"; stEl.textContent = (e && e.message) ? e.message : "تعذر تأكيد الدفع"; }
     }
   };
 
@@ -434,7 +701,7 @@
       return;
     }
     _sasToolTab = Number(tabIdx || 0);
-    openModal("🛠️ أدوات وتقارير SAS4", "سجل الدخول · الأرباح · الباقات · التذاكر", `
+    openModal("أدوات وتقارير SAS4", "سجل الدخول · الأرباح · الباقات · التذاكر", `
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">
         <button type="button" id="stTab0" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(0)">سجل الدخول</button>
         <button type="button" id="stTab1" class="btn btn-sm btn-ghost" onclick="window.__sasToolSwitch(1)">الأرباح</button>
@@ -453,7 +720,7 @@
       if (!b) continue;
       if (i === idx) {
         b.style.background = "var(--m-sky)";
-        b.style.color = "#04131D";
+        b.style.color = "var(--m-on-btn)";
         b.style.borderColor = "var(--m-sky)";
       } else {
         b.style.background = "";

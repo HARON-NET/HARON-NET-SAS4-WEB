@@ -1141,3 +1141,137 @@ html.haron-modal-open #haronBottomNav {
 }
 .el-act-pill:active { transform: scale(0.96); }
 /* === HARON_STRICT_PORTAL_ISOLATION_CSS_END === */
+
+
+/* === HARON_SELF_DEPOSIT_M3_START === */
+.sd-home-btn {
+  background: var(--m-green-btn, #22C55E) !important;
+  color: var(--m-on-btn, #04131D) !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1.3;
+}
+.sd-home-btn .sd-btn-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.sd-home-btn .sd-btn-sub {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.88;
+}
+.sd-home-btn.sd-btn-empty {
+  background: var(--m-field) !important;
+  color: var(--m-muted) !important;
+  border: 1px solid var(--m-border) !important;
+}
+
+.sd-gw-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+@media (min-width: 520px) {
+  .sd-gw-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sd-gw-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: var(--m-field);
+  border: 1.5px solid var(--m-border);
+  color: var(--m-text);
+  text-align: right;
+  cursor: pointer;
+  transition: transform 0.14s var(--m-ease-emphasized), border-color 0.16s ease, background-color 0.16s ease;
+}
+.sd-gw-card:active { transform: scale(0.98); }
+.sd-gw-card.on {
+  border-color: var(--m-sky) !important;
+  background: rgba(56, 189, 248, 0.11) !important;
+}
+.sd-gw-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--m-card);
+  border: 1px solid var(--m-border);
+  color: var(--m-sky);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sd-gw-card.on .sd-gw-ico {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.sd-gw-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sd-gw-meta b {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--m-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sd-gw-card.on .sd-gw-meta b {
+  color: var(--m-sky);
+}
+.sd-gw-meta small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--m-muted);
+}
+.sd-gw-radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--m-border);
+  flex-shrink: 0;
+  position: relative;
+}
+.sd-gw-card.on .sd-gw-radio {
+  border-color: var(--m-sky);
+}
+.sd-gw-card.on .sd-gw-radio::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--m-sky);
+}
+
+.sd-quick-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+.sd-result-box {
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  border-radius: 16px;
+  padding: 13px;
+  margin-top: 4px;
+}
+.sd-result-box.sky { border-color: var(--m-sky); }
+.sd-result-box.success { border-color: var(--m-green); }
+/* === HARON_SELF_DEPOSIT_M3_END === */

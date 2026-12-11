@@ -37,6 +37,7 @@
     window._ftthLastError = "";
     window._ftthMetricsError = "";
     window.haronSelectedFat = "";
+    if (typeof window.haronResetSelfDepositCache === "function") window.haronResetSelfDepositCache();
     if (typeof window.currentFilter !== "undefined") window.currentFilter = "all";
 
     // إغلاق أي نوافذ أو صفحة تفاصيل مفتوحة من البوابة السابقة
@@ -102,6 +103,7 @@
     const fatMount = document.getElementById("haronFatBarMount");
 
     if (sasCard) sasCard.style.display = mode === "sas4" ? "block" : "none";
+    if (mode === "sas4" && typeof window.haronPreloadSas4Gateways === "function") window.haronPreloadSas4Gateways(false);
     if (elCard) elCard.style.display = mode === "earthlink" ? "block" : "none";
 
     if (ftthCh) {

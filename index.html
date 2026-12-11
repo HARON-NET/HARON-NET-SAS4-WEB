@@ -162,7 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
-  <link rel="stylesheet" href="./web_polish.css?v=20261211iso1">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211dep2">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 </head>
@@ -321,7 +321,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(2)">الباقات</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(3)">التذاكر</button>
           </div>
-          <button type="button" class="btn" style="background:var(--m-green-btn,#22C55E);color:#04131D;font-weight:800;font-size:13px;border-radius:14px;padding:11px 10px" onclick="openSas4SelfDepositModal()">إيداع مالي ذاتي · ZainCash / Voucher / Kushok</button>
+          <button id="bentoSas4SelfDepositBtn" type="button" class="btn sd-home-btn" onclick="openSas4SelfDepositModal()"><span class="sd-btn-title">الإيداع المالي الذاتي</span><span class="sd-btn-sub">اضغط لعرض طرق الإيداع المفعّلة في هذه الشركة</span></button>
         </div>
 
         <!-- بطاقة أدوات وتقارير Earthlink الكاملة (مطابقة للتطبيق) -->
@@ -784,11 +784,11 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261211iso1"></script>
-  <script src="./web_tools_parity.js?v=20261211pro"></script>
+  <script src="./web_tools_parity.js?v=20261211dep2"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211g4"></script>
   <script src="./web_nav_engine.js?v=20261211m4"></script>
-  <script src="./web_portal_isolation.js?v=20261211iso1"></script>
+  <script src="./web_portal_isolation.js?v=20261211dep2"></script>
 </body>
 </html>
 
