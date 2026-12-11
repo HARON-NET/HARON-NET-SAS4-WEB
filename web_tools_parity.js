@@ -246,7 +246,7 @@
     btn.classList.remove("sd-btn-empty");
     const shownNames = list.slice(0, 3).map((g) => g.name).join(" · ");
     const extra = list.length > 3 ? ` +${list.length - 3}` : "";
-    titleEl.textContent = `إيداع مالي ذاتي (${list.length} ${list.length === 1 ? "طريقة" : (list.length === 2 ? "طريقتان" : "طرق")})`;
+    titleEl.textContent = `إيداع مالي ذاتي (${list.length === 1 ? "طريقة واحدة" : (list.length === 2 ? "طريقتان" : list.length + " طرق")})`;
     subEl.textContent = shownNames + extra;
   }
 
