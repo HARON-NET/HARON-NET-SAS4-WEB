@@ -78,7 +78,7 @@
       el = document.createElement("div");
       el.id = "haronWebToast";
       el.style.cssText =
-        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -174,31 +174,31 @@
               return `<div onclick="window.__haronSelectPayMethod('${escHtml(m.id)}')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 11px;margin-bottom:6px;border-radius:11px;background:${sel ? "#102638" : "#111827"};border:${sel ? "1.5px solid #38BDF8" : "1px solid #1E293B"}">
                 <span style="color:${sel ? "#38BDF8" : "#64748B"};font-size:14px">${sel ? "●" : "○"}</span>
                 <div style="flex:1">
-                  <div style="font-size:13px;font-weight:700;color:#F8FAFC">${escHtml(m.label)}</div>
-                  ${m.holder ? `<div style="font-size:11px;color:#94A3B8">${escHtml(m.holder)}</div>` : ""}
+                  <div style="font-size:13px;font-weight:700;color:var(--m-text)">${escHtml(m.label)}</div>
+                  ${m.holder ? `<div style="font-size:11px;color:var(--m-muted)">${escHtml(m.holder)}</div>` : ""}
                 </div>
               </div>`;
             })
             .join("")
-        : `<div style="padding:10px;border-radius:10px;background:#2A200C;border:1px solid #F59E0B;color:#FBBF24;font-size:12px;text-align:center">⚠️ لم يقم المالك بإضافة أرقام محافظ الدفع بعد.</div>`;
+        : `<div style="padding:10px;border-radius:10px;background:var(--m-amber-bg);border:1px solid #F59E0B;color:#FBBF24;font-size:12px;text-align:center">⚠️ لم يقم المالك بإضافة أرقام محافظ الدفع بعد.</div>`;
 
       box.innerHTML = `
-        <div style="font-size:13.5px;font-weight:800;color:#F8FAFC;margin-bottom:4px">💳 الشراء / التجديد الفوري (بدون عمولة)</div>
-        <div style="font-size:11.5px;color:#94A3B8;margin-bottom:10px">ادفع عبر زين كاش أو سوبر كي أو FIB ليتم التفعيل تلقائياً أو بموافقة فورية من الإدارة.</div>
-        <label style="font-size:11.5px;color:#94A3B8;display:block;margin-bottom:4px">رقم الموبايل</label>
+        <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:4px">💳 الشراء / التجديد الفوري (بدون عمولة)</div>
+        <div style="font-size:11.5px;color:var(--m-muted);margin-bottom:10px">ادفع عبر زين كاش أو سوبر كي أو FIB ليتم التفعيل تلقائياً أو بموافقة فورية من الإدارة.</div>
+        <label style="font-size:11.5px;color:var(--m-muted);display:block;margin-bottom:4px">رقم الموبايل</label>
         <input id="tgPayPhone" type="tel" dir="ltr" value="${escHtml(creds.phone)}" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
-        <label style="font-size:11.5px;color:#94A3B8;display:block;margin-bottom:4px">اسم الوكيل (اختياري)</label>
+        <label style="font-size:11.5px;color:var(--m-muted);display:block;margin-bottom:4px">اسم الوكيل (اختياري)</label>
         <input id="tgPayName" type="text" value="${escHtml(creds.name)}" placeholder="اسمك أو اسم الشبكة" style="width:100%;margin-bottom:10px">
-        <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">اختر مدة الاشتراك:</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر مدة الاشتراك:</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
           ${PLANS.map((p) => {
             const on = p.id === payPlan.id;
-            return `<button type="button" onclick="window.__haronSelectPayPlan('${p.id}')" class="btn btn-sm btn-ghost" style="border-color:${on ? "#38BDF8" : "#1E293B"};background:${on ? "#102638" : "#0B1120"};color:#F8FAFC">
-              <div><b>${p.label}</b></div><div style="font-size:11px;color:#94A3B8">${fmtIqd(p.price)}</div>
+            return `<button type="button" onclick="window.__haronSelectPayPlan('${p.id}')" class="btn btn-sm btn-ghost" style="border-color:${on ? "#38BDF8" : "#1E293B"};background:${on ? "#102638" : "#0B1120"};color:var(--m-text)">
+              <div><b>${p.label}</b></div><div style="font-size:11px;color:var(--m-muted)">${fmtIqd(p.price)}</div>
             </button>`;
           }).join("")}
         </div>
-        <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">عدد الأجهزة (+2,500 د.ع لكل جهاز إضافي):</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">عدد الأجهزة (+2,500 د.ع لكل جهاز إضافي):</div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px">
           ${[1, 2, 3, 4, 5]
             .map((d) => {
@@ -207,10 +207,10 @@
             })
             .join("")}
         </div>
-        <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">اختر طريقة التحويل:</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر طريقة التحويل:</div>
         <div style="margin-bottom:10px">${methodsHtml}</div>
-        <div style="text-align:center;padding:9px;border-radius:11px;background:#0B1120;border:1px solid #1E293B;margin-bottom:8px">
-          <div style="font-size:11px;color:#94A3B8">${payPlan.label} · ${payDevices} أجهزة</div>
+        <div style="text-align:center;padding:9px;border-radius:11px;background:var(--m-card);border:1px solid var(--m-border);margin-bottom:8px">
+          <div style="font-size:11px;color:var(--m-muted)">${payPlan.label} · ${payDevices} أجهزة</div>
           <div style="font-size:16px;font-weight:800;color:#4ADE80">الإجمالي: ${fmtIqd(total)}</div>
         </div>
         <div id="tgPayErr" style="display:none;color:#F87171;font-size:12px;text-align:center;margin-bottom:8px"></div>
@@ -219,17 +219,17 @@
     } else {
       const o = payOrder;
       box.innerHTML = `
-        <div onclick="window.__haronCopy('المبلغ','${o.payableAmount}')" style="cursor:pointer;text-align:center;padding:12px;border-radius:14px;background:#0D261D;border:1.5px solid #10B981;margin-bottom:10px">
+        <div onclick="window.__haronCopy('المبلغ','${o.payableAmount}')" style="cursor:pointer;text-align:center;padding:12px;border-radius:14px;background:var(--m-green-bg);border:1.5px solid #10B981;margin-bottom:10px">
           <div style="font-size:11.5px;color:#86EFAC">طلب رقم #${escHtml(o.orderId)} · المبلغ المطلوب تحويله (اضغط للنسخ)</div>
           <div style="font-size:22px;font-weight:900;color:#10B981;margin:4px 0">${fmtIqd(o.payableAmount)}</div>
           ${o.uniqueSuffix > 0 ? `<div style="font-size:11px;color:#FBBF24">⚡ حوّل نفس المبلغ بالضبط (${o.payableAmount}) للتفعيل التلقائي خلال ثوانٍ</div>` : ""}
         </div>
-        <div onclick="window.__haronCopy('رقم التحويل','${escHtml(o.methodAccount)}')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:#111827;border:1px solid #38BDF8;margin-bottom:10px">
+        <div onclick="window.__haronCopy('رقم التحويل','${escHtml(o.methodAccount)}')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--m-card);border:1px solid #38BDF8;margin-bottom:10px">
           <div>
-            <div style="font-size:11px;color:#94A3B8">${escHtml(o.methodLabel)}${o.methodHolder ? " · " + escHtml(o.methodHolder) : ""}</div>
-            <div dir="ltr" style="font-family:monospace;font-size:16px;font-weight:800;color:#F8FAFC">${escHtml(o.methodAccount)}</div>
+            <div style="font-size:11px;color:var(--m-muted)">${escHtml(o.methodLabel)}${o.methodHolder ? " · " + escHtml(o.methodHolder) : ""}</div>
+            <div dir="ltr" style="font-family:monospace;font-size:16px;font-weight:800;color:var(--m-text)">${escHtml(o.methodAccount)}</div>
           </div>
-          <span style="background:#38BDF8;color:#04131D;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:800">📋 نسخ</span>
+          <span style="background:#38BDF8;color:var(--m-on-btn);padding:6px 10px;border-radius:9px;font-size:12px;font-weight:800">📋 نسخ</span>
         </div>
         <input id="tgPaySenderHint" type="text" placeholder="رقم المرسِل أو رقم عملية التحويل (اختياري)" style="width:100%;margin-bottom:8px">
         <label style="display:block;text-align:center;padding:10px;border-radius:11px;background:#0F2438;border:1px solid #38BDF8;color:#38BDF8;font-size:12.5px;font-weight:700;cursor:pointer;margin-bottom:8px">
@@ -343,10 +343,10 @@
         localStorage.setItem("lic_cloud_key", st.key || "");
         const box = document.getElementById("waylPayBox");
         if (box) {
-          box.innerHTML = `<div style="text-align:center;padding:16px;border-radius:14px;background:#0D261D;border:2px solid #10B981">
+          box.innerHTML = `<div style="text-align:center;padding:16px;border-radius:14px;background:var(--m-green-bg);border:2px solid #10B981">
             <div style="font-size:18px;font-weight:900;color:#10B981">✅ تم تفعيل اشتراكك بنجاح!</div>
-            <div style="font-size:12.5px;color:#E2E8F0;margin:8px 0">الأجهزة: ${st.maxDevices} · ينتهي: ${escHtml(st.expiry)}</div>
-            <div dir="ltr" onclick="window.__haronCopy('المفتاح','${escHtml(st.key)}')" style="cursor:pointer;font-family:monospace;font-size:15px;font-weight:800;color:#38BDF8;background:#080B10;padding:10px;border-radius:10px;margin-bottom:10px">${escHtml(st.key)}</div>
+            <div style="font-size:12.5px;color:var(--m-text-sub);margin:8px 0">الأجهزة: ${st.maxDevices} · ينتهي: ${escHtml(st.expiry)}</div>
+            <div dir="ltr" onclick="window.__haronCopy('المفتاح','${escHtml(st.key)}')" style="cursor:pointer;font-family:monospace;font-size:15px;font-weight:800;color:#38BDF8;background:var(--m-card);padding:10px;border-radius:10px;margin-bottom:10px">${escHtml(st.key)}</div>
             <button type="button" class="btn btn-green" onclick="location.reload()">✓ تحديث وتفعيل التطبيق الآن</button>
           </div>`;
         }
@@ -414,15 +414,15 @@
     div.style.zIndex = "85";
     div.onclick = (e) => { if (e.target === div) closeSupportChat(); };
     div.innerHTML = `
-      <div class="card" style="width:min(95vw,480px);max-height:86vh;display:flex;flex-direction:column;padding:14px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+      <div class="card" style="width:min(95vw,480px);max-height:86vh;display:flex;flex-direction:column;padding:14px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
           <div>
-            <b id="haronChatTitle" style="font-size:15.5px;color:#F8FAFC">💬 تواصل مع المطور</b>
-            <div id="haronChatSub" style="font-size:11px;color:#94A3B8">أرسل بلاغ خطأ، اقتراح ميزة، أو لقطة شاشة</div>
+            <b id="haronChatTitle" style="font-size:15.5px;color:var(--m-text)">💬 تواصل مع المطور</b>
+            <div id="haronChatSub" style="font-size:11px;color:var(--m-muted)">أرسل بلاغ خطأ، اقتراح ميزة، أو لقطة شاشة</div>
           </div>
           <button type="button" class="btn btn-sm btn-ghost" onclick="window.closeSupportChat()">✕</button>
         </div>
-        <div id="haronChatList" style="flex:1;overflow-y:auto;background:#11151E;border:1px solid #242C3C;border-radius:14px;padding:10px;margin-bottom:8px;min-height:220px"></div>
+        <div id="haronChatList" style="flex:1;overflow-y:auto;background:#11151E;border:1px solid var(--m-border);border-radius:14px;padding:10px;margin-bottom:8px;min-height:220px"></div>
         <div id="haronChatChips" style="display:flex;gap:6px;margin-bottom:8px"></div>
         <div id="haronChatPreviewBar" style="display:none;align-items:center;gap:8px;padding:6px 8px;background:#171D28;border:1px solid #38BDF8;border-radius:10px;margin-bottom:8px">
           <img id="haronChatThumb" style="width:42px;height:42px;object-fit:cover;border-radius:6px">
@@ -430,7 +430,7 @@
           <button type="button" class="btn btn-sm btn-ghost" style="color:#F87171" onclick="window.__haronDropChatImg()">✕</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center">
-          <label style="cursor:pointer;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:#171D28;border:1px solid #242C3C;font-size:18px">
+          <label style="cursor:pointer;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:#171D28;border:1px solid var(--m-border);font-size:18px">
             📷
             <input type="file" accept="image/*" style="display:none" onchange="window.__haronPickChatImg(this)">
           </label>
@@ -469,7 +469,7 @@
     const list = document.getElementById("haronChatList");
     if (!list) return;
     if (!msgs || !msgs.length) {
-      list.innerHTML = `<div style="text-align:center;color:#94A3B8;font-size:12.5px;padding:30px 10px">لا توجد رسائل بعد.</div>`;
+      list.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:30px 10px">لا توجد رسائل بعد.</div>`;
       return;
     }
     list.innerHTML = msgs
@@ -489,14 +489,14 @@
         const imgHtml = m.imageId
           ? `<div style="margin-top:6px"><button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="window.__haronLoadChatImg('${escHtml(m.imageId)}', this)">📷 عرض الصورة المرفقة</button></div>`
           : "";
-        const metaHtml = chatModeOwner && m.meta ? `<div style="font-size:10px;color:#64748B;margin-top:4px">📱 ${escHtml(m.meta)}</div>` : "";
+        const metaHtml = chatModeOwner && m.meta ? `<div style="font-size:10px;color:var(--m-muted);margin-top:4px">📱 ${escHtml(m.meta)}</div>` : "";
         const dt = m.at ? new Date(m.at).toLocaleString("en-GB", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         return `<div style="display:flex;justify-content:${isMine ? "flex-start" : "flex-end"};margin-bottom:8px">
           <div style="max-width:84%;background:${bg};border:1px solid ${bd};border-radius:13px;padding:8px 11px">
             ${badge}
-            ${m.text ? `<div style="font-size:13px;color:#F1F5F9;white-space:pre-wrap;word-break:break-word">${escHtml(m.text)}</div>` : ""}
+            ${m.text ? `<div style="font-size:13px;color:var(--m-text);white-space:pre-wrap;word-break:break-word">${escHtml(m.text)}</div>` : ""}
             ${imgHtml}${metaHtml}
-            <div dir="ltr" style="font-size:9.5px;color:#94A3B8;margin-top:4px">${dt}</div>
+            <div dir="ltr" style="font-size:9.5px;color:var(--m-muted);margin-top:4px">${dt}</div>
           </div>
         </div>`;
       })
@@ -704,9 +704,9 @@
     const sasDump = uniqueSas.map((s) => (s.company ? `${s.company}: ${s.host}` : s.host)).join("\n");
     const unreadAgents = items.filter((it) => Number(it.chatUnreadOwner || 0) > 0);
 
-    m.innerHTML = `<div class="card" style="width:min(95vw,520px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+    m.innerHTML = `<div class="card" style="width:min(95vw,520px);max-height:86vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <b style="font-size:16px;color:#F8FAFC">👑 لوحة المالك السريعة</b>
+        <b style="font-size:16px;color:var(--m-text)">👑 لوحة المالك السريعة</b>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronOwnerModal').style.display='none'">✕</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
@@ -719,25 +719,25 @@
           ${uniqueSas.length ? `<button type="button" class="btn btn-sm" style="width:auto;padding:4px 10px" onclick="window.__haronCopy('جميع الساسات', decodeURIComponent('${encodeURIComponent(sasDump)}'))">📋 نسخ الكل</button>` : ""}
         </div>
         <div style="max-height:170px;overflow-y:auto">
-          ${uniqueSas.length ? uniqueSas.map((s) => `<div onclick="window.__haronCopy('عنوان الساس','${escHtml(s.host)}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:#111827;border-radius:9px;margin-bottom:5px">
-            <div><div style="font-size:11.5px;color:#34D399;font-weight:700">${escHtml(s.company || "شركة")}</div><div dir="ltr" style="font-family:monospace;font-size:13px;color:#F8FAFC">${escHtml(s.host)}</div></div>
+          ${uniqueSas.length ? uniqueSas.map((s) => `<div onclick="window.__haronCopy('عنوان الساس','${escHtml(s.host)}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:var(--m-card);border-radius:9px;margin-bottom:5px">
+            <div><div style="font-size:11.5px;color:#34D399;font-weight:700">${escHtml(s.company || "شركة")}</div><div dir="ltr" style="font-family:monospace;font-size:13px;color:var(--m-text)">${escHtml(s.host)}</div></div>
             <span style="font-size:11px;color:#38BDF8">👥 ${s.count} · 📋</span>
-          </div>`).join("") : `<div style="font-size:12px;color:#94A3B8">لا توجد ساسات مسجّلة بعد.</div>`}
+          </div>`).join("") : `<div style="font-size:12px;color:var(--m-muted)">لا توجد ساسات مسجّلة بعد.</div>`}
         </div>
       </div>
-      <div style="background:#111827;border:1px solid #242C3C;border-radius:14px;padding:12px;margin-bottom:12px">
-        <b style="color:#F8FAFC;font-size:13.5px;display:block;margin-bottom:8px">💬 رسائل الوكلاء (${unreadAgents.length} جديد)</b>
+      <div style="background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;padding:12px;margin-bottom:12px">
+        <b style="color:var(--m-text);font-size:13.5px;display:block;margin-bottom:8px">💬 رسائل الوكلاء (${unreadAgents.length} جديد)</b>
         <div style="max-height:180px;overflow-y:auto">
           ${items.slice(0, 15).map((it) => {
             const un = Number(it.chatUnreadOwner || 0);
-            return `<div onclick="window.openOwnerAgentChat('${escHtml(it.phone)}','${escHtml(it.name || it.phone)}', localStorage.getItem('haron_owner_secret'))" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#0B1120;border:1px solid ${un ? "#38BDF8" : "#1E293B"};border-radius:10px;margin-bottom:5px">
-              <div><div style="font-size:13px;font-weight:700;color:#F8FAFC">${escHtml(it.name || it.phone)}</div><div style="font-size:11px;color:#94A3B8">${escHtml(it.chatLastText || it.phone)}</div></div>
-              ${un ? `<span style="background:#EF4444;color:#fff;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700">${un} جديد</span>` : `<span style="color:#64748B">‹</span>`}
+            return `<div onclick="window.openOwnerAgentChat('${escHtml(it.phone)}','${escHtml(it.name || it.phone)}', localStorage.getItem('haron_owner_secret'))" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--m-card);border:1px solid ${un ? "#38BDF8" : "#1E293B"};border-radius:10px;margin-bottom:5px">
+              <div><div style="font-size:13px;font-weight:700;color:var(--m-text)">${escHtml(it.name || it.phone)}</div><div style="font-size:11px;color:var(--m-muted)">${escHtml(it.chatLastText || it.phone)}</div></div>
+              ${un ? `<span style="background:#EF4444;color:#fff;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700">${un} جديد</span>` : `<span style="color:var(--m-muted)">‹</span>`}
             </div>`;
           }).join("")}
         </div>
       </div>
-      <div style="font-size:11.5px;color:#94A3B8;text-align:center">معرّف تليجرام المالك: <b style="color:#34D399">${escHtml(payRes?.effectiveOwnerTgChatId || "غير مربوط")}</b> · الطلبات المعلّقة: <b>${payRes?.pendingCount || 0}</b></div>
+      <div style="font-size:11.5px;color:var(--m-muted);text-align:center">معرّف تليجرام المالك: <b style="color:#34D399">${escHtml(payRes?.effectiveOwnerTgChatId || "غير مربوط")}</b> · الطلبات المعلّقة: <b>${payRes?.pendingCount || 0}</b></div>
     </div>`;
     m.style.display = "flex";
   };
@@ -787,7 +787,7 @@
           <span style="color:#38BDF8">#${o.orderId} · ${Number(o.payableAmount || 0).toLocaleString("en-US")} د.ع</span>
           <span>${st}</span>
         </div>
-        <div style="font-size:12px;color:#CBD5E1;line-height:1.5;margin-bottom:8px">
+        <div style="font-size:12px;color:var(--m-text-sub);line-height:1.5;margin-bottom:8px">
           الوكيل: <b>${o.name || o.phone}</b> (${o.phone})<br>
           الباقة: ${o.planLabel || ""} · ${o.maxDevices || 1} أجهزة · ${o.methodLabel || ""}
         </div>
@@ -798,7 +798,7 @@
         </div>` : ""}
       </div>`;
     }).join("") : `<div class="meta">لا توجد طلبات دفع حالياً.</div>`;
-    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:18px">
+    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:18px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <b style="font-size:15.5px">📥 طلبات الدفع والإيصالات</b>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronWebOrdersModal').style.display='none'">✕</button>

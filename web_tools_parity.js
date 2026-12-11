@@ -2102,6 +2102,6 @@
   window.addEventListener("DOMContentLoaded", () => {
     syncThemeChrome();
     setTimeout(syncThemeChrome, 450);
-  });
+  }, { once: true });
 })();
 // === HARON_WEB_GOOGLE_M3_RUNTIME_END ===

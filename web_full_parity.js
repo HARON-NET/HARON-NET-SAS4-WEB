@@ -23,7 +23,7 @@
       el = document.createElement("div");
       el.id = "haronWebToast";
       el.style.cssText =
-        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -108,15 +108,15 @@
     wrap.id = "haronCompanyCards";
     wrap.style.cssText = "margin-bottom:12px;";
     wrap.innerHTML = `
-      <div style="font-size:12px;color:#94A3B8;margin-bottom:6px">اختر الشركة</div>
+      <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر الشركة</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px">
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الجزيرة تيليكوم','https://sas.jt.iq','sas4',this)">
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:var(--m-border);background:var(--m-card);display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الجزيرة تيليكوم','https://sas.jt.iq','sas4',this)">
           <span style="font-size:16px">🔵</span><span style="font-size:11px;font-weight:700">الجزيرة تيليكوم</span>
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:var(--m-border);background:var(--m-card);display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">
           <span style="font-size:16px">🟠</span><span style="font-size:11px;font-weight:700">NBtel</span>
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:#1E293B;background:#0F172A;display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الوطني من ايرثلنك','https://admin.ftth.iq','ftth',this)">
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:10px 6px;border-color:var(--m-border);background:var(--m-card);display:flex;flex-direction:column;align-items:center;gap:4px" onclick="window.__haronPickCompany('الوطني من ايرثلنك','https://admin.ftth.iq','ftth',this)">
           <span style="font-size:16px">🟢</span><span style="font-size:11px;font-weight:700">الوطني FTTH</span>
         </button>
       </div>
@@ -289,7 +289,7 @@
     const bubble = document.createElement("div");
     bubble.id = "haronAlphaBubble";
     bubble.style.cssText =
-      "display:none;position:fixed;left:28px;top:50%;transform:translateY(-50%);z-index:60;width:54px;height:54px;border-radius:27px;background:#38BDF8;color:#04131D;font-size:24px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(56,189,248,.45);pointer-events:none;";
+      "display:none;position:fixed;left:28px;top:50%;transform:translateY(-50%);z-index:60;width:54px;height:54px;border-radius:27px;background:#38BDF8;color:var(--m-on-btn);font-size:24px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(56,189,248,.45);pointer-events:none;";
     document.body.appendChild(bubble);
 
     const rail = document.createElement("div");
@@ -470,12 +470,12 @@
       m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
       document.body.appendChild(m);
     }
-    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+    m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div><b style="font-size:16px;color:#F8FAFC">👥 فريقي</b><div style="font-size:11px;color:#94A3B8">إدارة أعضاء الفريق والصلاحيات والمحافظ</div></div>
+        <div><b style="font-size:16px;color:var(--m-text)">👥 فريقي</b><div style="font-size:11px;color:var(--m-muted)">إدارة أعضاء الفريق والصلاحيات والمحافظ</div></div>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronTeamModal').style.display='none'">✕</button>
       </div>
-      <div id="haronTeamBody" style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل أعضاء الفريق...</div>
+      <div id="haronTeamBody" style="text-align:center;color:var(--m-muted);padding:24px">⏳ جاري تحميل أعضاء الفريق...</div>
     </div>`;
     m.style.display = "flex";
 
@@ -488,20 +488,20 @@
     body.style.textAlign = "right";
     body.style.padding = "0";
     body.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#111827;border:1px solid #1E293B;border-radius:12px;margin-bottom:10px">
-        <span style="font-size:13px;font-weight:700;color:#F8FAFC">عدد الأعضاء: ${items.length}</span>
-        <span style="font-size:12px;font-weight:700;color:#4ADE80;background:#0D261D;padding:4px 9px;border-radius:9px">إجمالي المحافظ: ${totalWallet.toLocaleString("en-US")} IQD</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--m-card);border:1px solid var(--m-border);border-radius:12px;margin-bottom:10px">
+        <span style="font-size:13px;font-weight:700;color:var(--m-text)">عدد الأعضاء: ${items.length}</span>
+        <span style="font-size:12px;font-weight:700;color:#4ADE80;background:var(--m-green-bg);padding:4px 9px;border-radius:9px">إجمالي المحافظ: ${totalWallet.toLocaleString("en-US")} IQD</span>
       </div>
-      <button type="button" class="btn" style="background:#38BDF8;color:#04131D;font-weight:800;margin-bottom:10px" onclick="window.openAddTeamMemberModal()">+ إضافة عضو إلى الفريق</button>
+      <button type="button" class="btn" style="background:#38BDF8;color:var(--m-on-btn);font-weight:800;margin-bottom:10px" onclick="window.openAddTeamMemberModal()">+ إضافة عضو إلى الفريق</button>
       <input id="teamSearchInp" type="text" placeholder="🔍 ابحث بالاسم أو اليوزر أو الوظيفة..." style="width:100%;margin-bottom:10px" oninput="window.__haronFilterTeam(this.value)">
       <div id="teamMembersList">
         ${items.map((mb) => {
           const full = [mb.firstName || "", mb.lastName || ""].join(" ").trim() || mb.username || "—";
           const role = mb.role?.name || mb.role || "عضو";
           const wal = mb.wallet && mb.wallet.hasWallet !== false ? `${Number(mb.wallet.balance || 0).toLocaleString("en-US")} IQD` : "بدون محفظة";
-          return `<div class="team-row" data-q="${esc((full + " " + mb.username + " " + role).toLowerCase())}" style="padding:11px;background:#111827;border:1px solid #1E293B;border-radius:14px;margin-bottom:8px">
+          return `<div class="team-row" data-q="${esc((full + " " + mb.username + " " + role).toLowerCase())}" style="padding:11px;background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-              <div><b style="color:#F8FAFC;font-size:14px">${esc(full)}</b><div dir="ltr" style="font-size:11.5px;color:#94A3B8">@${esc(mb.username)}</div></div>
+              <div><b style="color:var(--m-text);font-size:14px">${esc(full)}</b><div dir="ltr" style="font-size:11.5px;color:var(--m-muted)">@${esc(mb.username)}</div></div>
               <span style="font-size:11px;font-weight:700;color:#C4B5FD;background:#2E1065;padding:3px 9px;border-radius:9px">${esc(role)}</span>
             </div>
             <div style="font-size:11.5px;color:#86EFAC;margin-bottom:8px">💳 ${esc(wal)}${mb.phoneNumber ? " · 📞 " + esc(mb.phoneNumber) : ""}</div>
@@ -510,7 +510,7 @@
               <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 12px;border-color:#EF444455;color:#F87171" onclick="window.__haronDeleteTeamMember('${esc(mb.id)}')">🗑️ حذف</button>
             </div>
           </div>`;
-        }).join("") || `<div style="text-align:center;color:#94A3B8;padding:16px">لا يوجد أعضاء بعد.</div>`}
+        }).join("") || `<div style="text-align:center;color:var(--m-muted);padding:16px">لا يوجد أعضاء بعد.</div>`}
       </div>
     `;
   };
@@ -550,28 +550,28 @@
       m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
       document.body.appendChild(m);
     }
-    m.innerHTML = `<div class="card" style="width:min(95vw,470px);max-height:88vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+    m.innerHTML = `<div class="card" style="width:min(95vw,470px);max-height:88vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <b style="font-size:15.5px;color:#F8FAFC">+ إضافة عضو إلى الفريق</b>
+        <b style="font-size:15.5px;color:var(--m-text)">+ إضافة عضو إلى الفريق</b>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronAddTeamModal').style.display='none'">✕</button>
       </div>
-      <label style="font-size:12px;color:#94A3B8">اسم المستخدم *</label>
+      <label style="font-size:12px;color:var(--m-muted)">اسم المستخدم *</label>
       <input id="tm_user" type="text" dir="ltr" placeholder="ahmed_ftth" style="width:100%;margin-bottom:8px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-        <div><label style="font-size:12px;color:#94A3B8">الاسم الأول</label><input id="tm_fn" type="text" style="width:100%"></div>
-        <div><label style="font-size:12px;color:#94A3B8">الاسم الأخير</label><input id="tm_ln" type="text" style="width:100%"></div>
+        <div><label style="font-size:12px;color:var(--m-muted)">الاسم الأول</label><input id="tm_fn" type="text" style="width:100%"></div>
+        <div><label style="font-size:12px;color:var(--m-muted)">الاسم الأخير</label><input id="tm_ln" type="text" style="width:100%"></div>
       </div>
-      <label style="font-size:12px;color:#94A3B8">رقم الهاتف</label>
+      <label style="font-size:12px;color:var(--m-muted)">رقم الهاتف</label>
       <input id="tm_phone" type="tel" dir="ltr" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">الوظيفة / الصلاحية *</label>
-      <select id="tm_role" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:#111827;color:#F8FAFC;border:1px solid #242C3C">
+      <label style="font-size:12px;color:var(--m-muted)">الوظيفة / الصلاحية *</label>
+      <select id="tm_role" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:var(--m-card);color:var(--m-text);border:1px solid var(--m-border)">
         ${Array.isArray(roles) ? roles.map((r) => `<option value="${esc(r.id || r.name)}">${esc(r.name || r.id)}</option>`).join("") : `<option value="">—</option>`}
       </select>
-      <label style="font-size:12px;color:#94A3B8">كلمة المرور * (12 حرفاً على الأقل: رقم + حرف صغير + حرف كبير)</label>
+      <label style="font-size:12px;color:var(--m-muted)">كلمة المرور * (12 حرفاً على الأقل: رقم + حرف صغير + حرف كبير)</label>
       <input id="tm_pw" type="password" dir="ltr" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">تأكيد كلمة المرور *</label>
+      <label style="font-size:12px;color:var(--m-muted)">تأكيد كلمة المرور *</label>
       <input id="tm_pw2" type="password" dir="ltr" style="width:100%;margin-bottom:10px">
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#E2E8F0;margin-bottom:6px;cursor:pointer">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--m-text-sub);margin-bottom:6px;cursor:pointer">
         <input id="tm_wal_on" type="checkbox" style="width:auto;margin:0"> تفعيل محفظة للعضو (Wallet)
       </label>
       <input id="tm_wal_bal" type="number" dir="ltr" value="0" style="width:100%;margin-bottom:12px">
@@ -626,26 +626,26 @@
     if (!body || document.getElementById("haronInlineEditCard")) return;
     const card = document.createElement("div");
     card.id = "haronInlineEditCard";
-    card.style.cssText = "margin-top:12px;padding:11px;background:#0F172A;border:1px solid #1E293B;border-radius:14px;";
+    card.style.cssText = "margin-top:12px;padding:11px;background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;";
     card.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:8px">معلومات الحساب (تعديل فوري)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
         <div>
-          <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">اسم المشترك</div>
+          <div style="font-size:11px;color:var(--m-muted);margin-bottom:3px">اسم المشترك</div>
           <div style="display:flex;gap:4px">
             <input id="ie_name_${uid}" type="text" placeholder="الاسم..." style="flex:1;margin:0;padding:7px">
             <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:6px 9px" onclick="window.__haronQuickSaveField(${uid},'fullName','ie_name_${uid}')">حفظ</button>
           </div>
         </div>
         <div>
-          <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">عنوان المشترك</div>
+          <div style="font-size:11px;color:var(--m-muted);margin-bottom:3px">عنوان المشترك</div>
           <div style="display:flex;gap:4px">
             <input id="ie_addr_${uid}" type="text" placeholder="العنوان..." style="flex:1;margin:0;padding:7px">
             <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:6px 9px" onclick="window.__haronQuickSaveField(${uid},'address','ie_addr_${uid}')">حفظ</button>
           </div>
         </div>
       </div>
-      <div style="font-size:11px;color:#94A3B8;margin-bottom:3px">كلمة السر</div>
+      <div style="font-size:11px;color:var(--m-muted);margin-bottom:3px">كلمة السر</div>
       <div style="display:flex;gap:5px">
         <input id="ie_pass_${uid}" type="password" dir="ltr" placeholder="كلمة السر الجديدة..." style="flex:1;margin:0;padding:7px">
         <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 9px" onclick="const i=document.getElementById('ie_pass_${uid}');i.type=i.type==='password'?'text':'password'">إظهار</button>

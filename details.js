@@ -174,7 +174,7 @@ function renderDetailBody() {
         <div class="avatar ${avCls}" style="width:46px;height:46px;font-size:18px">${s.initial}</div>
         <div>
           <div style="font-size:16px;font-weight:800">${s.fullName}</div>
-          <div style="font-size:12px;color:#94A3B8;margin-top:2px" dir="ltr">
+          <div style="font-size:12px;color:var(--m-muted);margin-top:2px" dir="ltr">
             <span style="cursor:pointer" onclick="copyField('${s.username}', this)">📋</span> ${s.username}
           </div>
           <div style="font-size:11.5px;font-weight:700;color:${stColor};margin-top:3px">${stTxt}</div>
@@ -182,7 +182,7 @@ function renderDetailBody() {
       </div>
       <div style="text-align:center">
         <div style="font-size:24px;font-weight:800;color:${daysColor};line-height:1.1">${daysNum}</div>
-        <div style="font-size:11px;color:#94A3B8">يوم متبقي</div>
+        <div style="font-size:11px;color:var(--m-muted)">يوم متبقي</div>
       </div>
     </div>
 
@@ -225,7 +225,7 @@ function renderDetailBody() {
       </div>
       <div class="kv-row"><span>العنوان</span><b>${ov.address || '—'}</b></div>
       <div class="kv-row"><span>آخر ظهور</span><b dir="ltr">${ov.last_online || '—'}</b></div>
-      <div class="kv-row"><span>معرف الحساب (ID)</span><b dir="ltr" style="color:#94A3B8">#${uid}</b></div>
+      <div class="kv-row"><span>معرف الحساب (ID)</span><b dir="ltr" style="color:var(--m-muted)">#${uid}</b></div>
       <div class="kv-row"><span>تاريخ الإنشاء</span><b dir="ltr">${ov.created_at || '—'}</b></div>
       <div class="kv-row" style="border:none;padding-bottom:0"><span>أنشئ بواسطة</span><b dir="ltr">${ov.created_by || '—'}</b></div>
     </div>
@@ -233,7 +233,7 @@ function renderDetailBody() {
     <!-- Instant Actions -->
     <div class="card">
       <div class="sec-hd">⚡ إدارة الاشتراك والعمليات الفورية</div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#E2E8F0;margin-bottom:9px;cursor:pointer">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--m-text-sub);margin-bottom:9px;cursor:pointer">
         <input id="detMoneyCollected" type="checkbox" checked style="width:16px;height:16px;margin:0">
         <span>✓ تم استلام المبلغ من المشترك (واصل) — ألغِ التحديد لتسجيله كدين</span>
       </label>
@@ -339,12 +339,12 @@ function renderDeviceTab(box, s) {
   const curUser = devCfg.user || defUser;
   const ipStatus = s.isOnline && s.ip
     ? `<span style="color:#4ADE80;font-weight:700">● متصل: <span dir="ltr">${s.ip}</span></span>`
-    : `<span style="color:#94A3B8">● غير متصل حالياً</span>`;
+    : `<span style="color:var(--m-muted)">● غير متصل حالياً</span>`;
 
   box.innerHTML = `
     <div class="card">
       <div style="font-size:15.5px;font-weight:800;color:#38BDF8;margin-bottom:6px">إعداد وربط جهاز المشترك (${s.fullName})</div>
-      <div style="font-size:12px;color:#94A3B8;line-height:1.6;margin-bottom:14px">
+      <div style="font-size:12px;color:var(--m-muted);line-height:1.6;margin-bottom:14px">
         عند ربط الجهاز ستظهر إشارة البرج وسرعة الثروبوت الفعلية (Download / Upload) مباشرة على بطاقة المشترك.
       </div>
 
@@ -361,7 +361,7 @@ function renderDeviceTab(box, s) {
         <button type="button" class="seg-opt ${devCfg.proto === 'ssh' ? 'on' : ''}" dir="ltr" onclick="setDevProto('ssh')">SSH</button>
       </div>
 
-      <div style="background:#080C12;border:1px solid #1E293B;border-radius:13px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="background:var(--m-card);border:1px solid var(--m-border);border-radius:13px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <div>
           <div style="font-size:13px;font-weight:700">آيبي تلقائي (من جلسة المشترك)</div>
           <div style="font-size:11.5px;margin-top:3px">${ipStatus}</div>
@@ -467,7 +467,7 @@ async function connectSubscriberDevice(uid) {
   const ccq = (info && info.wireless && info.wireless.ccq) ? (Number(info.wireless.ccq) / 10).toFixed(1) + "%" : "—";
 
   out.innerHTML = `
-    <div style="background:#080C12;border:1px solid #1E293B;border-radius:13px;padding:11px">
+    <div style="background:var(--m-card);border:1px solid var(--m-border);border-radius:13px;padding:11px">
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px">
         <button id="d4-basic" type="button" class="dev4-tab on" onclick="switchDevSubTab('basic')">الأساسية</button>
         <button id="d4-signal" type="button" class="dev4-tab" onclick="switchDevSubTab('signal')">الإشارة</button>
@@ -500,7 +500,7 @@ async function connectSubscriberDevice(uid) {
         <a class="btn btn-sm" style="text-align:center;text-decoration:none;background:#0EA5E9;color:#082F49;font-weight:800" href="https://${ip}" target="_blank" rel="noopener">فتح HTTPS</a>
         <a class="btn btn-sm btn-ghost" style="text-align:center;text-decoration:none;border-color:#38BDF8;color:#38BDF8;font-weight:800" href="http://${ip}" target="_blank" rel="noopener">فتح HTTP</a>
       </div>
-      <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);font-size:11.5px;line-height:1.65;color:#CBD5E1">
+      <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);font-size:11.5px;line-height:1.65;color:var(--m-text-sub)">
         <b style="color:#38BDF8">تلميح لمستخدمي الآيفون (Safari):</b> عند ظهور <b>«هذا الاتصال غير خاص»</b> اضغط <b>«إظهار التفاصيل»</b> ثم <b>«زيارة هذا الموقع الإلكتروني»</b>، أو استخدم زر <b>فتح HTTP</b> مباشرة إذا كان مفعّلاً على الجهاز.
       </div>` : ""}
     </div>

@@ -203,7 +203,7 @@ function renderSavedPagesUI() {
         const bCol = isF ? "#34D399" : "#38BDF8";
         return `<div onclick="switchToSavedPage('${p.id.replace(/'/g, "\\'")}')" style="display:inline-flex;align-items:center;gap:6px;background:var(--m-card);border:1px solid ${bCol}55;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer">
           <span style="color:${bCol};font-weight:700">${isF ? "FTTH" : (isE ? "EARTHLINK" : "SAS4")}</span>
-          <span style="color:#E2E8F0" dir="ltr">${escHtml(p.username)}</span>
+          <span style="color:var(--m-text-sub)" dir="ltr">${escHtml(p.username)}</span>
           <span style="color:var(--m-muted);font-size:11px" dir="ltr">${escHtml(extractHostLabel(p.loginUrl))}</span>
           <span onclick="removeSavedPage('${p.id.replace(/'/g, "\\'")}', event)" style="color:#F87171;padding:0 3px;font-weight:800">×</span>
         </div>`;
@@ -568,7 +568,7 @@ function renderFtthChrome() {
 
   const _ftthAnyErr = window._ftthLastError || window._ftthMetricsError;
   const errHtml = _ftthAnyErr
-    ? `<div style="background:#450A0A;border:1px solid #EF444466;border-radius:12px;padding:10px;margin-bottom:8px;font-size:12px;color:#FCA5A5">
+    ? `<div style="background:var(--m-red-bg);border:1px solid #EF444466;border-radius:12px;padding:10px;margin-bottom:8px;font-size:12px;color:#FCA5A5">
         <div style="font-weight:800;margin-bottom:6px">⚠ ${escHtml(_ftthAnyErr)}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <button type="button" class="btn btn-sm btn-amber" onclick="window._ftthLastError='';window._ftthMetricsError='';refreshAll()">↻ إعادة المحاولة</button>
@@ -587,10 +587,10 @@ function renderFtthChrome() {
   box.innerHTML = errHtml + `
     <div class="ftth-info-strip" style="text-align:right;padding:10px 12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-        <span style="font-size:13px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🌐 ${escHtml(pName)}</span>
-        <span style="flex:0 0 auto;font-size:11.5px;font-weight:800;background:#064E3B;color:#34D399;border:1px solid #10B98155;padding:3px 9px;border-radius:99px" dir="ltr">إيراد الشهر: ${rev} IQD</span>
+        <span style="font-size:13px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🌐 ${escHtml(pName)}</span>
+        <span style="flex:0 0 auto;font-size:11.5px;font-weight:800;background:var(--m-green-bg);color:#34D399;border:1px solid #10B98155;padding:3px 9px;border-radius:99px" dir="ltr">إيراد الشهر: ${rev} IQD</span>
       </div>
-      <div style="font-size:11.5px;color:#94A3B8;text-align:center">المهام المفتوحة: <b style="color:#E2E8F0">${openT}</b> (مكتملة ${doneT}) · الطلبات: <b style="color:#E2E8F0">${openR}</b> · العمولة: <b style="color:#E2E8F0" dir="ltr">${comm} IQD</b></div>
+      <div style="font-size:11.5px;color:var(--m-muted);text-align:center">المهام المفتوحة: <b style="color:var(--m-text-sub)">${openT}</b> (مكتملة ${doneT}) · الطلبات: <b style="color:var(--m-text-sub)">${openR}</b> · العمولة: <b style="color:var(--m-text-sub)" dir="ltr">${comm} IQD</b></div>
     </div>
     <div class="ftth-pills-row">
       <button type="button" class="ftth-act-pill" onclick="openFtthOnboardingModal()"><span>＋</span><span>إضافة مشترك</span></button>
@@ -888,7 +888,7 @@ async function ftthFetchOnlineMap() {
 
 async function ftthLoadSubs(silent = false) {
   const el = document.getElementById("subsList");
-  if (!silent) el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">جاري جلب مشتركي FTTH...</div>';
+  if (!silent) el.innerHTML = '<div class="card" style="text-align:center;color:var(--m-muted)">جاري جلب مشتركي FTTH...</div>';
   const tok = await ftthEnsureToken(false);
   if (!tok) { renderFtthChrome(); renderList(); return; }
 
@@ -1093,7 +1093,7 @@ async function ftthOpenDetails(uid) {
       <button id="ftthTabInfo" type="button" class="det-tab on" onclick="switchFtthDetTab('info')">المعلومات والاشتراك</button>
       <button id="ftthTabDev" type="button" class="det-tab" onclick="switchFtthDetTab('device')">جهاز ONT والإشارة</button>
     </div>
-    <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:4px 8px;margin-bottom:8px;background:#0B1E2E;border:1px solid #1E3A5F;border-radius:8px"></div>
+    <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:4px 8px;margin-bottom:8px;background:#0B1E2E;border:1px solid var(--m-border);border-radius:8px"></div>
     <div id="ftthDetBody"></div>
   `);
 
@@ -1350,7 +1350,7 @@ async function renderFtthDeviceTab(forceReload = false) {
   window._ftthFatCache = window._ftthFatCache || {};
 
   if (!st.dev || forceReload) {
-    box.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8;padding:24px">⏳ جاري تحميل بيانات جهاز الـ ONT وإشارة الفايبر...</div>`;
+    box.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted);padding:24px">⏳ جاري تحميل بيانات جهاز الـ ONT وإشارة الفايبر...</div>`;
     const effUser0 = String(st.s.username || "").trim();
     const [rDev, rSig0, sess, rVend] = await Promise.all([
       ftthApiGet(`subscriptions/${encodeURIComponent(st.subId)}/device`),
@@ -1477,7 +1477,7 @@ async function renderFtthDeviceTab(forceReload = false) {
     <!-- 1. بطاقة إشارة الفايبر الحية (Optical ONT) -->
     <div class="bento-sig-hero" style="background:linear-gradient(160deg,${sigTint},#0B1220 75%);border-color:${sigCol}66">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-        <span style="font-size:12.5px;font-weight:800;color:#E2E8F0">إشارة الفايبر الحية (Optical ONT)</span>
+        <span style="font-size:12.5px;font-weight:800;color:var(--m-text-sub)">إشارة الفايبر الحية (Optical ONT)</span>
         <span class="bento-badge" style="color:${sigBadgeCol};border-color:${sigBadgeCol}55;background:${sigBadgeCol}18" dir="ltr">${escHtml(sigBadgeTxt)}</span>
       </div>
       <div style="text-align:center;padding:6px 0 12px">
@@ -1501,7 +1501,7 @@ async function renderFtthDeviceTab(forceReload = false) {
       </div>
       <div class="bento-card">
         <div class="bento-lbl">مدة الاتصال</div>
-        <div class="bento-val" style="font-size:18px;color:#F8FAFC">${sess.isOnline ? ftthFmtDur(sess.uptimeSec) : "—"}</div>
+        <div class="bento-val" style="font-size:18px;color:var(--m-text)">${sess.isOnline ? ftthFmtDur(sess.uptimeSec) : "—"}</div>
       </div>
     </div>
 
@@ -1536,7 +1536,7 @@ async function renderFtthDeviceTab(forceReload = false) {
         </div>
         <div class="bento-card">
           <div class="bento-lbl">مزوّد الجهاز</div>
-          <div class="bento-val" style="color:#F8FAFC;font-size:13px" dir="ltr">${escHtml(vendName)}</div>
+          <div class="bento-val" style="color:var(--m-text);font-size:13px" dir="ltr">${escHtml(vendName)}</div>
         </div>
       </div>
 
@@ -1599,7 +1599,7 @@ async function renderFtthDeviceTab(forceReload = false) {
       ${t.isNetworkElementsEditingLocked
         ? `<div style="font-size:12px;color:#FBBF24;background:#2D1F07;border:1px solid #F59E0B55;border-radius:10px;padding:9px">🔒 تعديل عناصر الشبكة (Vendor / FDT / FAT) مقفل لهذا الاشتراك.</div>`
         : `
-          <div style="border-top:1px solid #1E293B;padding-top:10px">
+          <div style="border-top:1px solid var(--m-border);padding-top:10px">
             <label>مزوّد ONT (Vendor)</label>
             <select id="ftthEditVend"><option value="">— اختر المزوّد —</option>${vendOpts}</select>
             <label>الكابينة (FDT)</label>
@@ -1852,7 +1852,7 @@ async function openFtthPurchaseModal(uid, opts = {}) {
   openFtthSheet(
     isChangeMode ? "🔄 تغيير / تجديد باقة FTTH" : "🛒 شراء وتفعيل اشتراك FTTH",
     `${s.fullName || ("مشترك #" + uid)} • @${s.username || uid}`,
-    `<div class="box" style="text-align:center;color:#94A3B8">⏳ جاري جلب بيانات الاشتراك والباقات والأسعار ورصيد المحفظة...</div>`
+    `<div class="box" style="text-align:center;color:var(--m-muted)">⏳ جاري جلب بيانات الاشتراك والباقات والأسعار ورصيد المحفظة...</div>`
   );
 
   // المرحلة 1: جلب الاشتراك الفعلي للمشترك + رصيد محفظة الوكيل بالتوازي (مطابق للتطبيق)
@@ -1944,7 +1944,7 @@ function ftthUpdateWalletBanner() {
   const plan = st.plans[st.selIdx];
   const need = Number((st.lastCalc && st.lastCalc.tot) || (plan ? plan.price * st.months : 0));
   if (bal == null) {
-    el.style.cssText = "display:block;margin-top:8px;background:#0B1220;border:1px solid #334155;color:#38BDF8;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
+    el.style.cssText = "display:block;margin-top:8px;background:var(--m-card);border:1px solid #334155;color:#38BDF8;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
     el.textContent = "💼 محفظة الوكيل محدّدة (سيتم التحقق من الرصيد على السيرفر)";
   } else if (need > 0 && bal + 0.01 < need) {
     el.style.cssText = "display:block;margin-top:8px;background:#2A0E14;border:1px solid #EF4444;color:#FCA5A5;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700";
@@ -1975,7 +1975,7 @@ function renderFtthPurchaseUI() {
       <div onclick="ftthSelectPlan(${i})" class="ftth-plan-card ${act ? "on" : ""}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;cursor:pointer;background:${act ? "#0D2636" : "#0B1220"};border:1.5px solid ${act ? "#38BDF8" : "#1E293B"}">
         <div>
           <div style="font-size:14px;font-weight:800;color:${act ? "#38BDF8" : "#F8FAFC"}">${act ? "● " : ""}${escHtml(p.planName)}${isCurrent ? ' <span style="font-size:10.5px;color:#4ADE80;font-weight:700">(الحالية)</span>' : ""}</div>
-          ${(p.speed || (p.title && p.title !== p.planName)) ? `<div style="font-size:11.5px;color:#94A3B8;margin-top:2px" dir="ltr">${escHtml([p.speed, (p.title && p.title !== p.planName ? p.title : "")].filter(Boolean).join(" · "))}</div>` : ""}
+          ${(p.speed || (p.title && p.title !== p.planName)) ? `<div style="font-size:11.5px;color:var(--m-muted);margin-top:2px" dir="ltr">${escHtml([p.speed, (p.title && p.title !== p.planName ? p.title : "")].filter(Boolean).join(" · "))}</div>` : ""}
         </div>
         <div style="color:${act ? "#38BDF8" : "#E2E8F0"};font-weight:900;font-size:13.5px;white-space:nowrap" dir="ltr">${p.price ? fmtIqdNum(p.price, p.currency) : "سعر مباشر"}</div>
       </div>`;
@@ -2006,7 +2006,7 @@ function renderFtthPurchaseUI() {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div onclick="ftthSetPayMethod('${FTTH_CFG.payCard}')" style="cursor:pointer;background:${!isWallet ? "#0C1E33" : "#0B1220"};border:1.5px solid ${!isWallet ? "#38BDF8" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
           <div style="font-size:13px;font-weight:800;color:${!isWallet ? "#38BDF8" : "#E2E8F0"}">🏦 بوابة تبادل</div>
-          <div style="font-size:11px;color:#94A3B8;margin-top:3px">بطاقة بنكية (Tabadul)</div>
+          <div style="font-size:11px;color:var(--m-muted);margin-top:3px">بطاقة بنكية (Tabadul)</div>
         </div>
         <div onclick="ftthSetPayMethod('${FTTH_CFG.payWallet}')" style="cursor:pointer;background:${isWallet ? "#0B251B" : "#0B1220"};border:1.5px solid ${isWallet ? "#22C55E" : "#1E293B"};border-radius:12px;padding:10px;text-align:center">
           <div style="font-size:13px;font-weight:800;color:${isWallet ? "#4ADE80" : "#E2E8F0"}">💼 محفظة الوكيل</div>
@@ -2025,10 +2025,10 @@ function renderFtthPurchaseUI() {
     <div id="ftthPriceBox" class="box" style="border-color:#38BDF855;text-align:center">
       ${st.lastCalc ? `
         <div style="font-size:21px;font-weight:900;color:#4ADE80" dir="ltr">${fmtIqdNum(st.lastCalc.tot, st.lastCalc.cur)}</div>
-        <div style="font-size:12px;color:#94A3B8;margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(st.lastCalc.single, st.lastCalc.cur)}</b> × ${st.months} شهر</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(st.lastCalc.single, st.lastCalc.cur)}</b> × ${st.months} شهر</div>
         ${st.lastCalc.disc > 0 ? `<div style="font-size:12px;color:#FBBF24;margin-top:3px">🎁 خصم عرض المشترك: <b dir="ltr">-${fmtIqdNum(st.lastCalc.disc, st.lastCalc.cur)}</b></div>` : ""}
         ${st.lastCalc.offerTxt ? `<div style="font-size:11.5px;color:#38BDF8;margin-top:3px">${escHtml(st.lastCalc.offerTxt)}</div>` : ""}
-      ` : `<span style="color:#94A3B8">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`}
+      ` : `<span style="color:var(--m-muted)">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`}
     </div>
 
     <div id="ftthPurMsg" class="status" style="display:none;margin-bottom:10px"></div>
@@ -2054,7 +2054,7 @@ async function ftthRecalcPrice() {
   const pBox = document.getElementById("ftthPriceBox");
   if (!st || !pBox || !st.plans.length) return;
   const plan = st.plans[st.selIdx];
-  pBox.innerHTML = `<span style="color:#94A3B8">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`;
+  pBox.innerHTML = `<span style="color:var(--m-muted)">⏳ جاري حساب السعر والعروض من سيرفر FTTH...</span>`;
 
   const isActualChange = !st.isTrial && (st.isChangeMode || st.op === "Change" || plan.planName.toUpperCase() !== st.currentPlanCode.toUpperCase());
   const candidates = [];
@@ -2097,7 +2097,7 @@ async function ftthRecalcPrice() {
       st.lastCalc = { tot, single, disc, cur, offerTxt };
       pBox.innerHTML = `
         <div style="font-size:21px;font-weight:900;color:#4ADE80" dir="ltr">${fmtIqdNum(tot, cur)}</div>
-        <div style="font-size:12px;color:#94A3B8;margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(single, cur)}</b> × ${st.months} شهر</div>
+        <div style="font-size:12px;color:var(--m-muted);margin-top:4px">سعر الشهر: <b dir="ltr">${fmtIqdNum(single, cur)}</b> × ${st.months} شهر</div>
         ${disc > 0 ? `<div style="font-size:12px;color:#FBBF24;margin-top:3px">🎁 خصم عرض المشترك: <b dir="ltr">-${fmtIqdNum(disc, cur)}</b></div>` : ""}
         ${offerTxt ? `<div style="font-size:11.5px;color:#38BDF8;margin-top:3px">${escHtml(offerTxt)}</div>` : ""}
       `;
@@ -2181,7 +2181,7 @@ async function ftthFinalizePurchaseUi(orderNum = "", requestId = "") {
     tabBox.innerHTML = `
       <div class="box" style="border-color:#22C55E88;text-align:center">
         <div style="font-size:13.5px;font-weight:800;color:#4ADE80;margin-bottom:6px">✓ اكتمل التفعيل بنجاح</div>
-        <div style="font-size:12px;color:#CBD5E1;margin-bottom:10px">${escHtml(plan.planName || "")} · ${st.months} شهر · <b dir="ltr">${fmtIqdNum(simPrice, cur)}</b> · ${st.isPaid ? "واصل ✓" : "دين"}</div>
+        <div style="font-size:12px;color:var(--m-text-sub);margin-bottom:10px">${escHtml(plan.planName || "")} · ${st.months} شهر · <b dir="ltr">${fmtIqdNum(simPrice, cur)}</b> · ${st.isPaid ? "واصل ✓" : "دين"}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <a class="btn btn-sm" style="background:#123524;color:#4ADE80;border:1px solid #22C55E;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${waHref}" target="_blank" rel="noopener">💬 وصل واتساب</a>
           <button type="button" class="btn btn-sm btn-ghost" onclick="closeFtthSheet();refreshAll()">إغلاق وتحديث</button>
@@ -2299,7 +2299,7 @@ async function openFtthOnboardingModal() {
       gps: "", address: "", neighbourhoodNumber: "", streetNumber: "", houseNumber: "", appartmentNumber: ""
     }
   };
-  openFtthSheet("تسجيل مشترك FTTH جديد", "الخطوة 1 من 3 • البيانات والوثائق", `<div class="box" style="text-align:center;color:#94A3B8">جاري تجهيز المعالج وجلب المناطق والباقات...</div>`);
+  openFtthSheet("تسجيل مشترك FTTH جديد", "الخطوة 1 من 3 • البيانات والوثائق", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري تجهيز المعالج وجلب المناطق والباقات...</div>`);
   const [rZones, rInst, rPlans, rContract] = await Promise.all([
     _ftthOnbState.zones.length ? Promise.resolve({ ok: false }) : ftthApiGet("locations/zones"),
     ftthApiGet("requests/customer-onboarding/installation-options"),
@@ -2351,9 +2351,9 @@ function renderFtthOnbStep() {
     `<label>${lbl}</label><input data-onb="${k}" type="${type}" ${ltr ? 'dir="ltr"' : ""} value="${escHtml(f[k] || "")}" placeholder="${ph}">`;
   const docRow = (slot, lbl) => {
     const done = !!st.files[slot];
-    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0B1220;border:1px solid ${done ? "#10B981" : "#1E293B"};border-radius:10px;padding:8px 10px;margin-bottom:7px">
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--m-card);border:1px solid ${done ? "#10B981" : "#1E293B"};border-radius:10px;padding:8px 10px;margin-bottom:7px">
       <div style="font-size:12px;color:${done ? "#4ADE80" : "#CBD5E1"}">${done ? "✓ " : ""}${lbl}</div>
-      <label style="margin:0;background:#1E293B;color:#38BDF8;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
+      <label style="margin:0;background:var(--m-field);color:#38BDF8;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
         ${done ? "تغيير الصورة" : "📷 اختيار صورة"}
         <input type="file" accept="image/*" style="display:none" onchange="ftthOnbUploadDoc('${slot}', this)">
       </label>
@@ -2460,7 +2460,7 @@ function renderFtthOnbStep() {
       <div id="ftthOnbMsg" class="status" style="display:none;margin-bottom:10px"></div>
       <div class="box">
         <div class="ftth-sec-hd">📜 عقد الاشتراك</div>
-        <div style="max-height:130px;overflow-y:auto;font-size:12px;color:#CBD5E1;line-height:1.6;background:#0B1220;padding:10px;border-radius:10px">${escHtml(cleanContract)}</div>
+        <div style="max-height:130px;overflow-y:auto;font-size:12px;color:var(--m-text-sub);line-height:1.6;background:var(--m-card);padding:10px;border-radius:10px">${escHtml(cleanContract)}</div>
       </div>
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2645,7 +2645,7 @@ async function ftthVerifyOtp(phone) {
 }
 
 async function openFtthTasksModal() {
-  openFtthSheet("مهام الربط والتنصيب (FTTH)", "اضغط على أي مهمة لإكمال الربط أو عرض التفاصيل", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب المهام...</div>`);
+  openFtthSheet("مهام الربط والتنصيب (FTTH)", "اضغط على أي مهمة لإكمال الربط أو عرض التفاصيل", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب المهام...</div>`);
   const [r0, r1, r2] = await Promise.all([
     ftthApiGet("tasks?pageSize=30&pageNumber=1&sortCriteria.property=createdAt&sortCriteria.direction=desc&hierarchyLevel=0"),
     ftthApiGet("tasks?pageSize=30&pageNumber=1&sortCriteria.property=createdAt&sortCriteria.direction=desc&status=0&hierarchyLevel=1"),
@@ -2662,7 +2662,7 @@ async function openFtthTasksModal() {
     }
   });
   const body = document.getElementById("ftthModalBody");
-  if (!tasks.length) { body.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8">لا توجد مهام حالياً.</div>`; return; }
+  if (!tasks.length) { body.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد مهام حالياً.</div>`; return; }
   body.innerHTML = tasks.map(t => {
     const id = (t.self && t.self.id) || t.id;
     const title = (t.self && t.self.displayValue) || (t.type && t.type.displayValue) || "مهمة ربط";
@@ -2673,7 +2673,7 @@ async function openFtthTasksModal() {
     const isDone = String(stName).toLowerCase().includes("complet") || String(stName).includes("مكتمل");
     return `<div class="box" style="cursor:pointer;border-color:${isDone ? "#10B98155" : "#38BDF855"}" onclick="openFtthTaskConnectForm('${escHtml(id)}','${escHtml(zid)}','${escHtml(title)}','${escHtml(cust)}',${isDone})">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <b style="color:#F8FAFC">${escHtml(cust)}</b>
+        <b style="color:var(--m-text)">${escHtml(cust)}</b>
         <span class="st-badge ${isDone ? "st-on" : "st-act"}">${escHtml(stName)}</span>
       </div>
       <div class="meta" style="margin-top:4px">${escHtml(title)} • ${escHtml(zone)}</div>
@@ -2683,7 +2683,7 @@ async function openFtthTasksModal() {
 }
 
 async function openFtthTaskConnectForm(taskId, zoneId, title, custName, isDone) {
-  openFtthSheet(custName || "مهمة ربط", title, `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب تفاصيل المهمة وعناصر الشبكة...</div>`);
+  openFtthSheet(custName || "مهمة ربط", title, `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب تفاصيل المهمة وعناصر الشبكة...</div>`);
   const [rDet, rConn, rVend, rFdts] = await Promise.all([
     ftthApiGet("tasks/" + encodeURIComponent(taskId)),
     isDone ? ftthApiGet("tasks/customer-connections/" + encodeURIComponent(taskId)) : Promise.resolve({ ok: false }),
@@ -2809,24 +2809,24 @@ async function ftthSubmitTaskConnect() {
 }
 
 async function openFtthTicketsModal() {
-  openFtthSheet("تذاكر الدعم الفني (FTTH)", "", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب التذاكر...</div>`);
+  openFtthSheet("تذاكر الدعم الفني (FTTH)", "", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب التذاكر...</div>`);
   const r = await ftthApiGet("support/tickets?pageSize=40&pageNumber=1&sortCriteria.property=createdAt&sortCriteria.direction=desc&hierarchyLevel=0");
   const items = (r.ok && r.json && Array.isArray(r.json.items)) ? r.json.items : [];
   const body = document.getElementById("ftthModalBody");
-  if (!items.length) { body.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8">لا توجد تذاكر دعم حالياً.</div>`; return; }
+  if (!items.length) { body.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد تذاكر دعم حالياً.</div>`; return; }
   body.innerHTML = items.map(o => `<div class="box">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <b>${escHtml((o.self && o.self.displayValue) || "تذكرة دعم")}</b>
       <span class="st-badge st-act">${escHtml(o.status || "—")}</span>
     </div>
     <div class="meta" style="margin-top:4px">${escHtml((o.customer && o.customer.displayValue) || "—")} • ${escHtml((o.zone && o.zone.displayValue) || "—")}</div>
-    ${o.summary ? `<div style="font-size:12px;color:#CBD5E1;margin-top:4px">${escHtml(o.summary)}</div>` : ""}
+    ${o.summary ? `<div style="font-size:12px;color:var(--m-text-sub);margin-top:4px">${escHtml(o.summary)}</div>` : ""}
     <div style="font-size:11px;color:var(--m-muted);margin-top:4px" dir="ltr">${escHtml(o.displayId || "")} • ${normalizeIsoDate(o.createdAt)}</div>
   </div>`).join("");
 }
 
 async function openFtthRequestsModal() {
-  openFtthSheet("الطلبات وملخص المهام (FTTH)", "", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب الطلبات...</div>`);
+  openFtthSheet("الطلبات وملخص المهام (FTTH)", "", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب الطلبات...</div>`);
   const [rTasks, rReqs] = await Promise.all([
     ftthApiGet("tasks/summary?hierarchyLevel=1"),
     ftthApiGet("requests?pageSize=40&pageNumber=1&sortCriteria.property=CreatedAt&sortCriteria.direction=desc")
@@ -2846,12 +2846,12 @@ async function openFtthRequestsModal() {
     </div>
     <div class="meta" style="margin-top:4px">${escHtml((o.customer && o.customer.displayValue) || (o.partner && o.partner.displayValue) || "—")} • ${escHtml((o.zone && o.zone.displayValue) || "—")}</div>
     <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.createdAt)}</div>
-  </div>`).join("") : `<div class="box" style="text-align:center;color:#94A3B8">لا توجد طلبات حديثة.</div>`;
+  </div>`).join("") : `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد طلبات حديثة.</div>`;
   body.innerHTML = sumHtml + listHtml;
 }
 
 async function openFtthWalletModal() {
-  openFtthSheet("محفظة الوكيل والحركات المالية", "جاري التحديث من بوابة FTTH...", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب رصيد المحفظة والحركات المالية...</div>`);
+  openFtthSheet("محفظة الوكيل والحركات المالية", "جاري التحديث من بوابة FTTH...", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب رصيد المحفظة والحركات المالية...</div>`);
   const tok = await ftthEnsureToken(false);
   const accId = resolveFtthAccountId();
   const txPath = accId
@@ -2883,7 +2883,7 @@ async function openFtthWalletModal() {
     <div class="ftth-kv"><span>رصيد المحفظة</span><b style="color:#4ADE80" dir="ltr">${fmtIqdNum(ex.balance, ex.currency)}</b></div>
     <div class="ftth-kv"><span>العمولة</span><b style="color:#38BDF8" dir="ltr">${fmtIqdNum(ex.commission, ex.currency)}</b></div>
     <div class="ftth-kv"><span>الائتمان المتبقي</span><b style="color:#FBBF24" dir="ltr">${fmtIqdNum(ex.remainingCredit, ex.currency)}</b></div>
-    <div class="ftth-kv"><span>إيرادات الشهر</span><b style="color:#F8FAFC" dir="ltr">${fmtIqdNum(ex.monthlyRevenue, ex.currency)}</b></div>
+    <div class="ftth-kv"><span>إيرادات الشهر</span><b style="color:var(--m-text)" dir="ltr">${fmtIqdNum(ex.monthlyRevenue, ex.currency)}</b></div>
   </div>`;
 
   const errNote = !rTx.ok
@@ -2898,13 +2898,13 @@ async function openFtthWalletModal() {
     const subDates = (sub.startsAt || sub.endsAt) ? ` • ${normalizeIsoDate(sub.startsAt)} ← ${normalizeIsoDate(sub.endsAt)}` : "";
     return `<div class="box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <b style="color:#F8FAFC">${escHtml(custName)}</b>
+        <b style="color:var(--m-text)">${escHtml(custName)}</b>
         <b dir="ltr" style="color:${amt >= 0 ? "#4ADE80" : "#F87171"}">${fmtIqdNum(amt)}</b>
       </div>
-      <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || o.type || "—")} • ${escHtml(o.paymentMode || "Card")} • المتبقي: <b dir="ltr" style="color:#E2E8F0">${fmtIqdNum(rem)}</b></div>
+      <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || o.type || "—")} • ${escHtml(o.paymentMode || "Card")} • المتبقي: <b dir="ltr" style="color:var(--m-text-sub)">${fmtIqdNum(rem)}</b></div>
       <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)}${escHtml(subDates)}</div>
     </div>`;
-  }).join("") : (errNote || `<div class="box" style="text-align:center;color:#94A3B8">لا توجد حركات مالية مسجّلة في المحفظة الرئيسية.</div>`);
+  }).join("") : (errNote || `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد حركات مالية مسجّلة في المحفظة الرئيسية.</div>`);
 
   const actionsCard = `<div class="box" style="border-color:#38BDF855">
     <div class="ftth-sec-hd">إجراءات المحفظة السريعة</div>
@@ -2961,12 +2961,12 @@ async function ftthTransferCommissionNow() {
 }
 
 async function ftthOpenHistory() {
-  openFtthSheet("سجل تفعيلات وإيرادات FTTH", "خلال الشهر الحالي", `<div class="box" style="text-align:center;color:#94A3B8">جاري جلب السجل...</div>`);
+  openFtthSheet("سجل تفعيلات وإيرادات FTTH", "خلال الشهر الحالي", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري جلب السجل...</div>`);
   const [fromGmt, toGmt] = ftthMonthRangeGmt();
   const r = await ftthApiGet(`transactions/revenue?pageSize=50&pageNumber=1&sortCriteria.property=occuredAt&sortCriteria.direction=desc&createdAt.from=${encodeURIComponent(fromGmt)}&createdAt.to=${encodeURIComponent(toGmt)}`);
   const items = (r.ok && r.json && Array.isArray(r.json.items)) ? r.json.items : [];
   const body = document.getElementById("ftthModalBody");
-  if (!items.length) { body.innerHTML = `<div class="box" style="text-align:center;color:#94A3B8">لا توجد تفعيلات حديثة هذا الشهر.</div>`; return; }
+  if (!items.length) { body.innerHTML = `<div class="box" style="text-align:center;color:var(--m-muted)">لا توجد تفعيلات حديثة هذا الشهر.</div>`; return; }
   body.innerHTML = items.map(o => {
     const amt = Number((o.transactionAmount && o.transactionAmount.value) || 0);
     const sub = o.subscription || {};
@@ -2979,8 +2979,8 @@ async function ftthOpenHistory() {
     return `<div class="box">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
         <div>
-          <b style="color:#F8FAFC;font-size:14px">${escHtml(title)}</b>
-          ${showSub ? `<div dir="ltr" style="color:#94A3B8;font-size:12px;margin-top:2px">${escHtml(devUser)}</div>` : ""}
+          <b style="color:var(--m-text);font-size:14px">${escHtml(title)}</b>
+          ${showSub ? `<div dir="ltr" style="color:var(--m-muted);font-size:12px;margin-top:2px">${escHtml(devUser)}</div>` : ""}
         </div>
         <b dir="ltr" style="color:#4ADE80;white-space:nowrap">${fmtIqdNum(amt)}</b>
       </div>
@@ -2991,7 +2991,7 @@ async function ftthOpenHistory() {
 }
 
 async function openFtthNotifModal() {
-  openFtthSheet("الإشعارات وإعلانات FTTH", "", `<div class="box" style="text-align:center;color:#94A3B8">جاري التحميل...</div>`);
+  openFtthSheet("الإشعارات وإعلانات FTTH", "", `<div class="box" style="text-align:center;color:var(--m-muted)">جاري التحميل...</div>`);
   const [rNotif, rLat, rAnn] = await Promise.all([
     ftthApiGet("notifications?onlyUnreadNotifications=false&pageSize=25&pageNumber=1"),
     ftthApiGet("announcements/latest"),
@@ -3359,25 +3359,25 @@ window.openPagesSwitcherModal = function () {
   }
   const pages = (typeof getSavedPages === "function") ? getSavedPages() : JSON.parse(localStorage.getItem("sas4_saved_pages") || "[]");
   const curUser = (localStorage.getItem("sas4_user") || "").toLowerCase();
-  m.innerHTML = `<div class="card" style="width:min(95vw,440px);max-height:82vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px">
+  m.innerHTML = `<div class="card" style="width:min(95vw,440px);max-height:82vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <b style="font-size:16px;color:#F8FAFC">📑 الصفحات المحفوظة</b>
+      <b style="font-size:16px;color:var(--m-text)">📑 الصفحات المحفوظة</b>
       <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronPagesModal').style.display='none'">✕</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
       ${pages.length ? pages.map(pg => {
         const isCur = String(pg.username || "").toLowerCase() === curUser;
-        const badge = pg.portalType === "ftth" ? `<span style="font-size:10.5px;background:#064E3B;color:#34D399;padding:2px 7px;border-radius:7px">FTTH</span>` : `<span style="font-size:10.5px;background:#0C2D48;color:#38BDF8;padding:2px 7px;border-radius:7px">SAS4</span>`;
-        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#111827;border:1px solid ${isCur ? "#38BDF8" : "#1E293B"};border-radius:14px">
+        const badge = pg.portalType === "ftth" ? `<span style="font-size:10.5px;background:var(--m-green-bg);color:#34D399;padding:2px 7px;border-radius:7px">FTTH</span>` : `<span style="font-size:10.5px;background:#0C2D48;color:#38BDF8;padding:2px 7px;border-radius:7px">SAS4</span>`;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--m-card);border:1px solid ${isCur ? "#38BDF8" : "#1E293B"};border-radius:14px">
           <div style="flex:1;cursor:pointer" onclick="document.getElementById('haronPagesModal').style.display='none';if(typeof switchToSavedPage==='function')switchToSavedPage('${escHtml(pg.id)}')">
-            <div style="display:flex;align-items:center;gap:6px"><b style="color:#F8FAFC;font-size:14px">${escHtml(pg.label || pg.username)}</b>${badge}</div>
-            <div dir="ltr" style="font-size:11.5px;color:#94A3B8;margin-top:2px">${escHtml(pg.username)}</div>
+            <div style="display:flex;align-items:center;gap:6px"><b style="color:var(--m-text);font-size:14px">${escHtml(pg.label || pg.username)}</b>${badge}</div>
+            <div dir="ltr" style="font-size:11.5px;color:var(--m-muted);margin-top:2px">${escHtml(pg.username)}</div>
           </div>
           <button type="button" class="btn btn-sm btn-ghost" style="width:auto;color:#F87171;border-color:#EF444444" onclick="if(typeof deleteSavedPage==='function')deleteSavedPage('${escHtml(pg.id)}');openPagesSwitcherModal()">🗑️</button>
         </div>`;
-      }).join("") : `<div style="text-align:center;color:#94A3B8;padding:14px">لا توجد صفحات محفوظة بعد</div>`}
+      }).join("") : `<div style="text-align:center;color:var(--m-muted);padding:14px">لا توجد صفحات محفوظة بعد</div>`}
     </div>
-    <button type="button" class="btn" style="background:#38BDF8;color:#04131D;font-weight:800" onclick="document.getElementById('haronPagesModal').style.display='none';if(typeof logout==='function')logout()">＋ إضافة / دخول صفحة جديدة</button>
+    <button type="button" class="btn" style="background:#38BDF8;color:var(--m-on-btn);font-weight:800" onclick="document.getElementById('haronPagesModal').style.display='none';if(typeof logout==='function')logout()">＋ إضافة / دخول صفحة جديدة</button>
   </div>`;
   m.style.display = "flex";
 };

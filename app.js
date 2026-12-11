@@ -526,7 +526,7 @@ function renderList() {
   const el = document.getElementById("subsList");
   if (!el) return;
   if (!list.length) {
-    el.innerHTML = `<div class="card" style="text-align:center;color:#94A3B8;padding:22px">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا توجد نتائج مطابقة"}</div>`;
+    el.innerHTML = `<div class="card" style="text-align:center;color:var(--m-muted);padding:22px">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا توجد نتائج مطابقة"}</div>`;
     return;
   }
 
@@ -542,7 +542,7 @@ function renderList() {
   };
   const fmtFatLines = (rawFat) => {
     const f = String(rawFat || "").trim();
-    if (!f || f === "—") return `<span style="color:#64748B;font-size:13px">—</span>`;
+    if (!f || f === "—") return `<span style="color:var(--m-muted);font-size:13px">—</span>`;
     const m = f.match(/^(FAT)\s*[-_:]?\s*(.+)$/i);
     if (m) return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">FAT</span><span style="font-size:15px;font-weight:900;color:#38BDF8" dir="ltr">${esc(m[2])}</span>`;
     return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">${esc(f)}</span>`;
@@ -714,8 +714,8 @@ async function openHistory() {
       return `<div class="box">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div>
-            <b style="color:#F8FAFC;font-size:14px">${esc(title)}</b>
-            ${showSub ? `<div dir="ltr" style="color:#94A3B8;font-size:12px;margin-top:2px">@${esc(uname)}</div>` : ""}
+            <b style="color:var(--m-text);font-size:14px">${esc(title)}</b>
+            ${showSub ? `<div dir="ltr" style="color:var(--m-muted);font-size:12px;margin-top:2px">@${esc(uname)}</div>` : ""}
           </div>
           <span style="background:#152030;border:1px solid #24364E;color:#38BDF8;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700;white-space:nowrap">${esc((o.profile_details && o.profile_details.name) || "—")}</span>
         </div>
@@ -723,7 +723,7 @@ async function openHistory() {
           <span class="meta">${esc(mAr)}</span>
           <b dir="ltr" style="color:${mRaw === "credit" ? "#F87171" : "#FBBF24"};font-size:15px">${mRaw === "credit" ? "- " : ""}${esc(pClean)} IQD</b>
         </div>
-        <div style="font-size:11px;color:#64748B;margin-top:6px" dir="ltr">${esc(String(o.created_at || ""))} → ${esc(String(o.new_expiration || "—").slice(0, 10))}</div>
+        <div style="font-size:11px;color:var(--m-muted);margin-top:6px" dir="ltr">${esc(String(o.created_at || ""))} → ${esc(String(o.new_expiration || "—").slice(0, 10))}</div>
       </div>`;
     }).join("");
   } else b.textContent = "لا توجد تفعيلات حديثة.";

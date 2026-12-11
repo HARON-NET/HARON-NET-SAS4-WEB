@@ -5,7 +5,7 @@
     let el = document.getElementById("haronWebToast");
     if (!el) {
       el = document.createElement("div"); el.id = "haronWebToast";
-      el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+      el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
       document.body.appendChild(el);
     }
     el.textContent = msg; el.style.opacity = "1";
@@ -58,22 +58,22 @@
       m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
       document.body.appendChild(m);
     }
-    m.innerHTML = `<div class="card" style="width:min(95vw,470px);max-height:86vh;overflow-y:auto;padding:15px;background:#080B10;border:1px solid #242C3C;border-radius:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:15.5px;color:#F8FAFC">${title}</b><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('${id}').style.display='none'">✕</button></div>${bodyHtml}</div>`;
+    m.innerHTML = `<div class="card" style="width:min(95vw,470px);max-height:86vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:15.5px;color:var(--m-text)">${title}</b><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('${id}').style.display='none'">✕</button></div>${bodyHtml}</div>`;
     m.style.display = "flex";
   }
 
   window.openCreateSasUserModal = async function () {
     if (isFtthActive()) { toast("هذه الميزة مخصصة لبوابات SAS4"); return; }
     ensureModal("haronAddUserModal", "➕ إضافة مشترك جديد (SAS4)", `
-      <label style="font-size:12px;color:#94A3B8">اسم المستخدم *</label><input id="nu_user" type="text" dir="ltr" placeholder="ali123" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">كلمة المرور *</label><input id="nu_pass" type="text" dir="ltr" placeholder="123456" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">الاسم الكامل</label><input id="nu_name" type="text" placeholder="علي محمد" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">الباقة</label><select id="nu_prof" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:#111827;color:#F8FAFC;border:1px solid #242C3C"><option value="">⏳ جاري تحميل الباقات...</option></select>
-      <label style="font-size:12px;color:#94A3B8">رقم الهاتف</label><input id="nu_phone" type="tel" dir="ltr" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">العنوان</label><input id="nu_addr" type="text" placeholder="العنوان أو البرج" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">Static IP</label><input id="nu_ip" type="text" dir="ltr" placeholder="10.0.0.x" style="width:100%;margin-bottom:8px">
-      <label style="font-size:12px;color:#94A3B8">ملاحظات</label><input id="nu_notes" type="text" style="width:100%;margin-bottom:10px">
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#E2E8F0;margin-bottom:12px"><input id="nu_en" type="checkbox" checked style="width:auto;margin:0"> تفعيل الحساب مباشرةً</label>
+      <label style="font-size:12px;color:var(--m-muted)">اسم المستخدم *</label><input id="nu_user" type="text" dir="ltr" placeholder="ali123" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">كلمة المرور *</label><input id="nu_pass" type="text" dir="ltr" placeholder="123456" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">الاسم الكامل</label><input id="nu_name" type="text" placeholder="علي محمد" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">الباقة</label><select id="nu_prof" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:var(--m-card);color:var(--m-text);border:1px solid var(--m-border)"><option value="">⏳ جاري تحميل الباقات...</option></select>
+      <label style="font-size:12px;color:var(--m-muted)">رقم الهاتف</label><input id="nu_phone" type="tel" dir="ltr" placeholder="077XXXXXXXX" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">العنوان</label><input id="nu_addr" type="text" placeholder="العنوان أو البرج" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">Static IP</label><input id="nu_ip" type="text" dir="ltr" placeholder="10.0.0.x" style="width:100%;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--m-muted)">ملاحظات</label><input id="nu_notes" type="text" style="width:100%;margin-bottom:10px">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--m-text-sub);margin-bottom:12px"><input id="nu_en" type="checkbox" checked style="width:auto;margin:0"> تفعيل الحساب مباشرةً</label>
       <div id="nu_err" style="display:none;color:#F87171;font-size:12px;text-align:center;margin-bottom:8px"></div>
       <button id="nu_btn" type="button" class="btn btn-green" onclick="window.__haronSubmitNewUser()">✓ إنشاء المشترك</button>`);
     const profs = await fetchProfilesList();
@@ -177,7 +177,7 @@
     const body = document.getElementById("modalBody"); if (!body) return;
     const old = document.getElementById("haronSasActionsBar"); if (old) old.remove();
     const bar = document.createElement("div"); bar.id = "haronSasActionsBar";
-    bar.style.cssText = "margin-top:10px;padding:10px;background:#0F172A;border:1px solid #1E293B;border-radius:14px;";
+    bar.style.cssText = "margin-top:10px;padding:10px;background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;";
     bar.innerHTML = `<div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:8px">🛠️ إدارة المشترك</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronToggleEnable(${uid})">⚡ تفعيل / تعطيل</button><button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronResetMac(${uid})">🔄 تصفير MAC</button><button type="button" class="btn btn-sm btn-ghost" style="color:#4ADE80;border-color:#10B98155" onclick="window.__haronDepositModal(${uid})">💰 إيداع رصيد</button><button type="button" class="btn btn-sm btn-ghost" style="color:#FBBF24;border-color:#F59E0B55" onclick="window.__haronDebtModal(${uid})">🧾 الديون</button></div><button type="button" class="btn btn-sm btn-ghost" style="margin-top:6px;color:#F87171;border-color:#EF444455" onclick="window.__haronDeleteUser(${uid})">🗑️ حذف المشترك نهائياً</button>`;
     body.appendChild(bar);
   }
