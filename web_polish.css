@@ -667,3 +667,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   border-radius: 12px;
 }
 /* === HARON_WEB_GOOGLE_M3_V1_END === */
+
+
+/* === HARON_REAL_APP_ICONS_V1 === */
+.bento-wifi-badge {
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: 1px solid var(--m-border) !important;
+  box-shadow: var(--m-shadow) !important;
+}
+.bento-subapp-icon {
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: 1px solid var(--m-border) !important;
+}
