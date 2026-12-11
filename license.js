@@ -1245,7 +1245,65 @@ const Sas4License = (() => {
     }
   }
 
+  
+  // HARON_CLOUD_IDENTITY_BRIDGE_V1
+  async function exportCloudIdentity() {
+    let token = "", phone = "", name = "", key = "", deviceId = "";
+    try {
+      const [vt, vp, vn, vk] = await Promise.all([
+        LicVault.get(cloudTokKey).catch(() => ""),
+        LicVault.get(cloudPhoneKey).catch(() => ""),
+        LicVault.get(cloudNameKey).catch(() => ""),
+        LicVault.get(cloudKeyStore).catch(() => ""),
+      ]);
+      token = String(vt || "").trim();
+      phone = String(vp || "").trim();
+      name = String(vn || "").trim();
+      key = String(vk || "").trim();
+    } catch (_) {}
+    try {
+      const ci = await getSavedCloudInfo();
+      if (ci) {
+        if (!token && (ci.token || ci.cloudToken)) token = String(ci.token || ci.cloudToken).trim();
+        if (!phone && ci.phone) phone = String(ci.phone).trim();
+        if (!name && ci.name) name = String(ci.name).trim();
+        if (!key && (ci.key || ci.licenseKey)) key = String(ci.key || ci.licenseKey).trim();
+      }
+    } catch (_) {}
+    try {
+      const st = await status();
+      if (st) {
+        if (!phone && st.phone) phone = String(st.phone).trim();
+        if (!name && st.name) name = String(st.name).trim();
+        if (!deviceId && st.device) deviceId = String(st.device).trim();
+        if (!phone && st.summary) {
+          const pm = String(st.summary).match(/(07\d{9}|\+?9647\d{9})/);
+          if (pm) phone = pm[1];
+        }
+      }
+    } catch (_) {}
+    try {
+      if (!deviceId && typeof deviceCode === "function") {
+        deviceId = String(await deviceCode() || "").trim();
+      }
+    } catch (_) {}
+    try {
+      const ls = window.localStorage;
+      if (!token) token = (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim();
+      if (!phone) phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
+      if (!name) name = (ls.getItem("lic_cloud_name") || ls.getItem("cloud_name") || "").trim();
+      if (!key) key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
+      if (!deviceId) deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+      if (phone) ls.setItem("lic_cloud_phone", phone);
+      if (name) ls.setItem("lic_cloud_name", name);
+      if (deviceId) ls.setItem("lic_device_id", deviceId);
+    } catch (_) {}
+    return { token, phone, name, key, deviceId };
+  }
+
   return {
+    exportCloudIdentity,
+    getSavedCloudInfo,
     status, activate, lockDeviceIdentity, getLockedIdentity, isIdentityLocked, probeDeviceIdentity, startWhatsappAutoTrial, startPhoneReverify, cachedTgProxyUrl, cachedWaBotPhone, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
     startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin, normalizeReferralCode, savePendingReferralCode, getPendingReferralCode, isReferralClaimed, fetchReferralInfo, bindReferralCode, claimReferralIfEligible,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
@@ -1253,6 +1311,25 @@ const Sas4License = (() => {
     vendorWhatsApp: LIC_VENDOR_WA
   };
 })();
+
+
+window.Sas4License = Sas4License;
+window.haronGetCloudIdentity = async function () {
+  try {
+    if (Sas4License && typeof Sas4License.exportCloudIdentity === "function") {
+      return await Sas4License.exportCloudIdentity();
+    }
+  } catch (_) {}
+  const ls = window.localStorage;
+  return {
+    token: (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim(),
+    phone: (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim(),
+    name: (ls.getItem("lic_cloud_name") || ls.getItem("cloud_name") || "").trim(),
+    key: (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim(),
+    deviceId: (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim(),
+  };
+};
+setTimeout(() => { try { window.haronGetCloudIdentity(); } catch (_) {} }, 350);
 
 let currentLicStatus = null, licAllowClose = true;
 let paySelMonths = 1, paySelDevices = 1;

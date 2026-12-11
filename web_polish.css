@@ -605,7 +605,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   border: 1px solid var(--m-border) !important;
   color: var(--m-text) !important;
 }
-.btn:not(.btn-ghost):not(.btn-red):not(.btn-wa):not(.btn-amber) {
+.btn:not(.btn-ghost):not(.btn-red):not(.btn-wa):not(.btn-amber):not(.haron-onb-btn-dark):not(.haron-onb-btn-ret) {
   color: var(--m-on-btn) !important;
 }
 #bentoSas4ToolsCard > button.btn {
@@ -1285,3 +1285,28 @@ html.haron-modal-open #haronBottomNav {
   z-index: 2147483647 !important;
 }
 /* === HARON_FIX5_CLEANUP_END === */
+
+
+/* === HARON_FIX6_LIGHT_ONB_BTNS_START === */
+/* ضمان وضوح تام لأزرار نافذة الاشتراك في الوضعين الداكن والفاتح */
+.haron-onb-btn-dark {
+  background: var(--m-field) !important;
+  color: var(--m-text) !important;
+  border: 1px solid var(--m-border) !important;
+}
+.haron-onb-btn-ret {
+  background: transparent !important;
+  color: var(--m-sky) !important;
+  border: 1px dashed var(--m-border) !important;
+}
+:root[data-theme="light"] .haron-onb-btn-dark {
+  background: #EDF1F7 !important;
+  color: #0F172A !important;
+  border: 1px solid #CBD5E1 !important;
+}
+:root[data-theme="light"] .haron-onb-btn-ret {
+  background: transparent !important;
+  color: #0284C7 !important;
+  border: 1px dashed #94A3B8 !important;
+}
+/* === HARON_FIX6_LIGHT_ONB_BTNS_END === */

@@ -410,7 +410,13 @@
 
   async function resolveSupportCreds() {
     let base = {};
-    try { base = (typeof getAgentCreds === "function" ? getAgentCreds() : {}) || {}; } catch (_) {}
+    try {
+      if (typeof window.haronGetCloudIdentity === "function") {
+        const cid = await window.haronGetCloudIdentity();
+        if (cid) base = { ...cid };
+      }
+    } catch (_) {}
+    try { const g = (typeof getAgentCreds === "function" ? getAgentCreds() : {}) || {}; base = { ...g, token: base.token || g.token || "", phone: base.phone || g.phone || "", key: base.key || g.key || "", name: base.name || g.name || "", deviceId: base.deviceId || g.deviceId || "" }; } catch (_) {}
     const ls = window.localStorage;
     let token = String(base.token || ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || ls.getItem("sas4_cloud_token") || "").trim();
     let phone = String(base.phone || ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || ls.getItem("sas4_lic_phone") || "").trim();

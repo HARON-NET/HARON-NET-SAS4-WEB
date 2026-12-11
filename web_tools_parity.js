@@ -1619,27 +1619,35 @@
   }
 
   async function resolveCloudIdentity() {
-    const ls = window.localStorage;
-    let phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
-    let deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    let phone = "";
+    let deviceId = "";
     try {
-      if (window.Sas4License) {
-        if (typeof window.Sas4License.getSavedCloudInfo === "function") {
-          const ci = await window.Sas4License.getSavedCloudInfo();
-          if (ci && ci.phone && !phone) phone = String(ci.phone).trim();
-        }
-        if (typeof window.Sas4License.getStatus === "function") {
-          const st = await Promise.resolve(window.Sas4License.getStatus());
-          if (st) {
-            if (st.phone && !phone) phone = String(st.phone).trim();
-            if (st.device && !deviceId) deviceId = String(st.device).trim();
-          }
-        }
-        if (!deviceId && typeof window.Sas4License.deviceCode === "function") {
-          deviceId = String(await window.Sas4License.deviceCode() || "").trim();
+      if (typeof window.haronGetCloudIdentity === "function") {
+        const id = await window.haronGetCloudIdentity();
+        if (id) {
+          phone = String(id.phone || "").trim();
+          deviceId = String(id.deviceId || "").trim();
         }
       }
     } catch (_) {}
+    const ls = window.localStorage;
+    if (!phone) phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
+    if (!deviceId) deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    try {
+      if ((!phone || !deviceId) && window.Sas4License) {
+        if (typeof window.Sas4License.status === "function") {
+          const st = await window.Sas4License.status();
+          if (st) {
+            if (!phone && st.phone) phone = String(st.phone).trim();
+            if (!deviceId && st.device) deviceId = String(st.device).trim();
+          }
+        }
+      }
+    } catch (_) {}
+    if (!deviceId) {
+      deviceId = "web_" + Math.random().toString(36).slice(2, 10);
+      try { ls.setItem("lic_device_id", deviceId); } catch (_) {}
+    }
     return { phone, deviceId };
   }
 
@@ -2279,6 +2287,7 @@
     if (!logoutBtn || !logoutBtn.parentElement) return;
     const div = document.createElement("div");
     div.id = "haronSettingsLegalLinks";
+    if (document.querySelector("#settingsModal .haron-legal-mini")) return;
     div.className = "haron-legal-mini";
     div.innerHTML =
       '<a href="https://haron-net.github.io/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +

@@ -216,32 +216,23 @@
   }
 
   async function resolveAuth() {
-    const ls = window.localStorage;
-    let token = (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim();
-    let phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
-    let key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
-    let deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    let token = "", phone = "", key = "", deviceId = "";
     try {
-      if (window.Sas4License) {
-        if (typeof window.Sas4License.getSavedCloudInfo === "function") {
-          const ci = await window.Sas4License.getSavedCloudInfo();
-          if (ci) {
-            if (!phone && ci.phone) phone = String(ci.phone).trim();
-            if (!key && ci.key) key = String(ci.key).trim();
-          }
-        }
-        if (typeof window.Sas4License.getStatus === "function") {
-          const st = await Promise.resolve(window.Sas4License.getStatus());
-          if (st) {
-            if (!phone && st.phone) phone = String(st.phone).trim();
-            if (!deviceId && st.device) deviceId = String(st.device).trim();
-          }
-        }
-        if (!deviceId && typeof window.Sas4License.deviceCode === "function") {
-          deviceId = String(await window.Sas4License.deviceCode() || "").trim();
+      if (typeof window.haronGetCloudIdentity === "function") {
+        const cid = await window.haronGetCloudIdentity();
+        if (cid) {
+          token = String(cid.token || "").trim();
+          phone = String(cid.phone || "").trim();
+          key = String(cid.key || "").trim();
+          deviceId = String(cid.deviceId || "").trim();
         }
       }
     } catch (_) {}
+    const ls = window.localStorage;
+    if (!token) token = (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim();
+    if (!phone) phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
+    if (!key) key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
+    if (!deviceId) deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
     return { token, phone, key, deviceId };
   }
 
@@ -431,7 +422,7 @@
         "align-items:center!important;justify-content:center!important;padding:20px!important;min-height:100dvh!important;" +
         "backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;" +
         "background:" + (isLight ? "rgba(244,246,249,0.96)" : "rgba(9,12,18,0.94)") + "!important;";
-      ov.classList.add("open");
+      ov.style.setProperty("display", "flex", "important"); ov.style.setProperty("opacity", "1", "important"); ov.style.setProperty("visibility", "visible", "important"); ov.style.setProperty("pointer-events", "auto", "important"); ov.style.setProperty("z-index", "2147483647", "important"); ov.classList.add("open");
       if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
 
       if (isUnlock) {
@@ -894,7 +885,7 @@
     card.id = "haronWebLockSettingsCard";
     card.className = "box haron-lock-settings-card";
     card.innerHTML = `
-      <div class="haron-lock-set-head">
+      <div class="haron-lock-set-head" style="cursor:pointer" onclick="if(!document.getElementById('hLockStatePill')?.classList.contains('on'))window.HaronWebAppLock.togglePrimary()">
         <div class="haron-lock-set-ico">${SVG_LOCK}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;font-weight:700;color:var(--m-text)">قفل التطبيق بالباسكود</div>
@@ -947,11 +938,20 @@
 
   window.HaronWebAppLock = {
     togglePrimary: () => {
+      const now = Date.now();
+      if (window.__hLockLastAct && now - window.__hLockLastAct < 260) return;
+      window.__hLockLastAct = now;
+      const sm = document.getElementById("settingsModal");
+      if (sm) sm.style.display = "none";
       if (loadState().enabled) openOverlay("disable");
       else openOverlay("setup_1");
     },
     openSetup: () => openOverlay("setup_1"),
-    openChange: () => openOverlay("change_old"),
+    openChange: () => {
+      const sm = document.getElementById("settingsModal");
+      if (sm) sm.style.display = "none";
+      openOverlay("change_old");
+    },
     lockNow: () => {
       const m = document.getElementById("settingsModal");
       if (m) m.style.display = "none";
@@ -1002,16 +1002,12 @@
   };
 
 
-  // HARON_APPLOCK_CAPTURE_FALLBACK_V3: ضمان استجابة زر قفل الباسكود حتى لو تدخلت أي طبقة أخرى
+  // HARON_APPLOCK_CLICK_SAFE_V4
   document.addEventListener("click", (e) => {
     const btn = e.target && e.target.closest ? e.target.closest("#hLockPrimaryToggleBtn") : null;
     if (!btn) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const sm = document.getElementById("settingsModal");
-    if (sm) sm.style.display = "none";
     window.HaronWebAppLock.togglePrimary();
-  }, true);
+  });
 
   function boot() {
     ensureCoreStyle();
