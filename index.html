@@ -18,6 +18,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+<script>try{var _tm=localStorage.getItem("haron_mgr_theme_mode")||"dark";var _ef=_tm==="system"?(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):(_tm==="light"?"light":"dark");document.documentElement.setAttribute("data-theme",_ef);}catch(_){}</script>
+<style>/* HARON_PREPAINT_THEME_GUARD */html[data-theme="light"],html[data-theme="light"] body{background:#F4F6F9!important;color:#0F172A!important}</style>
 <style>
 *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;width:100%;min-height:100dvh;background:#080C12;color:#F8FAFC;overflow-x:hidden}
@@ -162,7 +164,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
-  <link rel="stylesheet" href="./web_polish.css?v=20261211dep2">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211fix5">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 </head>
@@ -565,6 +567,15 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
     <!-- القسم 3: الدعم والحساب -->
     <div class="hset-sec-lbl">الدعم وأدوات الشبكة</div>
+    <button id="haronTeamSettingsBtn" type="button" class="hset-action-row" onclick="document.getElementById('settingsModal').style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();window.openFtthTeamModal&&window.openFtthTeamModal()">
+      <span class="hset-ico-box sky"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
+      <span class="hset-row-txt">
+        <b>فريقي (إدارة أعضاء فريق FTTH)</b>
+        <small>الأعضاء والصلاحيات والمحافظ المرتبطة ببوابة الوطني</small>
+      </span>
+      <span class="hset-chev">‹</span>
+    </button>
+
     <button type="button" class="hset-action-row" onclick="openSupportChat()">
       <span class="hset-ico-box sky"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span>
       <span class="hset-row-txt">
@@ -746,7 +757,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261211iso1", "earthlink.js?v=20261211iso1", "app.js?v=20261211iso1", "license.js?v=20261211m4", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
+  const files = ["ftth.js?v=20261211iso1", "earthlink.js?v=20261211iso1", "app.js?v=20261211iso1", "license.js?v=20261211fix5", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
   let idx = 0;
 
   function loadNext() {
@@ -778,17 +789,17 @@ function toggleFullScreen() {
 }
   </script>
   
-  <script src="./web_upgrades.js?v=20261211pro"></script>
-  <script src="./web_full_parity.js?v=20261211pro"></script>
+  <script src="./web_upgrades.js?v=20261211fix5"></script>
+  <script src="./web_full_parity.js?v=20261211fix5"></script>
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261211iso1"></script>
-  <script src="./web_tools_parity.js?v=20261211dep2"></script>
+  <script src="./web_tools_parity.js?v=20261211fix5"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
-  <script src="./web_applock.js?v=20261211g4"></script>
+  <script src="./web_applock.js?v=20261211fix5"></script>
   <script src="./web_nav_engine.js?v=20261211m4"></script>
-  <script src="./web_portal_isolation.js?v=20261211dep2"></script>
+  <script src="./web_portal_isolation.js?v=20261211fix5"></script>
 </body>
 </html>
 

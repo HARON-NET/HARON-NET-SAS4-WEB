@@ -1275,3 +1275,13 @@ html.haron-modal-open #haronBottomNav {
 .sd-result-box.sky { border-color: var(--m-sky); }
 .sd-result-box.success { border-color: var(--m-green); }
 /* === HARON_SELF_DEPOSIT_M3_END === */
+
+
+/* === HARON_FIX5_CLEANUP_START === */
+:root:not([data-portal="ftth"]) #haronTeamSettingsBtn {
+  display: none !important;
+}
+#haronParityToast, #elToastBar, #webToast, #haronWebToast, [id*="Toast"] {
+  z-index: 2147483647 !important;
+}
+/* === HARON_FIX5_CLEANUP_END === */

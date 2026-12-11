@@ -260,9 +260,16 @@
     sdSyncHomeButtonUi([], "loading");
   };
 
-  window.haronPreloadSas4Gateways = async function (force = false) {
+  let _sdRetryTimer = null;
+  window.haronPreloadSas4Gateways = async function (force = false, attempt = 0) {
     if (getPortalMode() !== "sas4") return;
-    if (!localStorage.getItem("sas4_token") || typeof window.sasReq !== "function") return;
+    if (!localStorage.getItem("sas4_token") || typeof window.sasReq !== "function") {
+      if (attempt < 10) {
+        clearTimeout(_sdRetryTimer);
+        _sdRetryTimer = setTimeout(() => window.haronPreloadSas4Gateways(force, attempt + 1), 500);
+      }
+      return;
+    }
     const scope = sdCurrentScopeKey();
     if (!force && _sdCacheScope === scope && _sdGateways.length) {
       sdSyncHomeButtonUi(_sdGateways, "ready");
@@ -1717,23 +1724,23 @@
     const callPh = localStorage.getItem(K_CALL) || "";
     const autoOn = localStorage.getItem(K_AUTO) !== "0";
 
-    openSheet("📱 تطبيق المشتركين (HARON NET)", "مشاركة الرابط المباشر · مزامنة المشتركين · تبليغات", `
-      <div class="box" style="background:linear-gradient(135deg,#23194D,#13254A,#0B3045)!important;border-color:#7C6AF6!important;color:#fff!important">
+    openSheet("تطبيق المشتركين (HARON NET)", "مشاركة الرابط المباشر · مزامنة المشتركين · تبليغات", `
+      <div class="box" style="background:var(--m-field)!important;border:1px solid var(--m-border)!important;color:var(--m-text)!important">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-          <span style="font-size:12px;color:#CBD5E1">كود شبكتك للمشتركين:</span>
-          <span style="font-size:11.5px;color:#4ADE80;font-weight:800">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: ${subs.length}</span>
+          <span style="font-size:12px;color:var(--m-muted)">كود شبكتك للمشتركين:</span>
+          <span style="font-size:11.5px;color:var(--m-green);font-weight:700">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: ${subs.length}</span>
         </div>
-        <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:11px;border-radius:13px;background:rgba(8,13,24,.65);border:1px solid rgba(96,165,250,.45);font-size:18px;font-weight:900;letter-spacing:2px;color:#60A5FA;margin-bottom:10px">
+        <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:11px;border-radius:13px;background:var(--m-card);border:1px solid var(--m-border);font-size:16px;font-weight:800;letter-spacing:1.2px;color:var(--m-sky);margin-bottom:10px">
           ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">💬 مشاركة عبر واتساب</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="border-color:rgba(96,165,250,.45);color:#93C5FD" onclick="window.__wSubCopyApk()">📋 نسخ رابط التطبيق</button>
+          <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">مشاركة عبر واتساب</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyApk()">نسخ رابط التطبيق</button>
         </div>
       </div>
 
       <div class="box">
-        <b style="font-size:13.5px;display:block;margin-bottom:8px">⚙ بيانات الشبكة والمزامنة السحابية</b>
+        <b style="font-size:13.5px;display:block;margin-bottom:8px">بيانات الشبكة والمزامنة السحابية</b>
         <label>اسم الشبكة / البرج (يظهر للمشترك)</label>
         <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -1751,11 +1758,11 @@
           <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
         </label>
         <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
-        <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">🔄 مزامنة المشتركين الآن (${subs.length})</button>
+        <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">مزامنة المشتركين الآن (${subs.length})</button>
       </div>
 
       <div class="box" style="margin-bottom:0">
-        <b style="font-size:13.5px;display:block;margin-bottom:8px">📢 إرسال تبليغ للمشتركين</b>
+        <b style="font-size:13.5px;display:block;margin-bottom:8px">إرسال تبليغ للمشتركين</b>
         <label>عنوان التبليغ</label>
         <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
         <label>نص التبليغ</label>
@@ -1763,7 +1770,7 @@
         <label>المستهدف (اتركه all للجميع أو اكتب اسم مستخدم محدد)</label>
         <input id="wSubNotTarget" type="text" dir="ltr" value="all" placeholder="all">
         <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
-        <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">📤 إرسال التبليغ</button>
+        <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">إرسال التبليغ</button>
       </div>
     `);
   };
@@ -1806,12 +1813,12 @@
     const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
     const id = await resolveCloudIdentity();
     if (!id.phone) {
-      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = "❌ فعّل الاشتراك السحابي أولاً لتوليد كود الشبكة"; }
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-red)"; st.textContent = "فعّل الاشتراك السحابي أولاً لتوليد كود الشبكة"; }
       return;
     }
 
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري المزامنة..."; }
-    if (st) { st.style.display = "block"; st.style.color = "var(--m-sky)"; st.textContent = "⏳ جاري رفع المشتركين إلى سحابة HARON NET..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "جاري المزامنة..."; }
+    if (st) { st.style.display = "block"; st.style.color = "var(--m-sky)"; st.textContent = "جاري رفع المشتركين إلى سحابة HARON NET..."; }
 
     try {
       const r = await fetch(WORKER + "/api/sub/agent/sync", {
@@ -1839,7 +1846,7 @@
         const cEl = document.getElementById("wSubCloudCnt");
         if (pill && code) pill.textContent = `${code}  •  اضغط للنسخ`;
         if (cEl) cEl.textContent = String(cnt);
-        if (st) { st.style.color = "var(--m-green)"; st.textContent = `✅ تمت مزامنة ${cnt} مشترك بنجاح!`; }
+        if (st) { st.style.color = "var(--m-green)"; st.textContent = `تمت مزامنة ${cnt} مشترك بنجاح ✓`; }
         paintSubCardSummary();
         showToast("تمت المزامنة بنجاح ✓");
       } else {
@@ -1848,7 +1855,7 @@
     } catch (e) {
       if (st) { st.style.color = "var(--m-red)"; st.textContent = "❌ " + (e.message || e); }
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = `🔄 مزامنة المشتركين الآن (${subs.length})`; }
+      if (btn) { btn.disabled = false; btn.textContent = `مزامنة المشتركين الآن (${subs.length})`; }
     }
   };
 
@@ -1863,7 +1870,7 @@
     const id = await resolveCloudIdentity();
     const code = (localStorage.getItem(K_CODE) || "").trim();
     if (!id.phone || !code) {
-      if (st) { st.style.display = "block"; st.style.color = "var(--m-amber)"; st.textContent = "⚠️ اضغط «مزامنة المشتركين الآن» أولاً قبل إرسال التبليغات"; }
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-amber)"; st.textContent = "اضغط «مزامنة المشتركين الآن» أولاً قبل إرسال التبليغات"; }
       return;
     }
 

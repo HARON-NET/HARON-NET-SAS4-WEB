@@ -425,9 +425,14 @@
       subEl.textContent = copy[1];
 
       renderDots();
-      ov.style.zIndex = "2147483647";
-      ov.style.display = "flex";
+      const isLight = document.documentElement.getAttribute("data-theme") === "light";
+      ov.style.cssText =
+        "position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex!important;" +
+        "align-items:center!important;justify-content:center!important;padding:20px!important;min-height:100dvh!important;" +
+        "backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;" +
+        "background:" + (isLight ? "rgba(244,246,249,0.96)" : "rgba(9,12,18,0.94)") + "!important;";
       ov.classList.add("open");
+      if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
 
       if (isUnlock) {
         _unlocked = false;
@@ -995,6 +1000,18 @@
     mountCard: () => injectSettingsCard(),
     sync: () => syncFromCloud(true),
   };
+
+
+  // HARON_APPLOCK_CAPTURE_FALLBACK_V3: ضمان استجابة زر قفل الباسكود حتى لو تدخلت أي طبقة أخرى
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#hLockPrimaryToggleBtn") : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const sm = document.getElementById("settingsModal");
+    if (sm) sm.style.display = "none";
+    window.HaronWebAppLock.togglePrimary();
+  }, true);
 
   function boot() {
     ensureCoreStyle();

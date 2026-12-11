@@ -472,7 +472,7 @@
     }
     m.innerHTML = `<div class="card" style="width:min(95vw,500px);max-height:86vh;overflow-y:auto;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div><b style="font-size:16px;color:var(--m-text)">👥 فريقي</b><div style="font-size:11px;color:var(--m-muted)">إدارة أعضاء الفريق والصلاحيات والمحافظ</div></div>
+        <div><b style="font-size:16px;color:var(--m-text)">فريقي</b><div style="font-size:11px;color:var(--m-muted)">إدارة أعضاء الفريق والصلاحيات والمحافظ</div></div>
         <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('haronTeamModal').style.display='none'">✕</button>
       </div>
       <div id="haronTeamBody" style="text-align:center;color:var(--m-muted);padding:24px">⏳ جاري تحميل أعضاء الفريق...</div>
@@ -493,7 +493,7 @@
         <span style="font-size:12px;font-weight:700;color:#4ADE80;background:var(--m-green-bg);padding:4px 9px;border-radius:9px">إجمالي المحافظ: ${totalWallet.toLocaleString("en-US")} IQD</span>
       </div>
       <button type="button" class="btn" style="background:#38BDF8;color:var(--m-on-btn);font-weight:800;margin-bottom:10px" onclick="window.openAddTeamMemberModal()">+ إضافة عضو إلى الفريق</button>
-      <input id="teamSearchInp" type="text" placeholder="🔍 ابحث بالاسم أو اليوزر أو الوظيفة..." style="width:100%;margin-bottom:10px" oninput="window.__haronFilterTeam(this.value)">
+      <input id="teamSearchInp" type="text" placeholder="ابحث بالاسم أو اليوزر أو الوظيفة..." style="width:100%;margin-bottom:10px" oninput="window.__haronFilterTeam(this.value)">
       <div id="teamMembersList">
         ${items.map((mb) => {
           const full = [mb.firstName || "", mb.lastName || ""].join(" ").trim() || mb.username || "—";
@@ -701,18 +701,7 @@
     injectCompanyCards();
     injectAlphaScrollerAndNav();
 
-    // إضافة زر "فريقي" في الإعدادات
-    const setLicBtn = document.querySelector('#settingsModal button[onclick="openLicenseModal(true)"]');
-    if (setLicBtn && !document.getElementById("haronTeamSettingsBtn")) {
-      const tb = document.createElement("button");
-      tb.id = "haronTeamSettingsBtn";
-      tb.type = "button";
-      tb.className = "btn btn-ghost";
-      tb.style.cssText = "margin-bottom:8px;border-color:#A78BFA66;color:#C4B5FD;";
-      tb.textContent = "👥 فريقي (إدارة أعضاء فريق FTTH)";
-      tb.onclick = () => window.openFtthTeamModal();
-      setLicBtn.parentElement.insertBefore(tb, setLicBtn);
-    }
+    /* تم نقل زر فريقي لصف معزول خاص ببوابة FTTH فقط في index.html */
 
     // ربط doLogin لعزل المشتركين فوراً عند تبديل الصفحة
     if (typeof window.doLogin === "function") {

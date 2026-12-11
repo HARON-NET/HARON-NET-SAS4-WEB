@@ -78,7 +78,7 @@
       el = document.createElement("div");
       el.id = "haronWebToast";
       el.style.cssText =
-        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+        "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:2147483647;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -405,37 +405,87 @@
   }
   window.reportSasPortalWeb = reportSasPortalWeb;
 
-  // ==================== 3. شات التواصل مع المطور + الصور + الإشعارات ====================
+  // ==================== 3. شات التواصل مع المطور + الصور + الإشعارات (M3 Light/Dark + إرسال مضمون) ====================
+  const CHAT_SVG_CAM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>';
+
+  async function resolveSupportCreds() {
+    let base = {};
+    try { base = (typeof getAgentCreds === "function" ? getAgentCreds() : {}) || {}; } catch (_) {}
+    const ls = window.localStorage;
+    let token = String(base.token || ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || ls.getItem("sas4_cloud_token") || "").trim();
+    let phone = String(base.phone || ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || ls.getItem("sas4_lic_phone") || "").trim();
+    let name = String(base.name || ls.getItem("lic_cloud_name") || ls.getItem("cloud_name") || ls.getItem("web_company_name") || "").trim();
+    let deviceId = String(base.deviceId || ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    try {
+      if (window.Sas4License) {
+        if (typeof window.Sas4License.getSavedCloudInfo === "function") {
+          const ci = await window.Sas4License.getSavedCloudInfo();
+          if (ci) {
+            if (!phone && ci.phone) phone = String(ci.phone).trim();
+            if (!name && ci.name) name = String(ci.name).trim();
+          }
+        }
+        if (typeof window.Sas4License.status === "function") {
+          const st = await window.Sas4License.status();
+          if (st) {
+            if (!phone && st.phone) phone = String(st.phone).trim();
+            if (!name && st.name) name = String(st.name).trim();
+            if (!deviceId && st.device) deviceId = String(st.device).trim();
+          }
+        }
+        if (!deviceId && typeof window.Sas4License.deviceCode === "function") {
+          deviceId = String(await window.Sas4License.deviceCode() || "").trim();
+        }
+      }
+    } catch (_) {}
+    return { ...base, token, phone, name, deviceId };
+  }
+
+  function setChatInlineStatus(msg, colorVar = "var(--m-muted)") {
+    const el = document.getElementById("haronChatInlineStatus");
+    if (!el) return;
+    if (!msg) {
+      el.style.display = "none";
+      el.textContent = "";
+      return;
+    }
+    el.style.display = "block";
+    el.style.color = colorVar;
+    el.textContent = msg;
+  }
+
   function ensureSupportChatModal() {
-    if (document.getElementById("haronChatModal")) return;
-    const div = document.createElement("div");
+    let div = document.getElementById("haronChatModal");
+    if (div) return;
+    div = document.createElement("div");
     div.id = "haronChatModal";
     div.className = "modal-bg";
-    div.style.zIndex = "85";
+    div.style.zIndex = "136";
     div.onclick = (e) => { if (e.target === div) closeSupportChat(); };
     div.innerHTML = `
-      <div class="card" style="width:min(95vw,480px);max-height:86vh;display:flex;flex-direction:column;padding:14px;background:var(--m-card);border:1px solid var(--m-border);border-radius:20px">
+      <div class="card" style="width:min(95vw,480px);max-height:88dvh;display:flex;flex-direction:column;padding:15px;background:var(--m-card);border:1px solid var(--m-border);border-radius:22px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
           <div>
-            <b id="haronChatTitle" style="font-size:15.5px;color:var(--m-text)">💬 تواصل مع المطور</b>
-            <div id="haronChatSub" style="font-size:11px;color:var(--m-muted)">أرسل بلاغ خطأ، اقتراح ميزة، أو لقطة شاشة</div>
+            <b id="haronChatTitle" style="font-size:16px;color:var(--m-text)">تواصل مع المطور</b>
+            <div id="haronChatSub" style="font-size:11.5px;color:var(--m-muted);margin-top:2px">أرسل بلاغ خطأ، اقتراح ميزة، أو لقطة شاشة</div>
           </div>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="window.closeSupportChat()">✕</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="width:36px;height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center" onclick="window.closeSupportChat()">✕</button>
         </div>
-        <div id="haronChatList" style="flex:1;overflow-y:auto;background:#11151E;border:1px solid var(--m-border);border-radius:14px;padding:10px;margin-bottom:8px;min-height:220px"></div>
+        <div id="haronChatList" style="flex:1;overflow-y:auto;background:var(--m-field);border:1px solid var(--m-border);border-radius:16px;padding:10px;margin-bottom:8px;min-height:230px"></div>
+        <div id="haronChatInlineStatus" class="status" style="display:none;margin:0 0 8px;font-size:12px"></div>
         <div id="haronChatChips" style="display:flex;gap:6px;margin-bottom:8px"></div>
-        <div id="haronChatPreviewBar" style="display:none;align-items:center;gap:8px;padding:6px 8px;background:#171D28;border:1px solid #38BDF8;border-radius:10px;margin-bottom:8px">
-          <img id="haronChatThumb" style="width:42px;height:42px;object-fit:cover;border-radius:6px">
-          <span id="haronChatThumbInfo" style="flex:1;font-size:11.5px;color:#38BDF8;font-weight:700"></span>
-          <button type="button" class="btn btn-sm btn-ghost" style="color:#F87171" onclick="window.__haronDropChatImg()">✕</button>
+        <div id="haronChatPreviewBar" style="display:none;align-items:center;gap:8px;padding:6px 8px;background:var(--m-field);border:1px solid var(--m-sky);border-radius:12px;margin-bottom:8px">
+          <img id="haronChatThumb" style="width:42px;height:42px;object-fit:cover;border-radius:8px">
+          <span id="haronChatThumbInfo" style="flex:1;font-size:11.5px;color:var(--m-sky);font-weight:700"></span>
+          <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-red);width:32px;height:32px;padding:0" onclick="window.__haronDropChatImg()">✕</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center">
-          <label style="cursor:pointer;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:11px;background:#171D28;border:1px solid var(--m-border);font-size:18px">
-            📷
+          <label title="إرفاق صورة" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:var(--m-field);border:1px solid var(--m-border);color:var(--m-text-sub);margin:0;flex-shrink:0">
+            ${CHAT_SVG_CAM}
             <input type="file" accept="image/*" style="display:none" onchange="window.__haronPickChatImg(this)">
           </label>
-          <input id="haronChatInput" type="text" placeholder="اكتب رسالتك هنا..." style="flex:1;margin:0">
-          <button id="haronChatSendBtn" type="button" class="btn btn-sm" style="width:auto;padding:10px 14px" onclick="window.__haronSendChat()">إرسال</button>
+          <input id="haronChatInput" type="text" placeholder="اكتب رسالتك هنا..." style="flex:1;margin:0" onkeydown="if(event.key==='Enter'){event.preventDefault();window.__haronSendChat();}">
+          <button id="haronChatSendBtn" type="button" class="btn btn-sm" style="width:auto;padding:11px 16px;flex-shrink:0" onclick="window.__haronSendChat()">إرسال</button>
         </div>
       </div>`;
     document.body.appendChild(div);
@@ -450,18 +500,18 @@
     if (!el) return;
     if (!chatModeOwner) {
       const defs = [
-        ["bug", "🐛 بلاغ خطأ", "#EF4444"],
-        ["feature", "✨ اقتراح ميزة", "#A78BFA"],
-        ["chat", "💬 استفسار", "#38BDF8"],
+        ["bug", "بلاغ خطأ", "var(--m-red)", "rgba(239,68,68,0.13)"],
+        ["feature", "اقتراح ميزة", "var(--m-sky)", "rgba(56,189,248,0.13)"],
+        ["chat", "استفسار", "var(--m-green)", "rgba(34,197,94,0.13)"],
       ];
       el.innerHTML = defs
-        .map(([k, lbl, col]) => {
+        .map(([k, lbl, col, soft]) => {
           const on = chatSelectedKind === k;
-          return `<button type="button" onclick="window.__haronSetChatKind('${k}')" class="btn btn-sm btn-ghost" style="flex:1;border-color:${on ? col : "#242C3C"};color:${on ? col : "#94A3B8"};background:${on ? col + "22" : "#171D28"}">${lbl}</button>`;
+          return `<button type="button" onclick="window.__haronSetChatKind('${k}')" class="btn btn-sm btn-ghost" style="flex:1;border-color:${on ? col : "var(--m-border)"};color:${on ? col : "var(--m-muted)"};background:${on ? soft : "var(--m-field)"}">${lbl}</button>`;
         })
         .join("");
     } else {
-      el.innerHTML = `<button type="button" onclick="window.__haronToggleUrgent()" class="btn btn-sm btn-ghost" style="width:100%;border-color:${chatOwnerUrgent ? "#F59E0B" : "#242C3C"};color:${chatOwnerUrgent ? "#FBBF24" : "#94A3B8"};background:${chatOwnerUrgent ? "#2A200C" : "#171D28"}">📢 إرسال كتنبيه مهم للوكيل: ${chatOwnerUrgent ? "مفعّل ✓" : "متوقف"}</button>`;
+      el.innerHTML = `<button type="button" onclick="window.__haronToggleUrgent()" class="btn btn-sm btn-ghost" style="width:100%;border-color:${chatOwnerUrgent ? "var(--m-amber)" : "var(--m-border)"};color:${chatOwnerUrgent ? "var(--m-amber)" : "var(--m-muted)"};background:${chatOwnerUrgent ? "var(--m-amber-bg)" : "var(--m-field)"}">إرسال كتنبيه مهم للوكيل: ${chatOwnerUrgent ? "مفعّل ✓" : "متوقف"}</button>`;
     }
   }
 
@@ -469,34 +519,34 @@
     const list = document.getElementById("haronChatList");
     if (!list) return;
     if (!msgs || !msgs.length) {
-      list.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:30px 10px">لا توجد رسائل بعد.</div>`;
+      list.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:34px 12px">لا توجد رسائل بعد — اكتب رسالتك بالأسفل وسيرد عليك المطور مباشرة.</div>`;
       return;
     }
     list.innerHTML = msgs
       .map((m) => {
         const isMine = (chatModeOwner && m.from === "owner") || (!chatModeOwner && m.from === "agent");
-        const bg = m.urgent ? "#2A200C" : isMine ? "#0F273B" : "#18202E";
-        const bd = m.urgent ? "#F59E0B" : isMine ? "#1E4E75" : "#242C3C";
+        const bg = m.urgent ? "var(--m-amber-bg)" : isMine ? "rgba(56,189,248,0.13)" : "var(--m-card)";
+        const bd = m.urgent ? "var(--m-amber)" : isMine ? "rgba(56,189,248,0.38)" : "var(--m-border)";
         const badge = m.urgent
-          ? `<div style="font-size:10.5px;font-weight:700;color:#FBBF24;margin-bottom:3px">📢 تنبيه مهم من المطور</div>`
+          ? `<div style="font-size:10.5px;font-weight:700;color:var(--m-amber);margin-bottom:3px">تنبيه مهم من المطور</div>`
           : m.from === "owner"
-          ? `<div style="font-size:10.5px;font-weight:700;color:#34D399;margin-bottom:3px">👑 المطور</div>`
+          ? `<div style="font-size:10.5px;font-weight:700;color:var(--m-green);margin-bottom:3px">المطور</div>`
           : m.kind === "bug"
-          ? `<div style="font-size:10.5px;font-weight:700;color:#F87171;margin-bottom:3px">🐛 بلاغ خطأ</div>`
+          ? `<div style="font-size:10.5px;font-weight:700;color:var(--m-red);margin-bottom:3px">بلاغ خطأ</div>`
           : m.kind === "feature"
-          ? `<div style="font-size:10.5px;font-weight:700;color:#C4B5FD;margin-bottom:3px">✨ اقتراح ميزة</div>`
+          ? `<div style="font-size:10.5px;font-weight:700;color:var(--m-sky);margin-bottom:3px">اقتراح ميزة</div>`
           : "";
         const imgHtml = m.imageId
-          ? `<div style="margin-top:6px"><button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF8;color:#38BDF8" onclick="window.__haronLoadChatImg('${escHtml(m.imageId)}', this)">📷 عرض الصورة المرفقة</button></div>`
+          ? `<div style="margin-top:6px"><button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-sky);color:var(--m-sky)" onclick="window.__haronLoadChatImg('${escHtml(m.imageId)}', this)">عرض الصورة المرفقة</button></div>`
           : "";
-        const metaHtml = chatModeOwner && m.meta ? `<div style="font-size:10px;color:var(--m-muted);margin-top:4px">📱 ${escHtml(m.meta)}</div>` : "";
+        const metaHtml = chatModeOwner && m.meta ? `<div style="font-size:10px;color:var(--m-muted);margin-top:4px">${escHtml(m.meta)}</div>` : "";
         const dt = m.at ? new Date(m.at).toLocaleString("en-GB", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         return `<div style="display:flex;justify-content:${isMine ? "flex-start" : "flex-end"};margin-bottom:8px">
-          <div style="max-width:84%;background:${bg};border:1px solid ${bd};border-radius:13px;padding:8px 11px">
+          <div style="max-width:85%;background:${bg};border:1px solid ${bd};border-radius:14px;padding:9px 12px">
             ${badge}
-            ${m.text ? `<div style="font-size:13px;color:var(--m-text);white-space:pre-wrap;word-break:break-word">${escHtml(m.text)}</div>` : ""}
+            ${m.text ? `<div style="font-size:13px;color:var(--m-text);white-space:pre-wrap;word-break:break-word;line-height:1.55">${escHtml(m.text)}</div>` : ""}
             ${imgHtml}${metaHtml}
-            <div dir="ltr" style="font-size:9.5px;color:var(--m-muted);margin-top:4px">${dt}</div>
+            <div dir="ltr" style="font-size:10px;color:var(--m-muted);margin-top:4px">${dt}</div>
           </div>
         </div>`;
       })
@@ -504,28 +554,52 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  async function fetchChatMessages() {
-    let res;
-    if (chatModeOwner) {
-      res = await apiWorker("/admin/chat/list", "POST", { phone: chatTargetAgent, markRead: true }, chatAdminSecret);
-    } else {
-      const creds = getAgentCreds();
-      res = await apiWorker("/api/chat/list", "POST", { ...creds, markRead: true });
+  async function fetchChatMessages(isInitial = false) {
+    const list = document.getElementById("haronChatList");
+    if (isInitial && list && !list.innerHTML.trim()) {
+      list.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:30px 10px">جاري تحميل المحادثة...</div>`;
     }
-    if (res && res.ok) renderChatMessages(res.messages || []);
+    try {
+      let res;
+      if (chatModeOwner) {
+        res = await apiWorker("/admin/chat/list", "POST", { phone: chatTargetAgent, markRead: true }, chatAdminSecret);
+      } else {
+        const creds = await resolveSupportCreds();
+        if (!creds.token && !creds.phone) {
+          if (list) list.innerHTML = `<div style="text-align:center;color:var(--m-amber);font-size:12.5px;padding:24px 12px">يرجى تفعيل الاشتراك السحابي أولاً لفتح المحادثة المباشرة مع المطور.</div>`;
+          return;
+        }
+        res = await apiWorker("/api/chat/list", "POST", { ...creds, markRead: true });
+      }
+      if (res && res.ok) {
+        setChatInlineStatus("");
+        renderChatMessages(res.messages || []);
+      } else if (isInitial) {
+        const errTxt = (res && res.error) || "تعذر تحميل الرسائل من السيرفر";
+        setChatInlineStatus(errTxt, "var(--m-amber)");
+        if (list) list.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:26px 12px">لا توجد رسائل معروضة حالياً.</div>`;
+      }
+    } catch (e) {
+      if (isInitial) setChatInlineStatus("تعذر الاتصال بخادم الدعم: " + (e && e.message ? e.message : ""), "var(--m-red)");
+    }
   }
 
   window.openSupportChat = function () {
     ensureSupportChatModal();
     chatModeOwner = false;
     chatTargetAgent = "";
-    document.getElementById("haronChatTitle").textContent = "💬 تواصل مع المطور";
+    setChatInlineStatus("");
+    const sm = document.getElementById("settingsModal");
+    if (sm) sm.style.display = "none";
+    document.getElementById("haronChatTitle").textContent = "تواصل مع المطور";
     document.getElementById("haronChatSub").textContent = "أرسل بلاغ خطأ، اقتراح ميزة، أو لقطة شاشة";
     renderChatChips();
-    document.getElementById("haronChatModal").style.display = "flex";
-    fetchChatMessages();
+    const cm = document.getElementById("haronChatModal");
+    if (cm) cm.style.display = "flex";
+    if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
+    fetchChatMessages(true);
     clearInterval(chatPollTimer);
-    chatPollTimer = setInterval(fetchChatMessages, 5000);
+    chatPollTimer = setInterval(() => fetchChatMessages(false), 6000);
   };
 
   window.openOwnerAgentChat = function (agentId, agentName, secret) {
@@ -534,19 +608,23 @@
     chatTargetAgent = agentId;
     chatAdminSecret = secret;
     chatOwnerUrgent = false;
-    document.getElementById("haronChatTitle").textContent = "💬 " + (agentName || agentId);
+    setChatInlineStatus("");
+    document.getElementById("haronChatTitle").textContent = agentName || agentId;
     document.getElementById("haronChatSub").textContent = "محادثة وإشعارات الوكيل · " + agentId;
     renderChatChips();
-    document.getElementById("haronChatModal").style.display = "flex";
-    fetchChatMessages();
+    const cm = document.getElementById("haronChatModal");
+    if (cm) cm.style.display = "flex";
+    if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
+    fetchChatMessages(true);
     clearInterval(chatPollTimer);
-    chatPollTimer = setInterval(fetchChatMessages, 5000);
+    chatPollTimer = setInterval(() => fetchChatMessages(false), 6000);
   };
 
   window.closeSupportChat = function () {
     clearInterval(chatPollTimer);
     const m = document.getElementById("haronChatModal");
     if (m) m.style.display = "none";
+    if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
   };
 
   window.__haronSetChatKind = (k) => { chatSelectedKind = k; renderChatChips(); };
@@ -563,71 +641,98 @@
       const packed = await compressImageFile(f);
       chatPendingImgB64 = packed.b64;
       document.getElementById("haronChatThumb").src = packed.dataUrl;
-      document.getElementById("haronChatThumbInfo").textContent = `📷 صورة جاهزة (${packed.kb} KB)`;
+      document.getElementById("haronChatThumbInfo").textContent = `صورة جاهزة (${packed.kb} KB)`;
       document.getElementById("haronChatPreviewBar").style.display = "flex";
     } catch { webToast("تعذر قراءة الصورة"); }
   };
   window.__haronLoadChatImg = async (imageId, btn) => {
     btn.disabled = true;
-    btn.textContent = "⏳ جاري التحميل...";
-    const res = chatModeOwner
-      ? await apiWorker("/admin/chat/image", "POST", { imageId }, chatAdminSecret)
-      : await apiWorker("/api/chat/image", "POST", { ...getAgentCreds(), imageId });
-    if (res && res.ok && res.imageBase64) {
-      const img = document.createElement("img");
-      img.src = "data:image/jpeg;base64," + res.imageBase64;
-      img.style.cssText = "width:100%;max-height:220px;object-fit:contain;border-radius:10px;cursor:pointer;";
-      img.onclick = () => window.open(img.src, "_blank");
-      btn.replaceWith(img);
-    } else {
-      btn.textContent = "الصورة منتهية الصلاحية";
+    btn.textContent = "جاري التحميل...";
+    try {
+      const creds = chatModeOwner ? {} : await resolveSupportCreds();
+      const res = chatModeOwner
+        ? await apiWorker("/admin/chat/image", "POST", { imageId }, chatAdminSecret)
+        : await apiWorker("/api/chat/image", "POST", { ...creds, imageId });
+      if (res && res.ok && res.imageBase64) {
+        const img = document.createElement("img");
+        img.src = "data:image/jpeg;base64," + res.imageBase64;
+        img.style.cssText = "width:100%;max-height:220px;object-fit:contain;border-radius:10px;cursor:pointer;";
+        img.onclick = () => window.open(img.src, "_blank");
+        btn.replaceWith(img);
+      } else {
+        btn.textContent = "الصورة منتهية الصلاحية";
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "إعادة تحميل الصورة";
     }
   };
   window.__haronSendChat = async () => {
     const inp = document.getElementById("haronChatInput");
     const txt = (inp?.value || "").trim();
-    if (!txt && !chatPendingImgB64) return;
-    const btn = document.getElementById("haronChatSendBtn");
-    if (btn) btn.disabled = true;
-    let res;
-    if (chatModeOwner) {
-      res = await apiWorker("/admin/chat/send", "POST", {
-        phone: chatTargetAgent, text: txt, urgent: chatOwnerUrgent, imageBase64: chatPendingImgB64 || undefined,
-      }, chatAdminSecret);
-    } else {
-      const mode = localStorage.getItem("sas4_portal_type") === "ftth" ? "FTTH" : "SAS4";
-      res = await apiWorker("/api/chat/send", "POST", {
-        ...getAgentCreds(), text: txt, kind: chatSelectedKind, meta: "Web · " + mode, imageBase64: chatPendingImgB64 || undefined,
-      });
+    if (!txt && !chatPendingImgB64) {
+      setChatInlineStatus("اكتب رسالتك أو أرفق صورة أولاً.", "var(--m-amber)");
+      return;
     }
-    if (btn) btn.disabled = false;
-    if (res && res.ok) {
-      if (inp) inp.value = "";
-      window.__haronDropChatImg();
-      renderChatMessages(res.messages || []);
-    } else {
-      webToast((res && res.error) || "فشل الإرسال");
+    const btn = document.getElementById("haronChatSendBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "جاري..."; }
+    setChatInlineStatus("جاري إرسال الرسالة...", "var(--m-sky)");
+    try {
+      let res;
+      if (chatModeOwner) {
+        res = await apiWorker("/admin/chat/send", "POST", {
+          phone: chatTargetAgent, text: txt, urgent: chatOwnerUrgent, imageBase64: chatPendingImgB64 || undefined,
+        }, chatAdminSecret);
+      } else {
+        const creds = await resolveSupportCreds();
+        if (!creds.token && !creds.phone) {
+          throw new Error("الحساب السحابي غير مفعّل — فعّل اشتراكك أولاً لإرسال الرسائل.");
+        }
+        const pt = (localStorage.getItem("sas4_portal_type") || "sas4").toUpperCase();
+        res = await apiWorker("/api/chat/send", "POST", {
+          ...creds, text: txt, kind: chatSelectedKind, meta: "Web · " + pt, imageBase64: chatPendingImgB64 || undefined,
+        });
+      }
+      if (res && res.ok) {
+        if (inp) inp.value = "";
+        window.__haronDropChatImg();
+        setChatInlineStatus("");
+        renderChatMessages(res.messages || []);
+        webToast("تم إرسال رسالتك إلى المطور ✓");
+      } else {
+        const err = (res && res.error) || "فشل إرسال الرسالة — تحقق من الاتصال وحاول مجدداً";
+        setChatInlineStatus(err, "var(--m-red)");
+        webToast(err);
+      }
+    } catch (e) {
+      const err = (e && e.message) || "تعذر الاتصال بخادم الدعم";
+      setChatInlineStatus(err, "var(--m-red)");
+      webToast(err);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "إرسال"; }
     }
   };
 
   // فحص صامت لرسائل وتنبيهات المطور
   async function pollAgentChatBadge() {
-    const creds = getAgentCreds();
-    if (!creds.token && !creds.phone) return;
-    const res = await apiWorker("/api/chat/poll", "POST", creds);
-    if (!res || !res.ok) return;
-    const badge = document.getElementById("haronChatBadge");
-    if (badge) {
-      badge.textContent = res.unreadForAgent > 0 ? `🔔 ${res.unreadForAgent}` : "";
-      badge.style.display = res.unreadForAgent > 0 ? "inline-block" : "none";
-    }
-    if (res.unreadForAgent > 0 && res.lastOwnerMsg && res.lastOwnerMsg.urgent) {
-      const seenId = localStorage.getItem("web_last_urgent_id") || "";
-      if (res.lastOwnerMsg.id !== seenId) {
-        localStorage.setItem("web_last_urgent_id", res.lastOwnerMsg.id);
-        webToast("📢 تنبيه مهم من المطور: " + (res.lastOwnerMsg.text || "رسالة جديدة"));
+    try {
+      const creds = await resolveSupportCreds();
+      if (!creds.token && !creds.phone) return;
+      const res = await apiWorker("/api/chat/poll", "POST", creds);
+      if (!res || !res.ok) return;
+      const badge = document.getElementById("haronChatBadge");
+      if (badge) {
+        badge.textContent = res.unreadForAgent > 0 ? String(res.unreadForAgent) : "";
+        badge.style.display = res.unreadForAgent > 0 ? "inline-block" : "none";
       }
-    }
+      if (res.unreadForAgent > 0 && res.lastOwnerMsg && res.lastOwnerMsg.urgent) {
+        const seenId = localStorage.getItem("web_last_urgent_id") || "";
+        if (res.lastOwnerMsg.id !== seenId) {
+          localStorage.setItem("web_last_urgent_id", res.lastOwnerMsg.id);
+          webToast("تنبيه مهم من المطور: " + (res.lastOwnerMsg.text || "رسالة جديدة"));
+        }
+      }
+    } catch (_) {}
   }
 
   // ==================== 4. عزل ومزامنة الديون السحابية للويب ====================

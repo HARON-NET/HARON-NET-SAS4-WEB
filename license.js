@@ -2283,6 +2283,25 @@ window.submitWebManualRef = submitWebManualRef;
     openLicenseModal = async function (allowClose = true) {
       await __origOpenLicenseModal(allowClose);
       await window.__haronSyncWebIdentityUI(allowClose);
+      // HARON_ACTIVE_SUB_ACTIVATE_STEP: للحساب المفعّل، افتح شاشة إدارة المفتاح والتجديد مباشرةً
+      try {
+        const st = currentLicStatus || (typeof Sas4License !== "undefined" ? await Sas4License.status() : null);
+        const alreadyActive = Boolean(allowClose && st && (st.ok || st.allowed || st.state === "active" || st.state === "trial"));
+        const lm = document.getElementById("licenseModal");
+        const togBtn = document.getElementById("licTrialToggleBtn");
+        if (togBtn) togBtn.style.display = "block";
+        if (alreadyActive && lm) {
+          if (typeof window.setWebOnboardingStep === "function") {
+            window.setWebOnboardingStep("activate");
+          } else {
+            lm.setAttribute("data-step", "activate");
+          }
+          const ttl = document.getElementById("licModalTitle");
+          const sub = document.getElementById("licOnbSub");
+          if (ttl) ttl.textContent = "إدارة وتجديد الاشتراك";
+          if (sub) sub.textContent = "أدخل مفتاح اشتراك جديد أو جدّد اشتراكك مباشرةً بالبطاقة أو عبر واتساب.";
+        }
+      } catch (_) {}
     };
   }
 
