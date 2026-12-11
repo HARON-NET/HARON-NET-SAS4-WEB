@@ -8,7 +8,7 @@
   if (window.__haronProSuiteBooted) return;
   window.__haronProSuiteBooted = true;
 
-  const WORKER = "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev";
+  const WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
   const K_ISP_CACHE = "haron_isp_dir_cache_v1";
   const K_GLOBAL_IDX = "haron_global_sub_idx_v1";
   const K_CASH_LEDGER = "haron_daily_cashflow_v1";
