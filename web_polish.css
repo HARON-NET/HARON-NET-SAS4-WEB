@@ -1,0 +1,162 @@
+/* HARON NET PRO WEB — Authentic Production Polish (Matte Surfaces, Clean Typography, Restrained Accents) */
+:root {
+  --m-bg: #090C12 !important;
+  --m-card: #111620 !important;
+  --m-card-soft: #151B27 !important;
+  --m-field: #0D121B !important;
+  --m-border: rgba(255, 255, 255, 0.085) !important;
+  --m-divider: rgba(255, 255, 255, 0.065) !important;
+  --m-text: #F1F5F9 !important;
+  --m-text-sub: #CBD5E1 !important;
+  --m-muted: #8492A6 !important;
+  --m-sky: #38BDF8 !important;
+  --m-green: #22C55E !important;
+  --m-green-btn: #22C55E !important;
+  --m-shadow: 0 2px 10px rgba(0, 0, 0, 0.24) !important;
+}
+
+:root[data-theme="light"] {
+  --m-bg: #F4F6F9 !important;
+  --m-card: #FFFFFF !important;
+  --m-card-soft: #FAFBFD !important;
+  --m-field: #F1F4F8 !important;
+  --m-border: #E2E8F0 !important;
+  --m-divider: #EEF2F6 !important;
+  --m-text: #0F172A !important;
+  --m-text-sub: #334155 !important;
+  --m-muted: #64748B !important;
+  --m-sky: #0284C7 !important;
+  --m-green: #16A34A !important;
+  --m-green-btn: #16A34A !important;
+  --m-shadow: 0 1px 4px rgba(15, 23, 42, 0.06) !important;
+}
+
+* {
+  font-family: "IBM Plex Sans Arabic", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hp-ico-green {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--m-green);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* أسطح مطفية نظيفة بدون وهج نيوني زائد */
+.card,
+.bento-hero-card,
+.bento-stat-card,
+.debt-banner,
+.sub-card {
+  border-radius: 18px !important;
+  box-shadow: var(--m-shadow) !important;
+}
+
+.bento-hero-card {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+}
+
+.bento-stat-card.on {
+  border-color: var(--m-sky) !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28) !important;
+}
+
+.bento-circle-btn {
+  border-radius: 12px !important;
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+}
+
+/* بطاقة تطبيق المشتركين بأسلوب احترافي متزن بدل التدرج البنفسجي النيوني */
+.bento-subapp-card {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--m-shadow) !important;
+}
+.bento-subapp-icon {
+  background: rgba(56, 189, 248, 0.12) !important;
+  color: var(--m-sky) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+.bento-subapp-title {
+  color: var(--m-text) !important;
+  font-weight: 700 !important;
+}
+.bento-subapp-sub {
+  color: var(--m-muted) !important;
+}
+.bento-subapp-btn {
+  background: var(--m-field) !important;
+  color: var(--m-sky) !important;
+  border: 1px solid var(--m-border) !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+.bento-subapp-foot {
+  background: var(--m-field) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 12px !important;
+}
+.bento-subapp-lbl {
+  color: var(--m-muted) !important;
+}
+.bento-subapp-code {
+  color: var(--m-text) !important;
+}
+.bento-subapp-pill {
+  background: rgba(34, 197, 94, 0.12) !important;
+  border-color: rgba(34, 197, 94, 0.28) !important;
+  color: var(--m-green) !important;
+}
+
+/* بطاقة واتساب والديون بأسلوب هادئ متناسق */
+#bentoWaHomeCard {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 18px !important;
+}
+#bentoWaHomeCard > div:first-child {
+  background: rgba(34, 197, 94, 0.12) !important;
+  border: 1px solid rgba(34, 197, 94, 0.24) !important;
+  border-radius: 12px !important;
+}
+
+/* نافذة البداية والاشتراك: واضحة، متماسكة، خالية من المبالغات */
+#licenseModal .haron-onb-card {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  border-radius: 20px !important;
+}
+.haron-onb-btn-green,
+.haron-onb-btn-sky,
+.haron-onb-btn-mint,
+.haron-onb-btn-dark,
+.haron-onb-btn-ret {
+  border-radius: 13px !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+.haron-onb-inp {
+  border-radius: 12px !important;
+}
+
+/* أزرار عامة بأوزان طبيعية مريحة للعين */
+.btn {
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+}
+.sort-pill.on {
+  background: var(--m-sky) !important;
+  color: #04131D !important;
+  box-shadow: none !important;
+}

@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="HARON SAS4">
+<meta name="apple-mobile-web-app-title" content="HARON NET PRO">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="haron_sas4_pwa_icon_1024.png">
 <title>HARON NET PRO</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./manager_theme.css?v=20261203a">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -162,6 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211auth">
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -183,7 +184,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
             </svg>
           </div>
           <div>
-            <div class="bento-login-title">HARON NET · SAS4</div>
+            <div class="bento-login-title">HARON NET PRO</div>
             <div class="bento-login-sub">بوابة الوكلاء وأصحاب الأبراج</div>
           </div>
         </div>
@@ -194,7 +195,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
               <path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
             </svg>
           </button>
-          <button type="button" class="icon-btn bento-circle-btn" title="الضبط والاشتراك" onclick="openSettingsModal()">⚙</button>
+          <button type="button" class="icon-btn bento-circle-btn" title="الضبط والاشتراك" onclick="openSettingsModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
           <button id="loginThemeBtn" type="button" class="icon-btn bento-circle-btn" title="تبديل المظهر داكن/فاتح" onclick="haronToggleQuickTheme()">◐</button>
         </div>
       </div>
@@ -212,7 +213,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <!-- شريط التجربة المجانية والاشتراك (مطابق لبداية التطبيق) -->
         <div class="bento-trial-strip" onclick="typeof openLicenseModal==='function'?openLicenseModal(true):openSettingsModal()">
           <div style="display:flex;align-items:center;gap:8px;min-width:0">
-            <span style="font-size:17px">🎁</span>
+            <span class="hp-ico-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg></span>
             <div style="min-width:0">
               <div style="font-size:12.5px;font-weight:800;color:var(--m-green,#34D399)">تجربة مجانية 30 يوماً · تفعيل الاشتراك</div>
               <div style="font-size:11px;color:var(--m-muted,#94A3B8)">اضغط للتحقق من الترخيص أو التفعيل الفوري</div>
@@ -245,7 +246,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
               <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
             </button>
           </div>
-          <button type="button" class="bento-custom-isp-btn" onclick="haronToggleCustomServerBox()">🔗 شركة SAS4 أخرى / إدخال رابط مخصص</button>
+          <button type="button" class="bento-custom-isp-btn" onclick="haronToggleCustomServerBox()">إدخال رابط بوابة SAS4 مخصص</button>
         </div>
 
         <!-- إعدادات الرابط المخصص -->
@@ -294,11 +295,11 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <circle cx="12" cy="20" r="1.2" fill="currentColor"></circle>
         </svg>
       </button>
-      <div class="brand-title bento-brand-title">HARON NET · SAS4</div>
+      <div class="brand-title bento-brand-title">HARON NET PRO</div>
       <div class="icon-grp">
         <button id="bentoFsBtn" type="button" class="icon-btn bento-circle-btn" title="ملاءمة وملء الشاشة" onclick="toggleFullScreen()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg></button>
-        <button type="button" class="icon-btn bento-circle-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()">🎁</button>
-        <button type="button" class="icon-btn bento-circle-btn" title="الإعدادات" onclick="openSettingsModal()">⚙</button>
+        <button type="button" class="icon-btn bento-circle-btn" title="المكافآت ودعوة وكيل" onclick="openWebReferralModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg></button>
+        <button type="button" class="icon-btn bento-circle-btn" title="الإعدادات" onclick="openSettingsModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
         <button id="mgrQuickThemeBtn" type="button" class="icon-btn bento-circle-btn" title="تبديل المظهر داكن/فاتح" onclick="haronToggleQuickTheme()">◐</button>
       </div>
     </div>
@@ -325,19 +326,19 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
         <!-- بطاقة أدوات وتقارير SAS4 + الإيداع المالي الذاتي (مطابقة للتطبيق) -->
         <div id="bentoSas4ToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
-          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">🛠️ أدوات وتقارير SAS4</div>
+          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">أدوات وتقارير SAS4</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px">
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(0)">سجل الدخول</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(1)">الأرباح</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(2)">الباقات</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(3)">التذاكر</button>
           </div>
-          <button type="button" class="btn" style="background:var(--m-green-btn,#22C55E);color:#04131D;font-weight:800;font-size:13px;border-radius:14px;padding:11px 10px" onclick="openSas4SelfDepositModal()">💳 إيداع مالي ذاتي (ZainCash / Voucher / Kushok)</button>
+          <button type="button" class="btn" style="background:var(--m-green-btn,#22C55E);color:#04131D;font-weight:800;font-size:13px;border-radius:14px;padding:11px 10px" onclick="openSas4SelfDepositModal()">إيداع مالي ذاتي · ZainCash / Voucher / Kushok</button>
         </div>
 
         <!-- بطاقة أدوات وتقارير Earthlink الكاملة (مطابقة للتطبيق) -->
         <div id="bentoEarthlinkToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
-          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">🌐 أدوات وتقارير Earthlink</div>
+          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">أدوات وتقارير Earthlink</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px">
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Deposit/AccountStatement.aspx','📊 كشف الحساب · Earthlink')">كشف الحساب</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('UserLog.aspx','⚠️ سجل أخطاء الدخول · Earthlink')">سجل الأخطاء</button>
@@ -351,15 +352,15 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('log/AuditLog.aspx','🕵️ سجل التدقيق · Earthlink')">سجل التدقيق</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-green);border-color:var(--m-green-glass-b,#1D5642);border-radius:13px" onclick="elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','💸 تحويل الرصيد · Earthlink')">💸 تحويل رصيد</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenChangeCardAffiliateModal()">🔄 وكيل كارت</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-amber);border-radius:13px" onclick="elOpenAllReportsHubModal()">📑 كل التقارير</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-green);border-color:var(--m-green-glass-b,#1D5642);border-radius:13px" onclick="elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','💸 تحويل الرصيد · Earthlink')">تحويل رصيد</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenChangeCardAffiliateModal()">تغيير وكيل كارت</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-amber);border-radius:13px" onclick="elOpenAllReportsHubModal()">كل التقارير</button>
           </div>
         </div>
 
         <!-- بطاقة تنبيهات واتساب والقوالب (نُقلت مكان شريط المساعد الذكي AI مطابقةً للتطبيق) -->
         <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('expiring')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
-          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(52,211,153,.14));display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">💬</div>
+          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(52,211,153,.14));display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0" style="color:var(--m-green,#34D399)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div>
           <div style="flex:1;min-width:0">
             <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات واتساب والقوالب</div>
             <div style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيهات قرب الانتهاء مع الدين وتعديل القوالب</div>
@@ -387,12 +388,12 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <!-- بطاقة تطبيق المشتركين (HARON NET) — مطابقة 100% للرئيسية في التطبيق -->
         <div id="bentoSubAppCard" class="bento-subapp-card" onclick="openWebSubAppModal()">
           <div class="bento-subapp-top">
-            <div class="bento-subapp-icon">📱</div>
+            <div class="bento-subapp-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2.5" ry="2.5"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg></div>
             <div class="bento-subapp-info">
               <div class="bento-subapp-title">تطبيق المشتركين (HARON NET)</div>
               <div class="bento-subapp-sub">مشاركة الرابط المباشر · مزامنة · تبليغات</div>
             </div>
-            <span class="bento-subapp-btn">إدارة ✦</span>
+            <span class="bento-subapp-btn">إدارة</span>
           </div>
           <div class="bento-subapp-foot">
             <span class="bento-subapp-lbl">كود الشبكة:</span>
@@ -575,8 +576,8 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   <div class="card haron-onb-card">
     <div class="haron-onb-head">
       <div style="flex:1;min-width:0">
-        <b id="licModalTitle" class="haron-onb-title">مرحباً بك في HARON NET SAS4</b>
-        <div id="licOnbSub" class="haron-onb-sub">احصل على شهر مجاني كامل (30 يوم · جهاز واحد) يتفعّل تلقائياً وفوراً عبر واتساب بدون VPN.</div>
+        <b id="licModalTitle" class="haron-onb-title">مرحباً بك في HARON NET PRO</b>
+        <div id="licOnbSub" class="haron-onb-sub">فعّل تجربتك المجانية لمدة 30 يوماً (جهاز واحد) مباشرةً عبر واتساب.</div>
       </div>
       <button id="licCloseBtn" type="button" class="btn btn-sm btn-ghost haron-onb-x" onclick="document.getElementById('licenseModal').style.display='none'">✕</button>
     </div>
@@ -586,7 +587,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
     <!-- حاوية Google مخفية للتوافق مع license.js -->
     <div id="googleAuthBox" style="display:none !important">
       <div id="googleUserRow" style="display:none">
-        <img id="googleUserAvatar" src="" alt="" style="display:none">
+        <img id="googleUserAvatar" alt="" style="display:none">
         <div id="googleUserName"></div>
         <div id="googleUserEmail"></div>
       </div>
@@ -628,7 +629,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <div id="licFeedback" class="status" style="display:none;margin:0 0 10px"></div>
         </div>
 
-        <button id="webWaAutoTrialBtn" type="button" class="btn haron-onb-btn-green" onclick="window.startWebWhatsappAutoTrial && window.startWebWhatsappAutoTrial()">💬 تفعيل فوري عبر واتساب (30 يوم مجاناً)</button>
+        <button id="webWaAutoTrialBtn" type="button" class="btn haron-onb-btn-green" onclick="window.startWebWhatsappAutoTrial && window.startWebWhatsappAutoTrial()">تفعيل التجربة عبر واتساب (30 يوماً مجاناً)</button>
         <button id="licTrialToggleBtn" type="button" class="btn haron-onb-btn-dark" onclick="window.setWebOnboardingStep('activate')">لدي مفتاح اشتراك مسبقاً</button>
       </div>
     </div>
@@ -648,7 +649,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <div id="licFeedbackSlotActivate"></div>
 
       <button type="button" class="btn haron-onb-btn-sky" onclick="submitLicenseKey(false)">تفعيل الاشتراك</button>
-      <button type="button" class="btn haron-onb-btn-mint" onclick="toggleWaylPayBox()">💳 الدفع بالبطاقة (تفعيل فوري)</button>
+      <button type="button" class="btn haron-onb-btn-mint" onclick="toggleWaylPayBox()">الدفع بالبطاقة (تفعيل فوري)</button>
 
       <div id="waylPayBox" style="display:none;background:var(--m-field,#151F2E);border:1px solid var(--m-border,#243042);border-radius:16px;padding:12px;margin:4px 0 10px">
         <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر مدة الاشتراك:</div>
@@ -740,7 +741,7 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261207c"></script>
-  <script src="./web_tools_parity.js?v=20261211fix1"></script>
+  <script src="./web_tools_parity.js?v=20261211auth"></script>
   <script src="./web_responsive.js?v=20261210r"></script>
 </body>
 </html>
