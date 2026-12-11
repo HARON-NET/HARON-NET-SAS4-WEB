@@ -345,7 +345,7 @@
     subEl.textContent = copy[1];
 
     renderDots();
-    ov.classList.add("open");
+    ov.style.zIndex = "2147483647"; ov.style.display = "flex"; ov.classList.add("open");
     if (isUnlock) {
       _unlocked = false;
       setCurtain(true);
@@ -358,7 +358,7 @@
 
   function closeOverlay() {
     const ov = document.getElementById("haronWebAppLockOverlay");
-    if (ov) ov.classList.remove("open");
+    if (ov) { ov.classList.remove("open"); ov.style.display = "none"; }
     _overlayOpen = false;
     _buf = "";
     _tempPin = "";
@@ -917,6 +917,48 @@
 
     refreshSettingsCardUi();
   }
+
+
+  // HARON_APPLOCK_DELEGATION_FIX
+  document.addEventListener("click", (e) => {
+    const t = e.target && e.target.closest ? e.target.closest("#hLockPrimaryToggleBtn, #hLockChangeBtn, #hLockNowBtn, #hLockBioToggleBtn, .haron-to-chip, .haron-idle-chip, #haronQuickLockBtn") : null;
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = t.id;
+    if (id === "hLockPrimaryToggleBtn") {
+      if (loadState().enabled) openOverlay("disable");
+      else openOverlay("setup_1");
+    } else if (id === "hLockChangeBtn") {
+      openOverlay("change_old");
+    } else if (id === "hLockNowBtn" || id === "haronQuickLockBtn") {
+      const m = t.closest(".modal-bg");
+      if (m) m.style.display = "none";
+      if (loadState().enabled) openOverlay("unlock");
+    } else if (id === "hLockBioToggleBtn") {
+      if (localStorage.getItem(K_BIO)) {
+        localStorage.removeItem(K_BIO);
+        refreshSettingsCardUi();
+        showToast("تم إيقاف البصمة على هذا الجهاز");
+      } else {
+        enableBiometricOnDevice();
+      }
+    } else if (t.classList.contains("haron-to-chip")) {
+      updateTimeoutCloud(Number(t.getAttribute("data-ms") || "0"));
+    } else if (t.classList.contains("haron-idle-chip")) {
+      localStorage.setItem(K_IDLE, String(Number(t.getAttribute("data-idle") || "0")));
+      refreshSettingsCardUi();
+      resetIdleTimer();
+      showToast("تم حفظ مؤقت قفل الخمول ✓");
+    }
+  }, true);
+
+  // مراقبة فتح نافذة الإعدادات لإعادة حقن البطاقة فوراً إن أُعيد رسمها
+  try {
+    new MutationObserver(() => {
+      if (!document.getElementById("haronWebLockSettingsCard")) injectSettingsCard();
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (_) {}
 
   window.HaronWebAppLock = {
     lockNow: () => { if (loadState().enabled) openOverlay("unlock"); },
