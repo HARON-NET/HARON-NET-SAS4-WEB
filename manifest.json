@@ -1,12 +1,12 @@
 {
-  "name": "HARON NET SAS4",
-  "short_name": "HARON SAS4",
+  "name": "HARON NET PRO",
+  "short_name": "HARON PRO",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#080C12",
-  "theme_color": "#080C12",
+  "background_color": "#090C12",
+  "theme_color": "#090C12",
   "dir": "rtl",
   "lang": "ar",
   "icons": [

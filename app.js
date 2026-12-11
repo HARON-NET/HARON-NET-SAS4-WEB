@@ -311,7 +311,7 @@ async function loadSubs(silent = false) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadSubs(silent);
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadSubs(silent);
   const el = document.getElementById("subsList");
-  if (!silent) el.innerHTML = '<div class="card" style="text-align:center;color:#94A3B8">جاري جلب المشتركين...</div>';
+  if (!silent) el.innerHTML = typeof window.haronSkeletonHtml === 'function' ? window.haronSkeletonHtml(4) : '<div class="card" style="text-align:center;color:var(--m-muted)">جاري جلب المشتركين...</div>';
   const [ru, om] = await Promise.all([
     sasReq("POST", "index/user", { page: 1, count: 500, columns: ["idx","username","firstname","lastname","expiration","parent_username","name","loan_balance","traffic","remaining_days"], connection: -1, profile_id: -1, parent_id: -1, sub_users: true, mac: "", direction: "asc", sortBy: "username", search: "" }),
     fetchOnlineMap()

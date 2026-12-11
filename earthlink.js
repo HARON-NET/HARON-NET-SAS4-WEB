@@ -330,7 +330,7 @@ async function elFetchOnlineMap() {
 async function elLoadSubs(silent = false) {
   const listEl = document.getElementById("subsList");
   if (!silent && listEl && !(window.allSubs && window.allSubs.length)) {
-    listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--m-muted);padding:24px">⏳ جاري جلب مشتركي إيرثلنك...</div>`;
+    listEl.innerHTML = typeof window.haronSkeletonHtml === "function" ? window.haronSkeletonHtml(4) : `<div class="card" style="text-align:center;color:var(--m-muted);padding:24px">جاري جلب المشتركين...</div>`;
   }
   try {
     const onMap = await elFetchOnlineMap();

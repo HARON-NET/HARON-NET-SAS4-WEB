@@ -2024,3 +2024,84 @@
   });
 })();
 // === HARON_OFFLINE_UX_V1_END ===
+
+
+// === HARON_WEB_GOOGLE_M3_RUNTIME_START ===
+(function () {
+  const SVG_SUN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>';
+  const SVG_MOON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+
+  window.haronSkeletonHtml = function (count = 4) {
+    let cards = "";
+    for (let i = 0; i < count; i++) {
+      cards +=
+        '<div class="haron-skel-card">' +
+          '<div class="haron-skel-top">' +
+            '<div class="haron-skel haron-skel-av"></div>' +
+            '<div class="haron-skel-lines">' +
+              '<div class="haron-skel haron-skel-line w60"></div>' +
+              '<div class="haron-skel haron-skel-line w40"></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="haron-skel-grid">' +
+            '<div class="haron-skel haron-skel-pill"></div>' +
+            '<div class="haron-skel haron-skel-pill"></div>' +
+            '<div class="haron-skel haron-skel-pill"></div>' +
+          '</div>' +
+        '</div>';
+    }
+    return '<div class="haron-skel-wrap" aria-busy="true" aria-label="جاري التحميل">' + cards + '</div>';
+  };
+
+  function syncThemeChrome() {
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isLight ? "#F4F6F9" : "#090C12");
+    ["loginThemeBtn", "mgrQuickThemeBtn"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.innerHTML = isLight ? SVG_MOON : SVG_SUN;
+    });
+  }
+
+  // مزامنة فورية عند تغيير سمة data-theme
+  try {
+    new MutationObserver(syncThemeChrome).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  } catch (_) {}
+
+  // اختصارات لوحة المفاتيح للكمبيوتر (Ctrl/Cmd+K للبحث، Esc لإغلاق النوافذ)
+  document.addEventListener("keydown", (e) => {
+    const lockOv = document.getElementById("haronWebAppLockOverlay");
+    if (lockOv && lockOv.classList.contains("open")) return;
+
+    if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+      const appV = document.getElementById("appView");
+      if (appV && appV.style.display !== "none") {
+        e.preventDefault();
+        if (typeof window.haronSwitchTab === "function") window.haronSwitchTab(1);
+        else document.querySelector('#haronBottomNav .haron-nav-item[data-tab="1"]')?.click();
+        setTimeout(() => {
+          const inp = document.getElementById("searchBox");
+          if (inp) { inp.focus(); inp.select(); }
+        }, 120);
+      }
+      return;
+    }
+
+    if (e.key === "Escape") {
+      const openModals = Array.from(document.querySelectorAll(".modal-bg")).filter((m) => {
+        if (m.id === "licenseModal" && m.getAttribute("data-allow-close") === "0") return false;
+        return getComputedStyle(m).display !== "none";
+      });
+      if (openModals.length) {
+        const top = openModals[openModals.length - 1];
+        top.style.display = "none";
+      }
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncThemeChrome();
+    setTimeout(syncThemeChrome, 450);
+  });
+})();
+// === HARON_WEB_GOOGLE_M3_RUNTIME_END ===

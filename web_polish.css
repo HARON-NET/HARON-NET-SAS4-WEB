@@ -516,3 +516,154 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
 }
 /* === HARON_UX_STANDARD_V1_END === */
+
+
+/* === HARON_WEB_GOOGLE_M3_V1_START === */
+/* توحيد كامل للسطوح والوضع الفاتح وحركة Material 3 Emphasized مطابقة لتطبيق الأندرويد */
+:root {
+  --m-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m-on-btn: #04131D !important;
+  --m-amber: #F59E0B !important;
+  --m-red: #F87171 !important;
+}
+:root[data-theme="light"] {
+  --m-on-btn: #FFFFFF !important;
+  --m-amber: #D97706 !important;
+  --m-red: #DC2626 !important;
+}
+
+/* توحيد تدرج الأوزان الخطية (العناوين 700، النصوص الثانوية 400-500) */
+.sub, .bal-line, .bento-login-sub, .bento-subapp-sub, .kv-row span, .ftth-kv span, .bento-lbl, .bento-tri-col span {
+  font-weight: 500 !important;
+}
+.btn, .stat-card, .sub-card, .bento-hero-card, .bento-circle-btn, .sort-pill, .bento-fchip, .ftth-tile, .ftth-act-pill {
+  transition: transform 0.16s var(--m-ease-emphasized), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+.modal-bg {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(5, 8, 14, 0.72) !important;
+}
+:root[data-theme="light"] .modal-bg {
+  background: rgba(15, 23, 42, 0.42) !important;
+}
+.modal-bg > .card {
+  animation: haronModalIn 0.22s var(--m-ease-emphasized);
+}
+@keyframes haronModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* إصلاح الوضع الفاتح والداكن لجميع عناصر FTTH و Earthlink والتفاصيل */
+.ftth-hero-strip,
+.app-status-strip,
+.ftth-info-strip {
+  background: var(--m-card) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text-sub) !important;
+}
+.ftth-tile,
+.ftth-zchip,
+.ftth-plan-card,
+.ftth-act-pill,
+.bento-card,
+.bento-tri,
+.sub-bento-box,
+.det-tabs,
+.seg-opt,
+.fld-box,
+.dev4-tab,
+.search-btn,
+.sub-mid {
+  background: var(--m-field) !important;
+  border-color: var(--m-border) !important;
+  color: var(--m-text) !important;
+}
+.ftth-tile, .ftth-act-pill, .bento-card, .bento-tri {
+  background: var(--m-card) !important;
+}
+.ftth-zchip.on,
+.det-tab.on,
+.dev4-tab.on {
+  background: var(--m-sky) !important;
+  border-color: var(--m-sky) !important;
+  color: var(--m-on-btn) !important;
+}
+.ftth-plan-card.on {
+  border-color: var(--m-sky) !important;
+  background: rgba(56, 189, 248, 0.10) !important;
+}
+.ftth-kv b,
+.bento-val,
+.bento-tri-col b {
+  color: var(--m-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+.btn-ghost {
+  background: var(--m-field) !important;
+  border: 1px solid var(--m-border) !important;
+  color: var(--m-text) !important;
+}
+.btn:not(.btn-ghost):not(.btn-red):not(.btn-wa):not(.btn-amber) {
+  color: var(--m-on-btn) !important;
+}
+#bentoSas4ToolsCard > button.btn {
+  color: var(--m-on-btn) !important;
+}
+.sort-pill.on {
+  color: var(--m-on-btn) !important;
+}
+.bento-stat-card.on {
+  background: var(--m-card) !important;
+  box-shadow: 0 0 0 1px var(--m-sky) !important;
+}
+
+/* بطاقات Skeleton Shimmer الاحترافية أثناء جلب المشتركين */
+.haron-skel-wrap {
+  display: grid;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+.haron-skel-card {
+  background: var(--m-card);
+  border: 1px solid var(--m-border);
+  border-radius: 18px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.haron-skel-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.haron-skel-av {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.haron-skel-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.haron-skel-line {
+  height: 12px;
+  border-radius: 7px;
+}
+.haron-skel-line.w60 { width: 58%; }
+.haron-skel-line.w40 { width: 38%; height: 10px; }
+.haron-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.haron-skel-pill {
+  height: 46px;
+  border-radius: 12px;
+}
+/* === HARON_WEB_GOOGLE_M3_V1_END === */

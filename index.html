@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080C12">
+<meta name="theme-color" content="#090C12">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -162,7 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
-  <link rel="stylesheet" href="./web_polish.css?v=20261211std">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211m3">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 </head>
@@ -276,7 +276,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <label for="password">كلمة المرور</label>
         <div class="bento-pass-wrap">
           <input id="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
-          <button type="button" class="bento-pass-eye" title="إظهار / إخفاء كلمة المرور" onclick="haronToggleLoginPass(this)">👁</button>
+          <button type="button" class="bento-pass-eye" title="إظهار / إخفاء كلمة المرور" onclick="haronToggleLoginPass(this)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
         </div>
 
         <button id="loginBtn" type="button" class="btn bento-login-submit" onclick="doLogin()">تسجيل الدخول</button>
@@ -342,19 +342,19 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div id="bentoEarthlinkToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
           <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">أدوات وتقارير Earthlink</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px">
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Deposit/AccountStatement.aspx','📊 كشف الحساب · Earthlink')">كشف الحساب</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('UserLog.aspx','⚠️ سجل أخطاء الدخول · Earthlink')">سجل الأخطاء</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/PrePaidNeeded.aspx','🎫 الكارتات المطلوبة · Earthlink')">الكارتات المطلوبة</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/Sessions.aspx','🔌 جلسات المشتركين · Earthlink')">الجلسات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Deposit/AccountStatement.aspx','كشف الحساب · Earthlink')">كشف الحساب</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('UserLog.aspx','سجل أخطاء الدخول · Earthlink')">سجل الأخطاء</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/PrePaidNeeded.aspx','الكارتات المطلوبة · Earthlink')">الكارتات المطلوبة</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/Sessions.aspx','جلسات المشتركين · Earthlink')">الجلسات</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px">
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/UsersStats.aspx','📈 إحصائيات الاشتراكات · Earthlink')">إحصائيات</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/PrepaidStats.aspx','📊 أنواع الحسابات · Earthlink')">أنواع الحسابات</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/IncentivePrograms.aspx','🏆 برامج الحوافز · Earthlink')">برامج الحوافز</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('log/AuditLog.aspx','🕵️ سجل التدقيق · Earthlink')">سجل التدقيق</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/UsersStats.aspx','إحصائيات الاشتراكات · Earthlink')">إحصائيات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('Reports/PrepaidStats.aspx','أنواع الحسابات · Earthlink')">أنواع الحسابات</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('PrepayCard/IncentivePrograms.aspx','برامج الحوافز · Earthlink')">برامج الحوافز</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 3px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenNativeReportModal('log/AuditLog.aspx','سجل التدقيق · Earthlink')">سجل التدقيق</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-green);border-color:var(--m-green-glass-b,#1D5642);border-radius:13px" onclick="elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','💸 تحويل الرصيد · Earthlink')">تحويل رصيد</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-green);border-color:var(--m-green-glass-b,#1D5642);border-radius:13px" onclick="elOpenDepositProtectedModal('Deposit/BalanceTransfer.aspx','تحويل الرصيد · Earthlink')">تحويل رصيد</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-sky);border-radius:13px" onclick="elOpenChangeCardAffiliateModal()">تغيير وكيل كارت</button>
             <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:11.5px;color:var(--m-amber);border-radius:13px" onclick="elOpenAllReportsHubModal()">كل التقارير</button>
           </div>
@@ -362,7 +362,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
         <!-- بطاقة تنبيهات واتساب والقوالب (نُقلت مكان شريط المساعد الذكي AI مطابقةً للتطبيق) -->
         <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('expiring')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
-          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(52,211,153,.14));display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0" style="color:var(--m-green,#34D399)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div>
+          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(34,197,94,.14));color:var(--m-green,#22C55E);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div>
           <div style="flex:1;min-width:0">
             <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات واتساب والقوالب</div>
             <div style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيهات قرب الانتهاء مع الدين وتعديل القوالب</div>
@@ -426,13 +426,13 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <button type="button" class="bento-fchip" data-flt="active" onclick="haronSubsChipFilter('active')">الفعالين</button>
           <button type="button" class="bento-fchip" data-flt="expired" onclick="haronSubsChipFilter('expired')">منتهي</button>
           <button type="button" class="bento-fchip" data-flt="expiring" onclick="haronSubsChipFilter('expiring')">قرب الانتهاء</button>
-          <button type="button" class="bento-fchip" data-flt="debts" onclick="haronSubsChipFilter('debts')">💳 الديون</button>
+          <button type="button" class="bento-fchip" data-flt="debts" onclick="haronSubsChipFilter('debts')">الديون</button>
           <button id="webSubsAddChip" type="button" class="bento-fchip" style="border-color:rgba(52,211,153,.45);color:var(--m-green,#34D399)" onclick="haronWebOpenAddSub()">+ إضافة مشترك</button>
         </div>
         <div id="ftthZonesMount"></div>
         <div id="haronFatBarMount"></div>
         <div id="searchWrap" style="position:relative;margin:6px 0 10px">
-          <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="🔍 ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:12px 14px 12px 36px;border-radius:16px;background:var(--m-card);border:1px solid var(--m-border);color:var(--m-text);font-size:13.5px">
+          <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:12px 14px 12px 36px;border-radius:16px;background:var(--m-card);border:1px solid var(--m-border);color:var(--m-text);font-size:13.5px">
           <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#38BDF8;font-size:16px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
         </div>
         <div id="subsList"></div>
@@ -448,24 +448,24 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div class="bento-ai-chat-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <div>
-              <b style="font-size:16px;color:#54C7FF">✦ المساعد الذكي AI</b>
-              <div id="bentoAiKeyState" style="font-size:11.5px;color:#FBBF24;margin-top:2px">جاري التحقق من المفتاح...</div>
+              <b style="font-size:16px;color:var(--m-sky)">المساعد الذكي AI</b>
+              <div id="bentoAiKeyState" style="font-size:11.5px;color:var(--m-amber);margin-top:2px">جاري التحقق من المفتاح...</div>
             </div>
-            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 11px;border-color:#38BDF8;color:#38BDF8" onclick="const p=document.getElementById('bentoAiKeyPanel');p.style.display=p.style.display==='none'?'block':'none'">⚙ مفتاح API</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 11px;border-color:var(--m-sky);color:var(--m-sky)" onclick="const p=document.getElementById('bentoAiKeyPanel');p.style.display=p.style.display==='none'?'block':'none'">مفتاح API</button>
           </div>
 
-          <button type="button" class="btn btn-sm btn-ghost" style="border-color:#38BDF866;color:#38BDF8" onclick="openWebAiKeyGuideModal()">🔑 كيف أحصل على مفتاح AI Studio؟ (شرح وروابط)</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="openWebAiKeyGuideModal()">كيف أحصل على مفتاح AI Studio؟ (شرح وروابط)</button>
 
           <div id="bentoAiKeyPanel" style="display:none;background:var(--m-field);border:1px solid var(--m-border);border-radius:14px;padding:10px">
             <label style="font-size:12px">مفتاح Google AI Studio (Gemini)</label>
             <input id="bentoAiKeyInput" type="text" dir="ltr" placeholder="AIzaSy..." style="margin-bottom:8px">
-            <button type="button" class="btn btn-sm btn-green" onclick="saveWebAiKeyFromUi()">✓ حفظ المفتاح</button>
+            <button type="button" class="btn btn-sm btn-green" onclick="saveWebAiKeyFromUi()">حفظ المفتاح</button>
           </div>
 
           <div class="bento-ai-chips">
-            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('اعطني ملخصاً سريعاً لحالة شبكتي والمشتركين الآن')">📊 ملخص الشبكة</button>
-            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('من هم المشتركون القريبون من الانتهاء وماذا تنصحني؟')">⏳ قرب الانتهاء</button>
-            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('حلل لي وضع الديون الحالية وأبرز المدينين')">💳 تحليل الديون</button>
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('اعطني ملخصاً سريعاً لحالة شبكتي والمشتركين الآن')">ملخص الشبكة</button>
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('من هم المشتركون القريبون من الانتهاء وماذا تنصحني؟')">قرب الانتهاء</button>
+            <button type="button" class="bento-ai-chip" onclick="sendWebAiPrompt('حلل لي وضع الديون الحالية وأبرز المدينين')">تحليل الديون</button>
           </div>
 
           <div id="bentoAiMsgs" class="bento-ai-msgs">
@@ -692,7 +692,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261203a", "earthlink.js?v=20261210a", "app.js?v=20261203a", "license.js?v=20261211onb", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
+  const files = ["ftth.js?v=20261211m3", "earthlink.js?v=20261211m3", "app.js?v=20261211m3", "license.js?v=20261211m3", "details.js?v=20261203a", "manager_theme.js?v=20261203a"];
   let idx = 0;
 
   function loadNext() {
@@ -743,7 +743,7 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261207c"></script>
-  <script src="./web_tools_parity.js?v=20261211std"></script>
+  <script src="./web_tools_parity.js?v=20261211m3"></script>
   <script src="./web_responsive.js?v=20261210r"></script>
   <script src="./web_applock.js?v=20261211lock"></script>
 </body>
