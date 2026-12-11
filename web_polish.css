@@ -1310,3 +1310,77 @@ html.haron-modal-open #haronBottomNav {
   border: 1px dashed #94A3B8 !important;
 }
 /* === HARON_FIX6_LIGHT_ONB_BTNS_END === */
+
+
+/* === HARON_PRO_SUITE_CSS_V1_START === */
+.hpro-radar-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-color: var(--m-red) !important;
+  background: var(--m-red-bg) !important;
+  margin-bottom: 10px;
+}
+.hpro-hub-card {
+  margin-bottom: 12px;
+}
+.hpro-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .hpro-hub-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.hpro-hub-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: right;
+  gap: 3px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease;
+}
+.hpro-hub-btn:active { transform: scale(0.97); }
+.hpro-hub-btn b { font-size: 13px; font-weight: 700; color: var(--m-text); }
+.hpro-hub-btn small { font-size: 10.5px; color: var(--m-muted); }
+.hpro-hub-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.hpro-hub-ico.sky { background: rgba(56, 189, 248, 0.13); color: var(--m-sky); }
+.hpro-hub-ico.green { background: rgba(34, 197, 94, 0.13); color: var(--m-green); }
+.hpro-hub-ico.amber { background: rgba(245, 158, 11, 0.15); color: var(--m-amber); }
+
+.hpro-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.hpro-tile-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 13px;
+  border-radius: 15px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  color: var(--m-text);
+  cursor: pointer;
+  text-align: right;
+}
+.hpro-tile-btn b { font-size: 13.5px; font-weight: 700; }
+.hpro-tile-btn small { font-size: 11px; color: var(--m-muted); }
+/* === HARON_PRO_SUITE_CSS_V1_END === */

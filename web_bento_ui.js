@@ -474,26 +474,35 @@
   };
 
   // === تبويب 2: الصفحات وتسجيل الدخول (مطابق 1:1 لـ buildPagesContentView في الأندرويد) ===
-  const HARON_ISP_PRESETS = [
+  const DEFAULT_ISP_PRESETS = [
     { id: "jazeera", name: "الجزيرة تيليكوم", host: "sas.jt.iq", url: "https://sas.jt.iq", type: "sas4", logo: "./logos/logo_jazeera.jpg", color: "#3B63DC", badge: "JT" },
     { id: "nbtel", name: "NBtel", host: "reseller.nbtel.iq", url: "https://reseller.nbtel.iq/api.php?action=login", type: "sas4", logo: "./logos/logo_nbtel.jpg", color: "#F26B21", badge: "NB" },
     { id: "alwatani", name: "الوطني من ايرثلنك", host: "admin.ftth.iq", url: "https://admin.ftth.iq", type: "ftth", logo: "./logos/logo_alwatani.jpg", color: "#14B8A6", badge: "الوطني" },
     { id: "earthlink", name: "إيرثلنك", host: "admin.earthlink.iq", url: "https://admin.earthlink.iq", type: "earthlink", logo: "./logos/logo_earthlink.jpg", color: "#0284C7", badge: "EL" },
+    { id: "otto", name: "Otto ISP", host: "sas.otto-isp.com", url: "https://sas.otto-isp.com", type: "sas4", logo: "", color: "#7C3AED", badge: "OT" },
   ];
+  function getActiveIspPresets() {
+    if (Array.isArray(window.HARON_DYNAMIC_ISPS) && window.HARON_DYNAMIC_ISPS.length) return window.HARON_DYNAMIC_ISPS;
+    return DEFAULT_ISP_PRESETS;
+  }
 
   function matchIspPreset(rawUrl, rawType) {
+    const list = getActiveIspPresets();
     const u = String(rawUrl || "").toLowerCase();
     const t = String(rawType || "").toLowerCase();
-    if (t === "ftth" || u.includes("ftth.iq")) return HARON_ISP_PRESETS[2];
-    if (t === "earthlink" || u.includes("earthlink.iq")) return HARON_ISP_PRESETS[3];
-    if (u.includes("jt.iq")) return HARON_ISP_PRESETS[0];
-    if (u.includes("nbtel.iq")) return HARON_ISP_PRESETS[1];
+    const byHost = list.find((p) => p.host && u.includes(String(p.host).toLowerCase()));
+    if (byHost) return byHost;
+    if (t === "ftth" || u.includes("ftth.iq")) return list.find((p) => p.type === "ftth") || null;
+    if (t === "earthlink" || u.includes("earthlink.iq")) return list.find((p) => p.type === "earthlink") || null;
     return null;
   }
 
   function buildLogoHtml(preset, sizePx = 44) {
     if (preset && preset.logo) {
       return `<div class="hpage-logo-box" style="width:${sizePx}px;height:${sizePx}px"><img src="${preset.logo}" alt="${preset.name}" loading="lazy"></div>`;
+    }
+    if (preset && preset.badge) {
+      return `<div class="hpage-logo-box" style="width:${sizePx}px;height:${sizePx}px;background:${preset.color || '#0284C7'};color:#fff;font-weight:800;font-size:${Math.round(sizePx * 0.34)}px;border:none">${preset.badge}</div>`;
     }
     return `<div class="hpage-logo-box hpage-logo-fallback" style="width:${sizePx}px;height:${sizePx}px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></div>`;
   }
@@ -555,7 +564,7 @@
         }).join("")}</div>`
       : `<div class="card" style="text-align:center;color:var(--m-muted);font-size:13px;padding:16px">اختر شركتك من البطاقات أدناه لتسجيل الدخول وحفظ صفحتك للتبديل السريع بلمسة واحدة.</div>`;
 
-    const presetsHtml = HARON_ISP_PRESETS.map((pr) => {
+    const presetsHtml = getActiveIspPresets().map((pr) => {
       const sel = curPreset && curPreset.id === pr.id ? " on" : "";
       return `<button type="button" class="bento-isp-card hpage-isp-tile${sel}" data-pisp="${pr.id}" onclick="window.__haronPagesPickPreset('${pr.id}', this)">
         ${buildLogoHtml(pr, 44)}
@@ -575,6 +584,8 @@
           </div>
         </div>
 
+        <div id="haronGlobalSearchMount"></div>
+        <div id="haronCloudVaultMount"></div>
         <!-- 1. بطاقة البوابة النشطة الحالية -->
         <div class="card hpages-active-hero">
           <div style="display:flex;align-items:center;gap:12px">
@@ -648,8 +659,9 @@
         </div>
       </div>`;
 
+    if (window.HaronProSuite && typeof window.HaronProSuite.mountPagesExtras === "function") window.HaronProSuite.mountPagesExtras();
     window.__haronPagesPickPreset = function (id, btnEl) {
-      const pr = HARON_ISP_PRESETS.find((x) => x.id === id);
+      const pr = getActiveIspPresets().find((x) => x.id === id);
       if (!pr) return;
       host.querySelectorAll(".hpage-isp-tile").forEach((b) => b.classList.remove("on"));
       if (btnEl) btnEl.classList.add("on");
