@@ -195,16 +195,16 @@ function renderSavedPagesUI() {
   const containers = [document.getElementById("savedPagesLoginBox"), document.getElementById("savedPagesSettingsBox")].filter(Boolean);
   containers.forEach(box => {
     if (!list.length) { box.innerHTML = ""; return; }
-    box.innerHTML = `<div style="font-size:12px;color:#94A3B8;margin:8px 0 6px">الصفحات المحفوظة (تبديل سريع):</div>` +
+    box.innerHTML = `<div style="font-size:12px;color:var(--m-muted);margin:8px 0 6px">الصفحات المحفوظة (تبديل سريع):</div>` +
       `<div style="display:flex;flex-wrap:wrap;gap:6px">` +
       list.map(p => {
         const isF = p.portalType === "ftth";
         const isE = p.portalType === "earthlink";
         const bCol = isF ? "#34D399" : "#38BDF8";
-        return `<div onclick="switchToSavedPage('${p.id.replace(/'/g, "\\'")}')" style="display:inline-flex;align-items:center;gap:6px;background:#0F172A;border:1px solid ${bCol}55;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer">
+        return `<div onclick="switchToSavedPage('${p.id.replace(/'/g, "\\'")}')" style="display:inline-flex;align-items:center;gap:6px;background:var(--m-card);border:1px solid ${bCol}55;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer">
           <span style="color:${bCol};font-weight:700">${isF ? "FTTH" : (isE ? "EARTHLINK" : "SAS4")}</span>
           <span style="color:#E2E8F0" dir="ltr">${escHtml(p.username)}</span>
-          <span style="color:#64748B;font-size:11px" dir="ltr">${escHtml(extractHostLabel(p.loginUrl))}</span>
+          <span style="color:var(--m-muted);font-size:11px" dir="ltr">${escHtml(extractHostLabel(p.loginUrl))}</span>
           <span onclick="removeSavedPage('${p.id.replace(/'/g, "\\'")}', event)" style="color:#F87171;padding:0 3px;font-weight:800">×</span>
         </div>`;
       }).join("") + `</div>`;
@@ -1497,7 +1497,7 @@ async function renderFtthDeviceTab(forceReload = false) {
       <div class="bento-card">
         <div class="bento-lbl">حالة الجلسة</div>
         <div class="bento-val" style="color:${sess.isOnline ? "#4ADE80" : "#F87171"};font-size:15px">${sess.isOnline ? "● متصل الآن" : "● غير متصل"}</div>
-        <div style="font-size:10.5px;color:#64748B;margin-top:3px" dir="ltr">${sess.isOnline && sess.startedAt !== "—" ? "بدأت: " + escHtml(sess.startedAt) : "لا توجد جلسة نشطة"}</div>
+        <div style="font-size:10.5px;color:var(--m-muted);margin-top:3px" dir="ltr">${sess.isOnline && sess.startedAt !== "—" ? "بدأت: " + escHtml(sess.startedAt) : "لا توجد جلسة نشطة"}</div>
       </div>
       <div class="bento-card">
         <div class="bento-lbl">مدة الاتصال</div>
@@ -2267,7 +2267,7 @@ async function ftthSubmitPurchase() {
         tabBox.style.display = "block";
         tabBox.innerHTML = `
           <div class="box" style="border-color:#38BDF888;text-align:center">
-            <div style="font-size:12.5px;color:#E2E8F0;margin-bottom:8px">${w ? "تم فتح صفحة بوابة تبادل في نافذة جديدة" : "اضغط الزر أدناه لفتح صفحة الدفع بالبطاقة عبر تبادل"}</div>
+            <div style="font-size:12.5px;color:var(--m-text);margin-bottom:8px">${w ? "تم فتح صفحة بوابة تبادل في نافذة جديدة" : "اضغط الزر أدناه لفتح صفحة الدفع بالبطاقة عبر تبادل"}</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <a class="btn btn-sm" style="background:#0284C7;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center" href="${escHtml(payUrl)}" target="_blank" rel="noopener">💳 فتح بوابة تبادل</a>
               <button type="button" class="btn btn-sm btn-green" onclick="ftthFinalizePurchaseUi('${escHtml(orderNum)}','${escHtml(reqId)}')">✓ أتممت الدفع</button>
@@ -2677,7 +2677,7 @@ async function openFtthTasksModal() {
         <span class="st-badge ${isDone ? "st-on" : "st-act"}">${escHtml(stName)}</span>
       </div>
       <div class="meta" style="margin-top:4px">${escHtml(title)} • ${escHtml(zone)}</div>
-      <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(t.createdAt)}</div>
+      <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(t.createdAt)}</div>
     </div>`;
   }).join("");
 }
@@ -2821,7 +2821,7 @@ async function openFtthTicketsModal() {
     </div>
     <div class="meta" style="margin-top:4px">${escHtml((o.customer && o.customer.displayValue) || "—")} • ${escHtml((o.zone && o.zone.displayValue) || "—")}</div>
     ${o.summary ? `<div style="font-size:12px;color:#CBD5E1;margin-top:4px">${escHtml(o.summary)}</div>` : ""}
-    <div style="font-size:11px;color:#64748B;margin-top:4px" dir="ltr">${escHtml(o.displayId || "")} • ${normalizeIsoDate(o.createdAt)}</div>
+    <div style="font-size:11px;color:var(--m-muted);margin-top:4px" dir="ltr">${escHtml(o.displayId || "")} • ${normalizeIsoDate(o.createdAt)}</div>
   </div>`).join("");
 }
 
@@ -2845,7 +2845,7 @@ async function openFtthRequestsModal() {
       <span class="st-badge st-act">${escHtml((o.status && o.status.displayValue) || "—")}</span>
     </div>
     <div class="meta" style="margin-top:4px">${escHtml((o.customer && o.customer.displayValue) || (o.partner && o.partner.displayValue) || "—")} • ${escHtml((o.zone && o.zone.displayValue) || "—")}</div>
-    <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.createdAt)}</div>
+    <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.createdAt)}</div>
   </div>`).join("") : `<div class="box" style="text-align:center;color:#94A3B8">لا توجد طلبات حديثة.</div>`;
   body.innerHTML = sumHtml + listHtml;
 }
@@ -2902,7 +2902,7 @@ async function openFtthWalletModal() {
         <b dir="ltr" style="color:${amt >= 0 ? "#4ADE80" : "#F87171"}">${fmtIqdNum(amt)}</b>
       </div>
       <div class="meta" style="margin-top:4px">${escHtml(sub.displayValue || o.type || "—")} • ${escHtml(o.paymentMode || "Card")} • المتبقي: <b dir="ltr" style="color:#E2E8F0">${fmtIqdNum(rem)}</b></div>
-      <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)}${escHtml(subDates)}</div>
+      <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.occuredAt)}${escHtml(subDates)}</div>
     </div>`;
   }).join("") : (errNote || `<div class="box" style="text-align:center;color:#94A3B8">لا توجد حركات مالية مسجّلة في المحفظة الرئيسية.</div>`);
 
@@ -2985,7 +2985,7 @@ async function ftthOpenHistory() {
         <b dir="ltr" style="color:#4ADE80;white-space:nowrap">${fmtIqdNum(amt)}</b>
       </div>
       <div class="meta" style="margin-top:6px">${escHtml(sub.displayValue || "—")} • ${escHtml(pmAr)}</div>
-      <div style="font-size:11px;color:#64748B;margin-top:4px" dir="ltr">${normalizeIsoDate(o.occuredAt)} → ${normalizeIsoDate(sub.endsAt)}</div>
+      <div style="font-size:11px;color:var(--m-muted);margin-top:4px" dir="ltr">${normalizeIsoDate(o.occuredAt)} → ${normalizeIsoDate(sub.endsAt)}</div>
     </div>`;
   }).join("");
 }
@@ -3010,13 +3010,13 @@ async function openFtthNotifModal() {
   const nHtml = notifs.length ? notifs.map(o => `<div class="box" style="border-color:${o.isRead ? "#1E293B" : "#38BDF866"}">
     <b>${escHtml((o.self && o.self.displayValue) || "إشعار")}</b>
     <div class="meta" style="margin-top:4px">${escHtml((o.description || "").replace(/<[^>]+>/g, " "))}</div>
-    <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.createdAt)}</div>
+    <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.createdAt)}</div>
   </div>`).join("") : `<div class="meta">لا توجد إشعارات.</div>`;
 
   const aHtml = anns.length ? anns.map(o => `<div class="box" style="border-color:#F59E0B55">
     <b style="color:#FBBF24">📢 ${escHtml(o.title || "إعلان")}</b>
     <div class="meta" style="margin-top:4px">${escHtml((o.body || "").replace(/<[^>]+>/g, " "))}</div>
-    <div style="font-size:11px;color:#64748B;margin-top:3px" dir="ltr">${normalizeIsoDate(o.publishedAt)}</div>
+    <div style="font-size:11px;color:var(--m-muted);margin-top:3px" dir="ltr">${normalizeIsoDate(o.publishedAt)}</div>
   </div>`).join("") : `<div class="meta">لا توجد إعلانات.</div>`;
 
   document.getElementById("ftthModalBody").innerHTML = `

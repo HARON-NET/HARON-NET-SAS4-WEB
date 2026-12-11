@@ -473,7 +473,7 @@
     if (typeof openSettingsModal === "function") openSettingsModal();
   };
 
-  // === تبويب 2: الصفحات المحفوظة والتبديل السريع ===
+  // === تبويب 2: الصفحات (مطابق 1:1 لشاشة الصفحات في تطبيق الأندرويد) ===
   function renderEmbeddedPagesTab() {
     const host = document.getElementById("bentoPagesHost");
     if (!host) return;
@@ -481,7 +481,7 @@
     const curUser = localStorage.getItem("sas4_user") || "—";
     const curType = localStorage.getItem("sas4_portal_type") || "sas4";
     const curUrl = localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "—";
-    const typeLbl = curType === "ftth" ? "FTTH الوطني" : (curType === "earthlink" ? "إيرثلنك" : "SAS4");
+    const typeLbl = curType === "ftth" ? "الوطني FTTH" : (curType === "earthlink" ? "إيرثلنك" : "SAS4");
 
     let pages = [];
     try {
@@ -491,49 +491,95 @@
     } catch (_) {}
 
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const ICO_HIST = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
+    const ICO_GIFT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>';
+    const ICO_CHAT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
+    const ICO_OUT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
 
     const listHtml = pages.length
-      ? pages.map((p, idx) => {
+      ? `<div class="hpages-saved-grid">${pages.map((p, idx) => {
           const isCur = String(p.user || "").toLowerCase() === curUser.toLowerCase() && (p.type || "sas4") === curType;
-          const badgeCol = p.type === "ftth" ? "#34D399" : (p.type === "earthlink" ? "#FBBF24" : "#38BDF8");
+          const badgeCol = p.type === "ftth" ? "var(--m-green)" : (p.type === "earthlink" ? "var(--m-amber)" : "var(--m-sky)");
           const badgeTxt = p.type === "ftth" ? "FTTH" : (p.type === "earthlink" ? "Earthlink" : "SAS4");
-          return `<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:${isCur ? badgeCol : "var(--m-border)"} !important;margin-bottom:8px">
+          return `<div class="card hpage-item-card${isCur ? " is-current" : ""}">
             <div style="min-width:0;flex:1">
-              <div style="display:flex;align-items:center;gap:6px">
-                <b style="font-size:14px">${esc(p.user || p.name || "صفحة")}</b>
-                <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(56,189,248,.12);color:${badgeCol}">${badgeTxt}</span>
-                ${isCur ? '<span style="font-size:10.5px;color:#4ADE80;font-weight:800">● الحالية</span>' : ""}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <b style="font-size:14.5px;color:var(--m-text)">${esc(p.user || p.name || "صفحة")}</b>
+                <span class="hpage-type-pill" style="color:${badgeCol}">${badgeTxt}</span>
+                ${isCur ? '<span style="font-size:11px;color:var(--m-green);font-weight:700">● الحالية</span>' : ""}
               </div>
-              <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(p.loginUrl || p.apiBase || "")}</div>
+              <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(p.loginUrl || p.apiBase || "")}</div>
             </div>
-            <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):(typeof openPagesSwitcherModal==='function'?openPagesSwitcherModal():openSettingsModal())">${isCur ? "تحديث" : "دخول"}</button>
+            <button type="button" class="btn btn-sm${isCur ? " btn-ghost" : ""}" style="width:auto;padding:8px 14px;flex-shrink:0" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):(typeof openPagesSwitcherModal==='function'?openPagesSwitcherModal():openSettingsModal())">${isCur ? "تحديث" : "دخول"}</button>
           </div>`;
-        }).join("")
-      : `<div class="box" style="text-align:center;color:var(--m-muted);font-size:13px">الصفحة الحالية محفوظة تلقائياً — اضغط زر «إدارة / إضافة صفحة» لإضافة حسابات SAS4 أو FTTH أو إيرثلنك.</div>`;
+        }).join("")}</div>`
+      : `<div class="card" style="text-align:center;color:var(--m-muted);font-size:13px;padding:18px">الصفحة الحالية محفوظة تلقائياً — اختر إحدى الشركات أدناه أو اضغط «إضافة صفحة» لإضافة حسابات أخرى.</div>`;
+
+    window.__haronQuickAddPreset = function (isp, name, url, type) {
+      if (typeof window.openPagesSwitcherModal === "function") {
+        window.openPagesSwitcherModal();
+      } else if (typeof window.openSettingsModal === "function") {
+        window.openSettingsModal();
+        setTimeout(() => {
+          const det = document.getElementById("haronSetConnDetails");
+          if (det) det.open = true;
+          const u = document.getElementById("setLoginUrl");
+          if (u) u.value = url;
+          localStorage.setItem("web_company_name", name);
+          if (typeof selectPortalPreset === "function") selectPortalPreset(type);
+        }, 120);
+      }
+    };
 
     host.innerHTML = `
-      <div class="box" style="border-color:rgba(56,189,248,.4) !important">
-        <div style="font-size:12px;color:var(--m-muted)">البوابة النشطة حالياً</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-          <b style="font-size:16px;color:var(--m-sky)">${esc(typeLbl)} · ${esc(curUser)}</b>
-          <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 12px" onclick="refreshAll()">↻ تحديث</button>
+      <div class="hpages-wrap">
+        <div class="card hpages-active-hero">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <div style="min-width:0">
+              <div style="font-size:12px;color:var(--m-muted);font-weight:500">البوابة النشطة حالياً</div>
+              <div style="font-size:16.5px;font-weight:700;color:var(--m-sky);margin-top:3px">${esc(typeLbl)} · ${esc(curUser)}</div>
+              <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;word-break:break-all" dir="ltr">${esc(curUrl)}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:8px 14px;flex-shrink:0" onclick="refreshAll()">↻ تحديث</button>
+          </div>
         </div>
-        <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;word-break:break-all" dir="ltr">${esc(curUrl)}</div>
-      </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 2px 8px">
-        <b style="font-size:14px">🌐 الصفحات والحسابات المحفوظة</b>
-        <button type="button" class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="if(typeof openPagesSwitcherModal==='function')openPagesSwitcherModal();else openSettingsModal()">+ إدارة / إضافة صفحة</button>
-      </div>
-      ${listHtml}
+        <div class="hpages-sec-hd">
+          <b>الصفحات المحفوظة (${pages.length})</b>
+          <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="if(typeof openPagesSwitcherModal==='function')openPagesSwitcherModal();else openSettingsModal()">＋ إضافة صفحة</button>
+        </div>
+        ${listHtml}
 
-      <div class="box" style="margin-top:10px">
-        <b style="font-size:13.5px;display:block;margin-bottom:8px">إجراءات سريعة</b>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <button type="button" class="btn btn-sm btn-ghost" onclick="openHistory()">📜 السجل المالي</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="openWebReferralModal()">🎁 المكافآت (+30 يوم)</button>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="__bentoOpenSupport()">💬 الدعم الفني</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="color:#FCA5A5" onclick="__bentoLogout()">🚪 تسجيل الخروج</button>
+        <div class="hpages-sec-hd" style="margin-top:14px">
+          <b>الشركات والبوابات المعتمدة</b>
+        </div>
+        <div class="bento-isp-grid hpages-isp-grid">
+          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('jazeera','الجزيرة تيليكوم','https://sas.jt.iq','sas4')">
+            <span class="bento-isp-badge" style="background:#1E3A8A">JT</span>
+            <span class="bento-isp-info"><b>الجزيرة تيليكوم</b><small dir="ltr">sas.jt.iq</small></span>
+          </button>
+          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('nbtel','NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4')">
+            <span class="bento-isp-badge" style="background:#EA580C">NB</span>
+            <span class="bento-isp-info"><b>NBtel</b><small dir="ltr">reseller.nbtel.iq</small></span>
+          </button>
+          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('alwatani','الوطني من ايرثلنك','https://admin.ftth.iq','ftth')">
+            <span class="bento-isp-badge" style="background:#1D4ED8;font-size:10px">الوطني</span>
+            <span class="bento-isp-info"><b>الوطني FTTH</b><small dir="ltr">admin.ftth.iq</small></span>
+          </button>
+          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('earthlink','إيرثلنك','https://admin.earthlink.iq','earthlink')">
+            <span class="bento-isp-badge" style="background:#0284C7">EL</span>
+            <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
+          </button>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <b style="font-size:13.5px;display:block;margin-bottom:10px;color:var(--m-text)">إجراءات سريعة</b>
+          <div class="hpages-actions-grid">
+            <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="openHistory()">${ICO_HIST}<span>السجل المالي</span></button>
+            <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="openWebReferralModal()">${ICO_GIFT}<span>المكافآت (+30 يوم)</span></button>
+            <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="__bentoOpenSupport()">${ICO_CHAT}<span>الدعم الفني</span></button>
+            <button type="button" class="btn btn-sm btn-ghost hset-act-btn" style="color:var(--m-red)" onclick="__bentoLogout()">${ICO_OUT}<span>تسجيل الخروج</span></button>
+          </div>
         </div>
       </div>`;
   }
@@ -553,7 +599,7 @@
     const inp = document.getElementById("bentoAiKeyInput");
     const k = getWebAiKey();
     if (st) {
-      st.textContent = k ? "✓ مفتاح AI Studio مفعّل وجاهز" : "⚠ أضف مفتاح Google AI Studio لتشغيل المساعد";
+      st.textContent = k ? "مفتاح AI Studio مفعّل وجاهز" : "أضف مفتاح Google AI Studio لتشغيل المساعد";
       st.style.color = k ? "#4ADE80" : "#FBBF24";
     }
     if (inp && !inp.value && k) inp.value = k;
@@ -570,15 +616,15 @@
       m.innerHTML = `
         <div class="card" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <b style="font-size:15.5px">🔑 دليل الحصول على مفتاح Google AI Studio</b>
+            <b style="font-size:15.5px">دليل الحصول على مفتاح Google AI Studio</b>
             <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 11px" onclick="document.getElementById('webAiGuideModal').style.display='none'">إغلاق</button>
           </div>
           <div class="box" style="border-color:#38BDF8 !important">
-            <b style="color:#38BDF8;font-size:13px">🌐 الرابط الرسمي المباشر (مجاني)</b>
+            <b style="color:#38BDF8;font-size:13px">الرابط الرسمي المباشر (مجاني)</b>
             <div style="font-size:11.5px;color:var(--m-muted);margin:5px 0 9px;word-break:break-all" dir="ltr">https://aistudio.google.com/app/apikey</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <a class="btn btn-sm" style="background:#38BDF8;color:#04131D;text-decoration:none;text-align:center" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">🌐 فتح صفحة المفاتيح</a>
-              <button type="button" class="btn btn-sm btn-ghost" onclick="navigator.clipboard?.writeText('https://aistudio.google.com/app/apikey');this.textContent='✓ تم النسخ'">📋 نسخ الرابط</button>
+              <a class="btn btn-sm" style="background:#38BDF8;color:#04131D;text-decoration:none;text-align:center" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">فتح صفحة المفاتيح</a>
+              <button type="button" class="btn btn-sm btn-ghost" onclick="navigator.clipboard?.writeText('https://aistudio.google.com/app/apikey');this.textContent='✓ تم النسخ'">نسخ الرابط</button>
             </div>
           </div>
           <div class="box"><b style="font-size:13px">الخطوة 1 · تسجيل الدخول</b><div style="font-size:12px;color:var(--m-muted);margin-top:4px">افتح الرابط أعلاه وسجّل الدخول بحساب Google (Gmail) ووافق على شروط الخدمة ثم اختر <b>Get API key</b>.</div></div>

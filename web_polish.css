@@ -685,3 +685,132 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   background: transparent !important;
   border: 1px solid var(--m-border) !important;
 }
+
+
+/* === HARON_WEB_PARITY_FIX_V2_START === */
+/* منع نزيف التبويبات المتجاورة والرمش عند التبديل */
+#bentoTabViewport {
+  overflow: hidden !important;
+  position: relative;
+}
+.bento-tab-pane.is-collapsed {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+.bento-tab-pane.is-active {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* شبكة تبويب الصفحات الموحدة (تمنع التبعثر على الشاشات العريضة) */
+#bentoPagesHost {
+  display: block !important;
+}
+.hpages-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hpages-sec-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+  font-size: 14px;
+  color: var(--m-text);
+}
+.hpages-saved-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.hpage-item-card {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 0 !important;
+  padding: 13px 14px !important;
+}
+.hpage-item-card.is-current {
+  border-color: var(--m-sky) !important;
+}
+.hpage-type-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+}
+.hpages-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .hpages-saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hpages-actions-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* أزرار الإعدادات والإجراءات بأيقونات SVG نظيفة ومحاذاة مريحة */
+.hset-act-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.mgr-theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.mgr-theme-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  border-radius: 12px !important;
+  border: 1px solid var(--m-border) !important;
+  background: var(--m-field) !important;
+  color: var(--m-text-sub) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.mgr-theme-btn.on {
+  background: var(--m-sky) !important;
+  border-color: var(--m-sky) !important;
+  color: var(--m-on-btn) !important;
+}
+.hset-conn-details summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--m-text);
+  padding: 6px 2px;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hset-conn-details summary::after {
+  content: "▾";
+  color: var(--m-muted);
+  font-size: 14px;
+}
+.hset-conn-details[open] summary::after {
+  content: "▴";
+}
+/* === HARON_WEB_PARITY_FIX_V2_END === */
