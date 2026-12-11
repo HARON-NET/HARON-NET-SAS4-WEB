@@ -1820,3 +1820,132 @@
   setTimeout(hookOpenLicenseModal, 200);
 })();
 // === HARON_ONBOARDING_STEP_CTRL_END ===
+
+
+// === HARON_WEB_SAS_REPORT_START ===
+(function () {
+  const WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
+  let _repBusy = false;
+
+  async function resolveAuth() {
+    const ls = window.localStorage;
+    let token = (ls.getItem("lic_cloud_token") || ls.getItem("cloud_token") || "").trim();
+    let phone = (ls.getItem("lic_cloud_phone") || ls.getItem("cloud_phone") || "").trim();
+    let key = (ls.getItem("lic_cloud_key") || ls.getItem("cloud_key") || "").trim();
+    let deviceId = (ls.getItem("lic_device_id") || ls.getItem("sas4_device_id") || "").trim();
+    try {
+      if (window.Sas4License) {
+        if (typeof window.Sas4License.getSavedCloudInfo === "function") {
+          const ci = await window.Sas4License.getSavedCloudInfo();
+          if (ci) {
+            if (!phone && ci.phone) phone = String(ci.phone).trim();
+            if (!key && ci.key) key = String(ci.key).trim();
+          }
+        }
+        if (typeof window.Sas4License.getStatus === "function") {
+          const st = await Promise.resolve(window.Sas4License.getStatus());
+          if (st) {
+            if (!phone && st.phone) phone = String(st.phone).trim();
+            if (!deviceId && st.device) deviceId = String(st.device).trim();
+          }
+        }
+        if (!deviceId && typeof window.Sas4License.deviceCode === "function") {
+          deviceId = String(await window.Sas4License.deviceCode() || "").trim();
+        }
+      }
+    } catch (_) {}
+    return { token, phone, key, deviceId };
+  }
+
+  function collectSafePortals() {
+    const ls = window.localStorage;
+    const mode = (ls.getItem("sas4_portal_type") || "sas4").toLowerCase();
+    const curUrl = mode === "ftth"
+      ? (ls.getItem("ftth_api_base") || "https://admin.ftth.iq")
+      : (mode === "earthlink" ? "https://admin.earthlink.iq" : (ls.getItem("sas4_api_base") || ls.getItem("sas4_login_url") || ""));
+    const curUser = (ls.getItem("sas4_user") || "").trim();
+    const curComp = (ls.getItem("web_company_name") || (mode === "ftth" ? "الوطني من ايرثلنك" : (mode === "earthlink" ? "إيرثلنك" : ""))).trim();
+
+    const list = [];
+    if (curUrl && curUser) {
+      list.push({ url: curUrl, company: curComp, username: curUser });
+    }
+    try {
+      const saved = JSON.parse(ls.getItem("sas4_saved_pages") || "[]");
+      if (Array.isArray(saved)) {
+        for (const p of saved) {
+          const u = String(p.url || p.loginUrl || p.apiBase || "").trim();
+          if (u) {
+            list.push({
+              url: u,
+              company: String(p.company || p.name || p.label || "").trim(),
+              username: String(p.user || p.username || "").trim()
+            });
+          }
+        }
+      }
+    } catch (_) {}
+    return list;
+  }
+
+  async function reportWebPortalsSafe(force = false) {
+    if (_repBusy) return;
+    const portals = collectSafePortals();
+    if (!portals.length) return;
+    const auth = await resolveAuth();
+    if (!auth.token && !auth.phone) return;
+
+    const sig = auth.phone + "|" + portals.map((p) => `${p.url}|${p.company}|${p.username}`).join(";");
+    try {
+      if (!force && sessionStorage.getItem("haron_web_sas_rep_sig") === sig) return;
+    } catch (_) {}
+
+    _repBusy = true;
+    try {
+      const r = await fetch(WORKER + "/api/sas/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          token: auth.token,
+          phone: auth.phone,
+          key: auth.key,
+          deviceId: auth.deviceId,
+          portals
+        })
+      });
+      const resp = await r.json().catch(() => ({}));
+      if (resp && resp.ok) {
+        try { sessionStorage.setItem("haron_web_sas_rep_sig", sig); } catch (_) {}
+      }
+    } catch (_) {
+    } finally {
+      _repBusy = false;
+    }
+  }
+
+  window.haronReportWebPortalsSafe = reportWebPortalsSafe;
+
+  function hookReport() {
+    ["doLogin", "loadSubs", "elLoadSubs", "ftthLoadSubs"].forEach((fn) => {
+      if (typeof window[fn] === "function" && !window[fn].__sasRepWrapped) {
+        const orig = window[fn];
+        const wrapped = function (...args) {
+          const out = orig.apply(this, args);
+          if (out && typeof out.then === "function") {
+            return out.then((res) => { setTimeout(() => reportWebPortalsSafe(false), 700); return res; });
+          }
+          setTimeout(() => reportWebPortalsSafe(false), 700);
+          return out;
+        };
+        wrapped.__sasRepWrapped = true;
+        window[fn] = wrapped;
+      }
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    hookReport();
+    setTimeout(() => { hookReport(); reportWebPortalsSafe(false); }, 1800);
+  });
+})();
+// === HARON_WEB_SAS_REPORT_END ===
