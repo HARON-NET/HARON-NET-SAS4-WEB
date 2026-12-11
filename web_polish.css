@@ -426,3 +426,93 @@ html.haron-lock-curtain body > *:not(#haronWebAppLockOverlay) {
   gap: 6px;
 }
 /* === HARON_WEB_APPLOCK_CSS_END === */
+
+
+/* === HARON_UX_STANDARD_V1_START === */
+/* معايير الاحترافية للويب: WCAG Focus + Tabular Nums + 44px Touch Targets + Offline Banner + Reduced Motion */
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--m-sky, #38BDF8) !important;
+  outline-offset: 2px !important;
+}
+.bento-hero-val, .bento-stat-num, .debt-amt, #licDevCode, .haron-lock-key, .sub-meta {
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .btn, .bento-circle-btn, .sort-pill {
+    min-height: 44px;
+  }
+  .bento-circle-btn {
+    min-width: 44px;
+  }
+}
+.haron-offline-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 99980;
+  background: #991B1B;
+  color: #FEF2F2;
+  padding: 10px 14px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.haron-offline-bar.show {
+  display: flex;
+}
+.haron-offline-bar.online-ok {
+  background: #14532D;
+  color: #DCFCE7;
+}
+.haron-offline-retry {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.haron-skel {
+  background: linear-gradient(90deg, rgba(148,163,184,0.10) 25%, rgba(148,163,184,0.22) 50%, rgba(148,163,184,0.10) 75%);
+  background-size: 200% 100%;
+  animation: haronSkelAnim 1.3s ease-in-out infinite;
+  border-radius: 10px;
+}
+@keyframes haronSkelAnim {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.haron-legal-mini {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--m-divider);
+  font-size: 12px;
+}
+.haron-legal-mini a {
+  color: var(--m-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.haron-legal-mini a:hover {
+  color: var(--m-sky);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* === HARON_UX_STANDARD_V1_END === */

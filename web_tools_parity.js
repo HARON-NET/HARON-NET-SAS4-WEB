@@ -1949,3 +1949,78 @@
   });
 })();
 // === HARON_WEB_SAS_REPORT_END ===
+
+
+// === HARON_OFFLINE_UX_V1_START ===
+(function () {
+  function ensureOfflineBar() {
+    let bar = document.getElementById("haronOfflineBar");
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = "haronOfflineBar";
+    bar.className = "haron-offline-bar";
+    bar.setAttribute("role", "status");
+    bar.setAttribute("aria-live", "polite");
+    bar.innerHTML =
+      '<span id="haronOfflineTxt">لا يوجد اتصال بالإنترنت — البيانات المعروضة من آخر تحديث</span>' +
+      '<button type="button" id="haronOfflineRetry" class="haron-offline-retry">إعادة المحاولة</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#haronOfflineRetry").addEventListener("click", () => {
+      if (navigator.onLine) {
+        updateNetState(true);
+        if (typeof window.refreshAll === "function") window.refreshAll();
+      } else {
+        bar.querySelector("#haronOfflineTxt").textContent = "ما زال الاتصال منقطعاً — تحقق من الشبكة ثم حاول مجدداً";
+      }
+    });
+    return bar;
+  }
+
+  let _wasOffline = false;
+  function updateNetState(forceOnlineToast = false) {
+    const bar = ensureOfflineBar();
+    const txt = bar.querySelector("#haronOfflineTxt");
+    const btn = bar.querySelector("#haronOfflineRetry");
+    if (!navigator.onLine) {
+      _wasOffline = true;
+      bar.classList.remove("online-ok");
+      bar.classList.add("show");
+      txt.textContent = "لا يوجد اتصال بالإنترنت — تحقق من الشبكة للمتابعة";
+      btn.style.display = "inline-block";
+    } else if (_wasOffline || forceOnlineToast) {
+      _wasOffline = false;
+      bar.classList.add("show", "online-ok");
+      txt.textContent = "تمت استعادة الاتصال بالإنترنت ✓";
+      btn.style.display = "none";
+      clearTimeout(bar._t);
+      bar._t = setTimeout(() => bar.classList.remove("show", "online-ok"), 2400);
+    } else {
+      bar.classList.remove("show", "online-ok");
+    }
+  }
+
+  function injectSettingsLegalLinks() {
+    if (document.getElementById("haronSettingsLegalLinks")) return;
+    const logoutBtn = Array.from(document.querySelectorAll("button")).find((b) => /تسجيل الخروج/.test(b.textContent || ""));
+    if (!logoutBtn || !logoutBtn.parentElement) return;
+    const div = document.createElement("div");
+    div.id = "haronSettingsLegalLinks";
+    div.className = "haron-legal-mini";
+    div.innerHTML =
+      '<a href="https://haron-net.github.io/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>' +
+      '<span>·</span>' +
+      '<a href="https://haron-net.github.io/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>' +
+      '<span>·</span>' +
+      '<a href="https://haron-net.github.io/" target="_blank" rel="noopener">الموقع الرسمي</a>';
+    logoutBtn.parentElement.appendChild(div);
+  }
+
+  window.addEventListener("offline", () => updateNetState(false));
+  window.addEventListener("online", () => updateNetState(true));
+  window.addEventListener("DOMContentLoaded", () => {
+    if (!navigator.onLine) updateNetState(false);
+    injectSettingsLegalLinks();
+    setTimeout(injectSettingsLegalLinks, 700);
+  });
+})();
+// === HARON_OFFLINE_UX_V1_END ===
