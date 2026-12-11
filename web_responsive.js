@@ -1,5 +1,7 @@
 // HARON NET PRO WEB — Smart Multi-Screen Controller (iPad · Windows · macOS)
 (function () {
+  if (window.__haronRespBooted) return;
+  window.__haronRespBooted = true;
   function detectViewportClass() {
     const w = window.innerWidth || document.documentElement.clientWidth || 390;
     if (w >= 1600) return "wide";
@@ -56,7 +58,7 @@
     const brand = document.createElement("div");
     brand.className = "haron-desk-brand";
     brand.innerHTML = `
-      <div class="haron-desk-logo">H</div>
+      <div class="haron-desk-logo" style="padding:0;overflow:hidden;background:transparent"><img src="./haron_sas4_pwa_icon_1024.png" alt="HARON NET PRO" style="width:100%;height:100%;object-fit:cover;display:block"></div>
       <div style="min-width:0">
         <div class="haron-desk-title">HARON NET PRO</div>
         <div id="haronDeskPortalSub" class="haron-desk-sub">بوابة SAS4 · سطح المكتب</div>
@@ -188,20 +190,16 @@
   }
 
   let resizeTimer = null;
+  let lastInnerW = window.innerWidth || 0;
   function onViewportResize() {
+    const curW = window.innerWidth || 0;
+    if (Math.abs(curW - lastInnerW) < 4) return;
+    lastInnerW = curW;
     syncViewportAndPortal();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       syncViewportAndPortal();
-      // إعادة تموضع كبسولة التنقل العائمة عند تدوير الآيباد أو تغيير حجم النافذة
-      if (window.innerWidth < 1080) {
-        const activeBtn = document.querySelector("#haronBottomNav .haron-nav-item.on");
-        const tabIdx = activeBtn ? Number(activeBtn.getAttribute("data-tab") || "0") : 0;
-        if (typeof window.switchWebTab === "function") {
-          try { window.switchWebTab(tabIdx, true); } catch (_) {}
-        }
-      }
-    }, 120);
+    }, 150);
   }
 
   function boot() {
@@ -217,9 +215,8 @@
   window.addEventListener("orientationchange", onViewportResize);
   window.addEventListener("DOMContentLoaded", () => {
     boot();
-    setTimeout(boot, 350);
-    setTimeout(syncViewportAndPortal, 1000);
-  });
+    setTimeout(syncViewportAndPortal, 600);
+  }, { once: true });
   if (document.readyState !== "loading") {
     boot();
   }

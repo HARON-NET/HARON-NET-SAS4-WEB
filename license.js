@@ -1262,6 +1262,34 @@ async function openSettingsModal() {
   currentLicStatus = st;
   const sumEl = document.getElementById("setLicSummary");
   if (sumEl) sumEl.textContent = st.summary;
+  try {
+    const sum = String(st.summary || "");
+    const badgeEl = document.getElementById("setLicBadge");
+    const ownerEl = document.getElementById("setLicOwner");
+    const daysEl = document.getElementById("setLicDays");
+    const untilEl = document.getElementById("setLicUntil");
+    const daysM = sum.match(/متبقي\s*(\d+)/);
+    const dateM = sum.match(/(\d{4}-\d{2}-\d{2})/);
+    const nameM = sum.match(/باسم\s+([^·]+?)(?:\s+حتى|$)/);
+    const devM = sum.match(/الأجهزة\s+(\d+\/\d+)/);
+    const isOk = Boolean(st.ok || st.allowed || (daysM && Number(daysM[1]) >= 0));
+    const isTrial = /تجريبي|تجربة/.test(sum);
+    if (badgeEl) {
+      badgeEl.textContent = !isOk ? "● غير مفعّل" : (isTrial ? "● تجربة مجانية" : "● اشتراك فعّال");
+      badgeEl.className = "hset-lic-badge " + (!isOk ? "bad" : (isTrial ? "trial" : "ok"));
+    }
+    if (ownerEl) {
+      const own = (nameM ? nameM[1].trim() : "") || (st.name || "HARON NET PRO");
+      ownerEl.textContent = devM ? `${own} · ${devM[1]} أجهزة` : own;
+    }
+    if (daysEl) {
+      daysEl.textContent = daysM ? `${daysM[1]} يوم متبقي` : (isOk ? "فعّال" : "غير مفعّل");
+      daysEl.style.color = isOk ? "var(--m-green)" : "var(--m-red)";
+    }
+    if (untilEl) {
+      untilEl.textContent = dateM ? `حتى ${dateM[1]}` : "";
+    }
+  } catch (_) {}
   const setL = document.getElementById("setLoginUrl");
   const setP = document.getElementById("setProxyUrl");
   const setU = document.getElementById("setUser");
@@ -1271,8 +1299,10 @@ async function openSettingsModal() {
   if (setU) setU.value = gs("sas4_user", "");
   if (setPw) setPw.value = gs("sas4_pass", "");
   if (typeof renderSavedPagesUI === "function") renderSavedPagesUI();
+  if (window.HaronWebAppLock && typeof window.HaronWebAppLock.mountCard === "function") window.HaronWebAppLock.mountCard();
   const sm = document.getElementById("settingsModal");
   if (sm) sm.style.display = "flex";
+  if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") window.HaronWebNav.syncScrollLock();
 }
 
 function saveSettingsAndConnect() {

@@ -473,7 +473,31 @@
     if (typeof openSettingsModal === "function") openSettingsModal();
   };
 
-  // === تبويب 2: الصفحات (مطابق 1:1 لشاشة الصفحات في تطبيق الأندرويد) ===
+  // === تبويب 2: الصفحات وتسجيل الدخول (مطابق 1:1 لـ buildPagesContentView في الأندرويد) ===
+  const HARON_ISP_PRESETS = [
+    { id: "jazeera", name: "الجزيرة تيليكوم", host: "sas.jt.iq", url: "https://sas.jt.iq", type: "sas4", logo: "./logos/logo_jazeera.jpg", color: "#3B63DC", badge: "JT" },
+    { id: "nbtel", name: "NBtel", host: "reseller.nbtel.iq", url: "https://reseller.nbtel.iq/api.php?action=login", type: "sas4", logo: "./logos/logo_nbtel.jpg", color: "#F26B21", badge: "NB" },
+    { id: "alwatani", name: "الوطني من ايرثلنك", host: "admin.ftth.iq", url: "https://admin.ftth.iq", type: "ftth", logo: "./logos/logo_alwatani.jpg", color: "#14B8A6", badge: "الوطني" },
+    { id: "earthlink", name: "إيرثلنك", host: "admin.earthlink.iq", url: "https://admin.earthlink.iq", type: "earthlink", logo: "./logos/logo_earthlink.jpg", color: "#0284C7", badge: "EL" },
+  ];
+
+  function matchIspPreset(rawUrl, rawType) {
+    const u = String(rawUrl || "").toLowerCase();
+    const t = String(rawType || "").toLowerCase();
+    if (t === "ftth" || u.includes("ftth.iq")) return HARON_ISP_PRESETS[2];
+    if (t === "earthlink" || u.includes("earthlink.iq")) return HARON_ISP_PRESETS[3];
+    if (u.includes("jt.iq")) return HARON_ISP_PRESETS[0];
+    if (u.includes("nbtel.iq")) return HARON_ISP_PRESETS[1];
+    return null;
+  }
+
+  function buildLogoHtml(preset, sizePx = 44) {
+    if (preset && preset.logo) {
+      return `<div class="hpage-logo-box" style="width:${sizePx}px;height:${sizePx}px"><img src="${preset.logo}" alt="${preset.name}" loading="lazy"></div>`;
+    }
+    return `<div class="hpage-logo-box hpage-logo-fallback" style="width:${sizePx}px;height:${sizePx}px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></div>`;
+  }
+
   function renderEmbeddedPagesTab() {
     const host = document.getElementById("bentoPagesHost");
     if (!host) return;
@@ -481,7 +505,9 @@
     const curUser = localStorage.getItem("sas4_user") || "—";
     const curType = localStorage.getItem("sas4_portal_type") || "sas4";
     const curUrl = localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "—";
-    const typeLbl = curType === "ftth" ? "الوطني FTTH" : (curType === "earthlink" ? "إيرثلنك" : "SAS4");
+    const curPreset = matchIspPreset(curUrl, curType);
+    const curComp = (curPreset && curPreset.name) || localStorage.getItem("web_company_name") || (curType === "ftth" ? "الوطني FTTH" : curType === "earthlink" ? "إيرثلنك" : "SAS4");
+    const cleanHost = String(curUrl).replace(/^https?:\/\//i, "").split("/")[0] || curUrl;
 
     let pages = [];
     try {
@@ -491,88 +517,122 @@
     } catch (_) {}
 
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const ICO_EYE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
     const ICO_HIST = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
     const ICO_GIFT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>';
     const ICO_CHAT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
     const ICO_OUT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
 
-    const listHtml = pages.length
+    const savedHtml = pages.length
       ? `<div class="hpages-saved-grid">${pages.map((p, idx) => {
-          const isCur = String(p.user || "").toLowerCase() === curUser.toLowerCase() && (p.type || "sas4") === curType;
-          const badgeCol = p.type === "ftth" ? "var(--m-green)" : (p.type === "earthlink" ? "var(--m-amber)" : "var(--m-sky)");
-          const badgeTxt = p.type === "ftth" ? "FTTH" : (p.type === "earthlink" ? "Earthlink" : "SAS4");
+          const pType = p.type || (String(p.loginUrl || "").includes("ftth.iq") ? "ftth" : String(p.loginUrl || "").includes("earthlink.iq") ? "earthlink" : "sas4");
+          const pUrl = p.loginUrl || p.apiBase || "";
+          const pHost = String(pUrl).replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
+          const pr = matchIspPreset(pUrl, pType);
+          const isCur = String(p.user || "").toLowerCase() === curUser.toLowerCase() && pType === curType;
+          const badgeCol = pType === "ftth" ? "var(--m-green)" : (pType === "earthlink" ? "var(--m-amber)" : "var(--m-sky)");
+          const badgeTxt = pType === "ftth" ? "FTTH" : (pType === "earthlink" ? "Earthlink" : "SAS4");
           return `<div class="card hpage-item-card${isCur ? " is-current" : ""}">
+            ${buildLogoHtml(pr, 42)}
             <div style="min-width:0;flex:1">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <b style="font-size:14.5px;color:var(--m-text)">${esc(p.user || p.name || "صفحة")}</b>
+                <b style="font-size:14px;color:var(--m-text)">${esc(p.user || p.name || "صفحة")}</b>
                 <span class="hpage-type-pill" style="color:${badgeCol}">${badgeTxt}</span>
-                ${isCur ? '<span style="font-size:11px;color:var(--m-green);font-weight:700">● الحالية</span>' : ""}
+                ${isCur ? '<span style="font-size:11px;color:var(--m-green);font-weight:700">● متصلة</span>' : ""}
               </div>
-              <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(p.loginUrl || p.apiBase || "")}</div>
+              <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(pHost)}</div>
             </div>
-            <button type="button" class="btn btn-sm${isCur ? " btn-ghost" : ""}" style="width:auto;padding:8px 14px;flex-shrink:0" onclick="typeof switchToSavedPage==='function'?switchToSavedPage(${idx}):(typeof openPagesSwitcherModal==='function'?openPagesSwitcherModal():openSettingsModal())">${isCur ? "تحديث" : "دخول"}</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              <button type="button" class="btn btn-sm${isCur ? " btn-ghost" : ""}" style="width:auto;padding:7px 13px" onclick="window.__haronPagesSwitch(${idx})">${isCur ? "تحديث" : "دخول"}</button>
+              <button type="button" class="btn btn-sm btn-ghost" style="width:34px;height:34px;padding:0;color:var(--m-red)" title="حذف الصفحة" onclick="window.__haronPagesDelete(${idx})">✕</button>
+            </div>
           </div>`;
         }).join("")}</div>`
-      : `<div class="card" style="text-align:center;color:var(--m-muted);font-size:13px;padding:18px">الصفحة الحالية محفوظة تلقائياً — اختر إحدى الشركات أدناه أو اضغط «إضافة صفحة» لإضافة حسابات أخرى.</div>`;
+      : `<div class="card" style="text-align:center;color:var(--m-muted);font-size:13px;padding:16px">اختر شركتك من البطاقات أدناه لتسجيل الدخول وحفظ صفحتك للتبديل السريع بلمسة واحدة.</div>`;
 
-    window.__haronQuickAddPreset = function (isp, name, url, type) {
-      if (typeof window.openPagesSwitcherModal === "function") {
-        window.openPagesSwitcherModal();
-      } else if (typeof window.openSettingsModal === "function") {
-        window.openSettingsModal();
-        setTimeout(() => {
-          const det = document.getElementById("haronSetConnDetails");
-          if (det) det.open = true;
-          const u = document.getElementById("setLoginUrl");
-          if (u) u.value = url;
-          localStorage.setItem("web_company_name", name);
-          if (typeof selectPortalPreset === "function") selectPortalPreset(type);
-        }, 120);
-      }
-    };
+    const presetsHtml = HARON_ISP_PRESETS.map((pr) => {
+      const sel = curPreset && curPreset.id === pr.id ? " on" : "";
+      return `<button type="button" class="bento-isp-card hpage-isp-tile${sel}" data-pisp="${pr.id}" onclick="window.__haronPagesPickPreset('${pr.id}', this)">
+        ${buildLogoHtml(pr, 44)}
+        <span class="bento-isp-info">
+          <b>${esc(pr.name)}</b>
+          <small dir="ltr">${esc(pr.host)}</small>
+        </span>
+      </button>`;
+    }).join("");
 
     host.innerHTML = `
       <div class="hpages-wrap">
-        <div class="card hpages-active-hero">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-            <div style="min-width:0">
-              <div style="font-size:12px;color:var(--m-muted);font-weight:500">البوابة النشطة حالياً</div>
-              <div style="font-size:16.5px;font-weight:700;color:var(--m-sky);margin-top:3px">${esc(typeLbl)} · ${esc(curUser)}</div>
-              <div style="font-size:11.5px;color:var(--m-muted);margin-top:4px;word-break:break-all" dir="ltr">${esc(curUrl)}</div>
-            </div>
-            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:8px 14px;flex-shrink:0" onclick="refreshAll()">↻ تحديث</button>
+        <div class="hpages-top-title">
+          <div>
+            <div style="font-size:20px;font-weight:800;color:var(--m-text)">الصفحات وتسجيل الدخول</div>
+            <div style="font-size:12px;color:var(--m-muted);margin-top:2px">التبديل الفوري بين حسابات SAS4 والوطني FTTH وإيرثلنك</div>
           </div>
         </div>
 
+        <!-- 1. بطاقة البوابة النشطة الحالية -->
+        <div class="card hpages-active-hero">
+          <div style="display:flex;align-items:center;gap:12px">
+            ${buildLogoHtml(curPreset, 50)}
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <b style="font-size:15.5px;color:var(--m-text)">${esc(curComp)}</b>
+                <span class="hpage-live-pill">● نشطة الآن</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;color:var(--m-sky);margin-top:3px" dir="ltr">${esc(curUser)}</div>
+              <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(cleanHost)}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:8px 13px;flex-shrink:0" onclick="refreshAll()">↻ تحديث</button>
+          </div>
+        </div>
+
+        <!-- 2. الصفحات المحفوظة -->
         <div class="hpages-sec-hd">
           <b>الصفحات المحفوظة (${pages.length})</b>
-          <button type="button" class="btn btn-sm" style="width:auto;padding:7px 14px" onclick="if(typeof openPagesSwitcherModal==='function')openPagesSwitcherModal();else openSettingsModal()">＋ إضافة صفحة</button>
+          <span style="font-size:11.5px;color:var(--m-muted)">تبديل بلمسة واحدة</span>
         </div>
-        ${listHtml}
+        ${savedHtml}
 
-        <div class="hpages-sec-hd" style="margin-top:14px">
-          <b>الشركات والبوابات المعتمدة</b>
-        </div>
-        <div class="bento-isp-grid hpages-isp-grid">
-          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('jazeera','الجزيرة تيليكوم','https://sas.jt.iq','sas4')">
-            <span class="bento-isp-badge" style="background:#1E3A8A">JT</span>
-            <span class="bento-isp-info"><b>الجزيرة تيليكوم</b><small dir="ltr">sas.jt.iq</small></span>
-          </button>
-          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('nbtel','NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4')">
-            <span class="bento-isp-badge" style="background:#EA580C">NB</span>
-            <span class="bento-isp-info"><b>NBtel</b><small dir="ltr">reseller.nbtel.iq</small></span>
-          </button>
-          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('alwatani','الوطني من ايرثلنك','https://admin.ftth.iq','ftth')">
-            <span class="bento-isp-badge" style="background:#1D4ED8;font-size:10px">الوطني</span>
-            <span class="bento-isp-info"><b>الوطني FTTH</b><small dir="ltr">admin.ftth.iq</small></span>
-          </button>
-          <button type="button" class="bento-isp-card" onclick="__haronQuickAddPreset('earthlink','إيرثلنك','https://admin.earthlink.iq','earthlink')">
-            <span class="bento-isp-badge" style="background:#0284C7">EL</span>
-            <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
-          </button>
+        <!-- 3. شبكة الشركات بصورها الحقيقية + نموذج الدخول المدمج -->
+        <div class="card hpages-login-card">
+          <div class="hpages-sec-hd" style="margin-bottom:10px;padding:0">
+            <b>إضافة صفحة / تسجيل دخول جديد</b>
+          </div>
+
+          <div class="bento-isp-grid hpages-isp-grid">
+            ${presetsHtml}
+          </div>
+
+          <button type="button" class="bento-custom-isp-btn" style="margin-bottom:10px" onclick="window.__haronPagesPickCustom()">إدخال رابط بوابة SAS4 مخصص</button>
+
+          <div id="hpageCustomUrlWrap" style="display:none">
+            <label>اسم الشركة (اختياري)</label>
+            <input id="hpageCompanyInp" type="text" placeholder="مثال: الجزيرة، ساس محلي...">
+            <label>رابط الساس أو البوابة (URL أو IP)</label>
+            <input id="hpageUrlInp" type="url" dir="ltr" value="${esc(curPreset ? curPreset.url : curUrl)}">
+          </div>
+          <input id="hpagePortalType" type="hidden" value="${esc(curType)}">
+
+          <div id="hpageFtthTokWrap" style="display:${curType === "ftth" ? "block" : "none"}">
+            <label>توكن FTTH (اختياري — فقط عند تفعيل 2FA)</label>
+            <input id="hpageFtthTokInp" type="text" dir="ltr" placeholder="Bearer eyJhbGci...">
+          </div>
+
+          <label>اسم المستخدم (الوكيل)</label>
+          <input id="hpageUserInp" type="text" dir="ltr" autocomplete="username" placeholder="اسم المستخدم">
+
+          <label>كلمة المرور</label>
+          <div class="bento-pass-wrap">
+            <input id="hpagePassInp" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')window.__haronPagesDoLogin()">
+            <button type="button" class="bento-pass-eye" title="إظهار / إخفاء" onclick="const i=document.getElementById('hpagePassInp');if(i)i.type=i.type==='password'?'text':'password'">${ICO_EYE}</button>
+          </div>
+
+          <div id="hpageStatusBox" class="status" style="display:none;margin-bottom:10px"></div>
+          <button type="button" class="btn" onclick="window.__haronPagesDoLogin()">تسجيل الدخول وحفظ الصفحة</button>
         </div>
 
-        <div class="card" style="margin-top:12px">
+        <!-- 4. إجراءات سريعة -->
+        <div class="card">
           <b style="font-size:13.5px;display:block;margin-bottom:10px;color:var(--m-text)">إجراءات سريعة</b>
           <div class="hpages-actions-grid">
             <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="openHistory()">${ICO_HIST}<span>السجل المالي</span></button>
@@ -582,6 +642,104 @@
           </div>
         </div>
       </div>`;
+
+    window.__haronPagesPickPreset = function (id, btnEl) {
+      const pr = HARON_ISP_PRESETS.find((x) => x.id === id);
+      if (!pr) return;
+      host.querySelectorAll(".hpage-isp-tile").forEach((b) => b.classList.remove("on"));
+      if (btnEl) btnEl.classList.add("on");
+      const urlInp = document.getElementById("hpageUrlInp");
+      const compInp = document.getElementById("hpageCompanyInp");
+      const typeInp = document.getElementById("hpagePortalType");
+      const custWrap = document.getElementById("hpageCustomUrlWrap");
+      const tokWrap = document.getElementById("hpageFtthTokWrap");
+      if (urlInp) urlInp.value = pr.url;
+      if (compInp) compInp.value = pr.name;
+      if (typeInp) typeInp.value = pr.type;
+      if (custWrap) custWrap.style.display = "none";
+      if (tokWrap) tokWrap.style.display = pr.type === "ftth" ? "block" : "none";
+      document.getElementById("hpageUserInp")?.focus();
+    };
+
+    window.__haronPagesPickCustom = function () {
+      host.querySelectorAll(".hpage-isp-tile").forEach((b) => b.classList.remove("on"));
+      const custWrap = document.getElementById("hpageCustomUrlWrap");
+      const typeInp = document.getElementById("hpagePortalType");
+      const tokWrap = document.getElementById("hpageFtthTokWrap");
+      if (custWrap) custWrap.style.display = "block";
+      if (typeInp) typeInp.value = "sas4";
+      if (tokWrap) tokWrap.style.display = "none";
+      document.getElementById("hpageUrlInp")?.focus();
+    };
+
+    window.__haronPagesDoLogin = function () {
+      const u = (document.getElementById("hpageUserInp")?.value || "").trim();
+      const p = document.getElementById("hpagePassInp")?.value || "";
+      const url = (document.getElementById("hpageUrlInp")?.value || "").trim();
+      const comp = (document.getElementById("hpageCompanyInp")?.value || "").trim();
+      const ptype = (document.getElementById("hpagePortalType")?.value || "sas4").trim();
+      const ftok = (document.getElementById("hpageFtthTokInp")?.value || "").trim();
+      const st = document.getElementById("hpageStatusBox");
+      if (!u || !url) {
+        if (st) { st.style.display = "block"; st.style.color = "var(--m-amber)"; st.textContent = "أدخل رابط البوابة واسم المستخدم أولاً."; }
+        return;
+      }
+      if (st) { st.style.display = "block"; st.style.color = "var(--m-sky)"; st.textContent = "جاري الاتصال وتسجيل الدخول..."; }
+      const loginUrlEl = document.getElementById("loginUrl");
+      const userEl = document.getElementById("username");
+      const passEl = document.getElementById("password");
+      const compEl = document.getElementById("customCompanyName");
+      const tokEl = document.getElementById("ftthManualToken");
+      if (loginUrlEl) loginUrlEl.value = url;
+      if (userEl) userEl.value = u;
+      if (passEl) passEl.value = p;
+      if (compEl && comp) compEl.value = comp;
+      if (tokEl) tokEl.value = ftok;
+      if (comp) localStorage.setItem("web_company_name", comp);
+      localStorage.setItem("sas4_portal_type", ptype);
+      if (typeof selectPortalPreset === "function") {
+        try { selectPortalPreset(ptype); } catch (_) {}
+      }
+      if (typeof window.doLogin === "function") {
+        Promise.resolve(window.doLogin(false)).then(() => {
+          setTimeout(() => {
+            renderEmbeddedPagesTab();
+            if (typeof window.switchWebTab === "function") window.switchWebTab(0);
+          }, 500);
+        });
+      }
+    };
+
+    window.__haronPagesSwitch = function (idx) {
+      if (typeof window.switchToSavedPage === "function") {
+        window.switchToSavedPage(idx);
+        setTimeout(() => {
+          renderEmbeddedPagesTab();
+          if (typeof window.switchWebTab === "function") window.switchWebTab(0);
+        }, 450);
+        return;
+      }
+      const p = pages[idx];
+      if (!p) return;
+      const loginUrlEl = document.getElementById("loginUrl");
+      const userEl = document.getElementById("username");
+      const passEl = document.getElementById("password");
+      if (loginUrlEl) loginUrlEl.value = p.loginUrl || p.apiBase || "";
+      if (userEl) userEl.value = p.user || "";
+      if (passEl) passEl.value = p.pass || "";
+      if (p.type) localStorage.setItem("sas4_portal_type", p.type);
+      if (typeof window.doLogin === "function") window.doLogin(false);
+    };
+
+    window.__haronPagesDelete = function (idx) {
+      if (typeof window.deleteSavedPage === "function") {
+        window.deleteSavedPage(idx);
+      } else {
+        pages.splice(idx, 1);
+        localStorage.setItem("sas4_saved_pages_v1", JSON.stringify(pages));
+      }
+      renderEmbeddedPagesTab();
+    };
   }
   window.renderEmbeddedPagesTab = renderEmbeddedPagesTab;
 

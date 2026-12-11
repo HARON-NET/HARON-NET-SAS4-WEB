@@ -841,10 +841,7 @@ button, a, .btn, .stat-card, .sub-card, .bento-circle-btn, .bento-fchip, .sort-p
 }
 
 /* سلاسة 60/120fps لقوائم المشتركين الكبيرة */
-.sub-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 136px;
-}
+
 
 /* نوافذ Material 3 Bottom Sheet أصلية على الهواتف */
 @media (max-width: 640px) {
@@ -905,3 +902,183 @@ button, a, .btn, .stat-card, .sub-card, .bento-circle-btn, .bento-fchip, .sort-p
   }
 }
 /* === HARON_PRO_FLUID_UX_V3_END === */
+
+
+/* === HARON_ANDROID_1TO1_PARITY_V4_START === */
+/* 1) إصلاح تكدّس النوافذ فوق الشريط السفلي نهائياً */
+.modal-bg {
+  z-index: 120 !important;
+}
+#ftthModal {
+  z-index: 130 !important;
+}
+#licenseModal {
+  z-index: 140 !important;
+}
+html.haron-modal-open #haronBottomNav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateX(-50%) translateY(20px) !important;
+}
+
+/* إخفاء زر فريقي FTTH في الإعدادات عند العمل على SAS4 أو Earthlink */
+:root:not([data-portal="ftth"]) #ftthTeamSettingsBtn,
+:root:not([data-portal="ftth"]) [onclick*="openFtthTeam"] {
+  display: none !important;
+}
+
+/* 2) صور شعارات الشركات الحقيقية (الهاتف + الآيباد + الكمبيوتر) */
+.hpage-logo-box {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #FFFFFF;
+  border: 1px solid var(--m-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+}
+.hpage-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hpage-logo-fallback {
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--m-sky);
+}
+.hpages-isp-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+@media (min-width: 768px) {
+  .hpages-isp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+.hpage-live-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--m-green);
+}
+
+/* 3) تنسيقات نافذة الإعدادات المطابقة 1:1 للأندرويد */
+.hset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.hset-close-x {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px !important;
+}
+.hset-sec-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--m-muted);
+  margin: 10px 4px 6px;
+}
+.hset-lic-hero {
+  border-color: rgba(34, 197, 94, 0.28) !important;
+  margin-bottom: 10px !important;
+}
+.hset-lic-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.hset-lic-badge.ok { background: rgba(34, 197, 94, 0.14); color: var(--m-green); }
+.hset-lic-badge.trial { background: rgba(56, 189, 248, 0.14); color: var(--m-sky); }
+.hset-lic-badge.bad { background: rgba(239, 68, 68, 0.14); color: var(--m-red); }
+
+.hset-sub-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.hset-mini-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: right;
+  padding: 13px 13px;
+  border-radius: 18px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  cursor: pointer;
+  gap: 4px;
+}
+.hset-mini-tile:active { transform: scale(0.97); }
+.hset-mini-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.hset-mini-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--m-green);
+  color: var(--m-on-btn);
+}
+.hset-mini-title { font-size: 13.5px; font-weight: 700; color: var(--m-text); }
+.hset-mini-sub { font-size: 11px; color: var(--m-muted); }
+
+.hset-ico-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hset-ico-box.sky { background: rgba(56, 189, 248, 0.13); color: var(--m-sky); }
+.hset-ico-box.green { background: rgba(34, 197, 94, 0.13); color: var(--m-green); }
+.hset-ico-box.red { background: rgba(239, 68, 68, 0.13); color: var(--m-red); }
+
+.hset-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 13px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+  cursor: pointer;
+  text-align: right;
+}
+.hset-action-row:active { transform: scale(0.985); }
+.hset-row-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hset-row-txt b { font-size: 13.5px; font-weight: 700; color: var(--m-text); }
+.hset-row-txt small { font-size: 11px; color: var(--m-muted); }
+.hset-chev { font-size: 19px; font-weight: 700; color: var(--m-muted); padding: 0 2px; }
+/* === HARON_ANDROID_1TO1_PARITY_V4_END === */

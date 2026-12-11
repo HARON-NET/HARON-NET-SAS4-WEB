@@ -349,7 +349,7 @@ function startLiveLoop() {
   if (liveTimer) clearInterval(liveTimer);
   const pill = document.getElementById("livePill");
   if (pill) { pill.textContent = "● مباشر"; pill.classList.remove("off"); }
-  const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode())) ? 20000 : 2000;
+  const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode())) ? 20000 : 5000;
   liveTimer = setInterval(async () => {
     if (liveBusy || document.hidden) return;
     if (!gs("sas4_token")) return;
@@ -378,7 +378,9 @@ function startLiveLoop() {
           s.up = 0;
         }
       });
-      renderList();
+      const _subsPane = document.getElementById("bentoTabSubs");
+      const _modalOpen = document.documentElement.classList.contains("haron-modal-open");
+      if (!_modalOpen && (!_subsPane || _subsPane.classList.contains("is-active"))) renderList();
       if (typeof activeDetailUid !== "undefined" && activeDetailUid && typeof renderDetailBody === "function") {
         const _tab = (typeof activeDetailTab !== "undefined") ? activeDetailTab : "info";
         const _ae = document.activeElement;
@@ -548,7 +550,7 @@ function renderList() {
     return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">${esc(f)}</span>`;
   };
 
-  el.innerHTML = list.map(s => {
+  const __haronNextHtml = list.map(s => {
     const isExpSoon = s.isActive && Number(s.days) <= 5;
     const tone = !s.isActive ? "red" : (isExpSoon ? "amber" : (s.isOnline ? "green" : "red"));
     const stTone = s.isOnline ? "green" : "red";
@@ -605,6 +607,10 @@ function renderList() {
       </div>
     </div>`;
   }).join("");
+  if (el.__haronLastHtml !== __haronNextHtml) {
+    el.__haronLastHtml = __haronNextHtml;
+    el.innerHTML = __haronNextHtml;
+  }
 }
 
 window._legacyOpenDetails = async function(uid) {

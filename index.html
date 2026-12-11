@@ -162,7 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
-  <link rel="stylesheet" href="./web_polish.css?v=20261211pro">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211m4">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 </head>
@@ -225,19 +225,19 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
           <div class="bento-isp-label">اختر الشركة / البوابة</div>
           <div class="bento-isp-grid">
             <button type="button" class="bento-isp-card" data-isp="jazeera" onclick="haronPickLoginCompany('jazeera','الجزيرة تيليكوم','https://sas.jt.iq','sas4',this)">
-              <span class="bento-isp-badge" style="background:#1E3A8A">JT</span>
+              <span class="hpage-logo-box" style="width:40px;height:40px"><img src="./logos/logo_jazeera.jpg" alt="الجزيرة تيليكوم"></span>
               <span class="bento-isp-info"><b>الجزيرة تيليكوم</b><small dir="ltr">sas.jt.iq</small></span>
             </button>
             <button type="button" class="bento-isp-card" data-isp="nbtel" onclick="haronPickLoginCompany('nbtel','NBtel','https://reseller.nbtel.iq/api.php?action=login','sas4',this)">
-              <span class="bento-isp-badge" style="background:#EA580C">NB</span>
+              <span class="hpage-logo-box" style="width:40px;height:40px"><img src="./logos/logo_nbtel.jpg" alt="NBtel"></span>
               <span class="bento-isp-info"><b>NBtel</b><small dir="ltr">reseller.nbtel.iq</small></span>
             </button>
             <button type="button" class="bento-isp-card" data-isp="alwatani" onclick="haronPickLoginCompany('alwatani','الوطني من ايرثلنك','https://admin.ftth.iq','ftth',this)">
-              <span class="bento-isp-badge" style="background:#1D4ED8;font-size:10px">الوطني</span>
+              <span class="hpage-logo-box" style="width:40px;height:40px"><img src="./logos/logo_alwatani.jpg" alt="الوطني FTTH"></span>
               <span class="bento-isp-info"><b>الوطني FTTH</b><small dir="ltr">admin.ftth.iq</small></span>
             </button>
             <button id="haronCompEarthlinkBtn" type="button" class="bento-isp-card" data-isp="earthlink" onclick="haronPickLoginCompany('earthlink','إيرثلنك','https://admin.earthlink.iq','earthlink',this)">
-              <span class="bento-isp-badge" style="background:#0284C7">EL</span>
+              <span class="hpage-logo-box" style="width:40px;height:40px"><img src="./logos/logo_earthlink.jpg" alt="إيرثلنك"></span>
               <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
             </button>
           </div>
@@ -513,61 +513,105 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   </div>
 </div>
 
-<!-- Settings Modal -->
-<div id="settingsModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
-  <div class="card" style="width:100%;max-width:430px;max-height:90vh;overflow-y:auto">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<!-- Settings Modal (Exact 1:1 Android openLoginAndSettingsDialog Parity) -->
+<div id="settingsModal" class="modal-bg" onclick="if(event.target===this){this.style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();}">
+  <div class="card hset-sheet" style="width:100%;max-width:460px;max-height:90dvh;overflow-y:auto">
+    <div class="hset-head">
       <div>
-        <b style="font-size:17px;color:var(--m-text);display:block">الإعدادات</b>
+        <b style="font-size:18px;color:var(--m-text);display:block">الإعدادات</b>
         <span style="font-size:11.5px;color:var(--m-muted);font-weight:500">الاشتراك · الأمان · المظهر · أدوات الشبكة</span>
       </div>
-      <button type="button" class="btn btn-sm btn-ghost" style="width:36px;height:36px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center" aria-label="إغلاق" onclick="document.getElementById('settingsModal').style.display='none'">✕</button>
+      <button type="button" class="btn btn-sm btn-ghost hset-close-x" aria-label="إغلاق" onclick="document.getElementById('settingsModal').style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();">✕</button>
     </div>
 
-    <div class="box">
-      <b style="font-size:14px;color:var(--m-text)">الاشتراك</b>
-      <div id="setLicSummary" class="meta" style="margin:5px 0 10px;color:var(--m-muted);font-size:12px;line-height:1.6">جاري التحقق...</div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button type="button" class="btn btn-ghost hset-act-btn" style="color:var(--m-sky)" onclick="openLicenseModal(true)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
-          <span>إدارة الاشتراك وإدخال مفتاح</span>
-        </button>
-        <button type="button" class="btn btn-ghost hset-act-btn" style="color:var(--m-green)" onclick="document.getElementById('settingsModal').style.display='none';openWebReferralModal()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>
-          <span>المكافآت ودعوة وكيل (+30 يوم)</span>
-        </button>
-        <button type="button" class="btn btn-ghost hset-act-btn" style="color:var(--m-text)" onclick="openSupportChat()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-          <span>تواصل مع المطور / بلاغ خطأ</span>
-          <span id="haronChatBadge" style="display:none;background:var(--m-red,#EF4444);color:#fff;padding:1px 7px;border-radius:9px;font-size:11px"></span>
-        </button>
+    <!-- القسم 1: الاشتراك والحساب (مطابق تماماً لتطبيق الأندرويد) -->
+    <div class="hset-sec-lbl">الاشتراك والحساب</div>
+    <div class="box hset-lic-hero">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-size:12px;font-weight:700;color:var(--m-muted)">حالة الاشتراك</span>
+        <span id="setLicBadge" class="hset-lic-badge ok">● جاري الفحص</span>
       </div>
+      <div id="setLicOwner" style="font-size:14.5px;font-weight:700;color:var(--m-text);margin-top:8px">HARON NET PRO</div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px">
+        <b id="setLicDays" style="font-size:22px;font-weight:800;color:var(--m-green);font-variant-numeric:tabular-nums">—</b>
+        <span id="setLicUntil" style="font-size:11.5px;color:var(--m-muted);font-variant-numeric:tabular-nums" dir="ltr"></span>
+      </div>
+      <div id="setLicSummary" style="display:none">جاري التحقق...</div>
     </div>
 
+    <div class="hset-sub-grid">
+      <button type="button" class="hset-mini-tile" onclick="openLicenseModal(true)">
+        <div class="hset-mini-top">
+          <span class="hset-ico-box sky"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg></span>
+        </div>
+        <b class="hset-mini-title">إدارة الاشتراك</b>
+        <span class="hset-mini-sub">تجديد أو إدخال مفتاح</span>
+      </button>
+
+      <button type="button" class="hset-mini-tile" onclick="document.getElementById('settingsModal').style.display='none';openWebReferralModal()">
+        <div class="hset-mini-top">
+          <span class="hset-ico-box green"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg></span>
+          <span class="hset-mini-pill">+30 يوم</span>
+        </div>
+        <b class="hset-mini-title">المكافآت والدعوة</b>
+        <span class="hset-mini-sub">شهر مجاني عن كل وكيل</span>
+      </button>
+    </div>
+
+    <!-- القسم 2: الأمان والمظهر -->
+    <div class="hset-sec-lbl">الأمان والمظهر</div>
     <div id="haronAppLockSettingsMount"></div>
     <div id="mgrThemeSettingsMount"></div>
 
-    <div class="box" style="margin-bottom:0">
-      <div id="savedPagesSettingsBox" style="margin-bottom:10px"></div>
-      <details id="haronSetConnDetails" class="hset-conn-details">
-        <summary>ضبط الاتصال وبيانات الدخول المحفوظة</summary>
-        <div style="margin-top:10px">
-          <label>رابط بوابة المصادقة</label>
-          <input id="setLoginUrl" type="url" dir="ltr">
-          <input id="setProxyUrl" type="hidden" value="https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev">
-          <label>اسم المستخدم</label>
-          <input id="setUser" type="text" dir="ltr">
-          <label>كلمة المرور</label>
-          <input id="setPass" type="password" dir="ltr">
-          <div id="setMsg" class="status" style="display:none;color:var(--m-amber);margin-bottom:9px"></div>
-          <button type="button" class="btn" onclick="saveSettingsAndConnect()">حفظ بيانات الدخول وتسجيل الاتصال</button>
-        </div>
-      </details>
-      <button type="button" class="btn btn-ghost" style="color:var(--m-red);margin-top:10px" onclick="logout();document.getElementById('settingsModal').style.display='none'">تسجيل الخروج</button>
+    <!-- القسم 3: الدعم والحساب -->
+    <div class="hset-sec-lbl">الدعم وأدوات الشبكة</div>
+    <button type="button" class="hset-action-row" onclick="openSupportChat()">
+      <span class="hset-ico-box sky"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span>
+      <span class="hset-row-txt">
+        <b>تواصل مع المطور / بلاغ خطأ</b>
+        <small>الدعم الفني المباشر والمقترحات</small>
+      </span>
+      <span id="haronChatBadge" style="display:none;background:var(--m-red,#EF4444);color:#fff;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700"></span>
+      <span class="hset-chev">‹</span>
+    </button>
+
+    <button type="button" class="hset-action-row" onclick="document.getElementById('settingsModal').style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();typeof window.switchWebTab==='function'?window.switchWebTab(2):document.querySelector('#haronBottomNav .haron-nav-item[data-tab=&quot;2&quot;]')?.click()">
+      <span class="hset-ico-box green"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span>
+      <span class="hset-row-txt">
+        <b>الصفحات وحسابات البوابات</b>
+        <small>التبديل وإضافة حسابات SAS4 و FTTH وإيرثلنك</small>
+      </span>
+      <span class="hset-chev">‹</span>
+    </button>
+
+    <button type="button" class="hset-action-row danger" onclick="logout();document.getElementById('settingsModal').style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();">
+      <span class="hset-ico-box red"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></span>
+      <span class="hset-row-txt">
+        <b style="color:var(--m-red)">تسجيل الخروج</b>
+        <small>العودة إلى شاشة اختيار البوابة</small>
+      </span>
+      <span class="hset-chev">‹</span>
+    </button>
+
+    <div class="haron-legal-mini" style="margin-top:8px">
+      <a href="https://haron-net.github.io/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>
+      <span>·</span>
+      <a href="https://haron-net.github.io/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>
+      <span>·</span>
+      <a href="https://haron-net.github.io/" target="_blank" rel="noopener">الموقع الرسمي</a>
+    </div>
+
+    <!-- حاوية توافق مخفية لدوال الاتصال القديمة (نُقل الدخول بالكامل لتبويب الصفحات) -->
+    <div style="display:none" aria-hidden="true">
+      <input id="setLoginUrl" type="url">
+      <input id="setProxyUrl" type="hidden" value="https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev">
+      <input id="setUser" type="text">
+      <input id="setPass" type="password">
+      <div id="savedPagesSettingsBox"></div>
+      <div id="setMsg"></div>
     </div>
   </div>
 </div>
-
 
 <!-- FTTH Full Modal -->
 <div id="ftthModal" class="modal-bg" style="z-index:65" onclick="if(event.target===this)closeFtthSheet()">
@@ -702,7 +746,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261211pro", "earthlink.js?v=20261211m3", "app.js?v=20261211pro", "license.js?v=20261211m3", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
+  const files = ["ftth.js?v=20261211m4", "earthlink.js?v=20261211m3", "app.js?v=20261211m4", "license.js?v=20261211m4", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
   let idx = 0;
 
   function loadNext() {
@@ -739,11 +783,11 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261211g4"></script>
+  <script src="./web_bento_ui.js?v=20261211m4"></script>
   <script src="./web_tools_parity.js?v=20261211pro"></script>
-  <script src="./web_responsive.js?v=20261211pro"></script>
+  <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211g4"></script>
-  <script src="./web_nav_engine.js?v=20261211pro"></script>
+  <script src="./web_nav_engine.js?v=20261211m4"></script>
 </body>
 </html>
 
