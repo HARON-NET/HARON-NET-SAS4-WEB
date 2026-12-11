@@ -162,7 +162,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
   <link rel="stylesheet" href="./web_responsive.css?v=20261211onb">
-  <link rel="stylesheet" href="./web_polish.css?v=20261211m4">
+  <link rel="stylesheet" href="./web_polish.css?v=20261211iso1">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 </head>
@@ -297,7 +297,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <!-- ==================== تبويب 0: الرئيسية ==================== -->
       <div id="bentoTabHome" class="bento-tab-pane active">
         <!-- بطاقة الرصيد الرئيسية -->
-        <div class="bento-hero-card" onclick="openHistory()">
+        <div class="bento-hero-card" onclick="window.haronOpenPortalFinance?window.haronOpenPortalFinance():openHistory()">
           <div class="bento-hero-top">
             <span id="livePill" class="bento-live-pill" onclick="event.stopPropagation();toggleLive()">● مباشر</span>
             <span class="bento-hero-lbl">الرصيد الحالي</span>
@@ -746,7 +746,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   window.addEventListener("DOMContentLoaded", () => { domFired = true; }, { once: true });
 
   const v = Date.now();
-  const files = ["ftth.js?v=20261211m4", "earthlink.js?v=20261211m3", "app.js?v=20261211m4", "license.js?v=20261211m4", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
+  const files = ["ftth.js?v=20261211iso1", "earthlink.js?v=20261211iso1", "app.js?v=20261211iso1", "license.js?v=20261211m4", "details.js?v=20261211pro", "manager_theme.js?v=20261211g4"];
   let idx = 0;
 
   function loadNext() {
@@ -783,11 +783,12 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261211m4"></script>
+  <script src="./web_bento_ui.js?v=20261211iso1"></script>
   <script src="./web_tools_parity.js?v=20261211pro"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211g4"></script>
   <script src="./web_nav_engine.js?v=20261211m4"></script>
+  <script src="./web_portal_isolation.js?v=20261211iso1"></script>
 </body>
 </html>
 

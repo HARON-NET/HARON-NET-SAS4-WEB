@@ -175,6 +175,12 @@ function removeSavedPage(id, ev) {
 async function switchToSavedPage(id) {
   const item = getSavedPages().find(x => x.id === id);
   if (!item) return;
+  const targetType = item.portalType || (isFtthUrl(item.loginUrl) ? "ftth" : (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(item.loginUrl)) ? "earthlink" : "sas4");
+  localStorage.setItem("sas4_portal_type", targetType);
+  if (window.HaronPortalIsolation) {
+    window.HaronPortalIsolation.reset(targetType);
+    window.HaronPortalIsolation.sync(targetType);
+  }
   const uEl = document.getElementById("username");
   const pEl = document.getElementById("password");
   const lEl = document.getElementById("loginUrl");
@@ -185,6 +191,7 @@ async function switchToSavedPage(id) {
   const sm = document.getElementById("settingsModal");
   if (sm) sm.style.display = "none";
   const ok = await doLogin(false);
+  if (ok && window.HaronPortalIsolation) window.HaronPortalIsolation.sync();
   if (ok) {
     document.getElementById("loginView").style.display = "none";
     document.getElementById("appView").style.display = "block";

@@ -219,24 +219,25 @@ function renderElDashChrome() {
   box.innerHTML = `
     <div class="el-hero-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <b style="font-size:13.5px;color:var(--m-sky)">🌐 بوابة إيرثلنك · ${elEsc(ex.accountName || gs("sas4_user", ""))}</b>
+        <b style="font-size:14px;color:var(--m-text)">بوابة إيرثلنك · ${elEsc(ex.accountName || gs("sas4_user", ""))}</b>
         <span class="mgr-pill green" dir="ltr">${elEsc(ex.balanceText || "—")}</span>
       </div>
-      <div style="font-size:11.5px;color:var(--m-muted)">
+      <div style="font-size:11.5px;color:var(--m-muted);font-variant-numeric:tabular-nums">
         قارب للانتهاء: <b>${ex.expiringSoon}</b> · غير مسدد: <b>${ex.didntPay}</b> · موقوف: <b>${ex.manuallySuspended}</b> · كارتات الشهر: <b>${ex.cardsActivatedMonth}</b>
       </div>
     </div>
     <div class="el-pills-row">
-      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenCreateUserModal()">➕ مشترك جديد</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenCreateTestModal()">🧪 مشترك تجريبي</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenOnlineUsersModal()">🟢 المتصلين الآن</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenAnnouncementsModal()">📢 الإعلانات</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenCardPricesModal()">💰 أسعار الكارتات</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenTicketsModal()">🎫 التذاكر والدعم</button>
-      <button type="button" class="el-act-pill" style="color:#A78BFA" onclick="elOpenPaymentsModal('')">💳 الدفعات</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenPrepaidCardsModal()">🔍 فحص الكارتات</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenLinkStatusModal()">📡 فحص اللنك</button>
-      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenDepositPassModal()">🔑 كلمة مرور الإيداع</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenCreateUserModal()">＋ مشترك جديد</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenCreateTestModal()">مشترك تجريبي</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenOnlineUsersModal()">المتصلين الآن</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenAnnouncementsModal()">الإعلانات</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="elOpenCardPricesModal()">أسعار الكارتات</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenTicketsModal()">التذاكر والدعم</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenPaymentsModal('')">الدفعات</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-sky)" onclick="elOpenPrepaidCardsModal()">فحص الكارتات</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenLinkStatusModal()">فحص اللنك</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-amber)" onclick="elOpenDepositPassModal()">كلمة مرور الإيداع</button>
+      <button type="button" class="el-act-pill" style="color:var(--m-green)" onclick="typeof openWebWhatsAppQueueModal==='function'&&openWebWhatsAppQueueModal('expiring')">تنبيهات واتساب</button>
     </div>`;
 }
 
@@ -445,7 +446,7 @@ function elToast(msg) {
   if (!el) {
     el = document.createElement("div");
     el.id = "elToastBar";
-    el.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;padding:10px 18px;border-radius:14px;font-size:13px;font-weight:700;z-index:999;max-width:90vw;text-align:center;transition:opacity .2s;box-shadow:0 8px 24px rgba(0,0,0,.4)";
+    el.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--m-card);color:var(--m-text);border:1px solid var(--m-sky);padding:10px 18px;border-radius:14px;font-size:13px;font-weight:700;z-index:999;max-width:90vw;text-align:center;transition:opacity .2s;box-shadow:0 8px 24px rgba(0,0,0,.4)";
     document.body.appendChild(el);
   }
   el.textContent = msg;

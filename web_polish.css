@@ -1082,3 +1082,62 @@ html.haron-modal-open #haronBottomNav {
 .hset-row-txt small { font-size: 11px; color: var(--m-muted); }
 .hset-chev { font-size: 19px; font-weight: 700; color: var(--m-muted); padding: 0 2px; }
 /* === HARON_ANDROID_1TO1_PARITY_V4_END === */
+
+
+/* === HARON_STRICT_PORTAL_ISOLATION_CSS_START === */
+/* عزل بصري صارم على مستوى :root[data-portal] يمنع ظهور أي عنصر من بوابة أخرى نهائياً */
+:root[data-portal="sas4"] #bentoEarthlinkToolsCard,
+:root[data-portal="sas4"] #ftthDashChrome,
+:root[data-portal="sas4"] #elDashChrome,
+:root[data-portal="sas4"] #ftthZonesMount,
+:root[data-portal="sas4"] #haronFatBarMount {
+  display: none !important;
+}
+:root[data-portal="ftth"] #bentoSas4ToolsCard,
+:root[data-portal="ftth"] #bentoEarthlinkToolsCard,
+:root[data-portal="ftth"] #elDashChrome {
+  display: none !important;
+}
+:root[data-portal="earthlink"] #bentoSas4ToolsCard,
+:root[data-portal="earthlink"] #ftthDashChrome,
+:root[data-portal="earthlink"] #ftthZonesMount,
+:root[data-portal="earthlink"] #haronFatBarMount {
+  display: none !important;
+}
+
+/* تنسيق شريط أدوات إيرثلنك والوطني بالوضعين الداكن والفاتح */
+.el-hero-card {
+  background: var(--m-card);
+  border: 1px solid var(--m-border);
+  border-radius: 20px;
+  padding: 14px 15px;
+  margin-bottom: 10px;
+  box-shadow: var(--m-shadow);
+}
+.el-pills-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.el-pills-row::-webkit-scrollbar { display: none; }
+.el-act-pill {
+  flex: 0 0 auto;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--m-card);
+  border: 1px solid var(--m-border);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--m-shadow);
+}
+.el-act-pill:active { transform: scale(0.96); }
+/* === HARON_STRICT_PORTAL_ISOLATION_CSS_END === */

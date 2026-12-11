@@ -511,9 +511,13 @@
 
     let pages = [];
     try {
-      const raw = localStorage.getItem("sas4_saved_pages_v1") || localStorage.getItem("sas4_saved_pages") || "[]";
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) pages = parsed;
+      if (typeof window.getSavedPages === "function") {
+        pages = window.getSavedPages() || [];
+      } else {
+        const raw = localStorage.getItem("sas4_saved_pages") || localStorage.getItem("sas4_saved_pages_v1") || "[]";
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) pages = parsed;
+      }
     } catch (_) {}
 
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -525,18 +529,19 @@
 
     const savedHtml = pages.length
       ? `<div class="hpages-saved-grid">${pages.map((p, idx) => {
-          const pType = p.type || (String(p.loginUrl || "").includes("ftth.iq") ? "ftth" : String(p.loginUrl || "").includes("earthlink.iq") ? "earthlink" : "sas4");
+          const pUser = p.username || p.user || p.name || "صفحة";
           const pUrl = p.loginUrl || p.apiBase || "";
+          const pType = p.portalType || p.type || (String(pUrl).includes("ftth.iq") ? "ftth" : String(pUrl).includes("earthlink.iq") ? "earthlink" : "sas4");
           const pHost = String(pUrl).replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
           const pr = matchIspPreset(pUrl, pType);
-          const isCur = String(p.user || "").toLowerCase() === curUser.toLowerCase() && pType === curType;
+          const isCur = String(pUser).toLowerCase() === curUser.toLowerCase() && pType === curType;
           const badgeCol = pType === "ftth" ? "var(--m-green)" : (pType === "earthlink" ? "var(--m-amber)" : "var(--m-sky)");
           const badgeTxt = pType === "ftth" ? "FTTH" : (pType === "earthlink" ? "Earthlink" : "SAS4");
           return `<div class="card hpage-item-card${isCur ? " is-current" : ""}">
             ${buildLogoHtml(pr, 42)}
             <div style="min-width:0;flex:1">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <b style="font-size:14px;color:var(--m-text)">${esc(p.user || p.name || "صفحة")}</b>
+                <b style="font-size:14px;color:var(--m-text)" dir="ltr">${esc(pUser)}</b>
                 <span class="hpage-type-pill" style="color:${badgeCol}">${badgeTxt}</span>
                 ${isCur ? '<span style="font-size:11px;color:var(--m-green);font-weight:700">● متصلة</span>' : ""}
               </div>
@@ -710,33 +715,43 @@
       }
     };
 
-    window.__haronPagesSwitch = function (idx) {
-      if (typeof window.switchToSavedPage === "function") {
-        window.switchToSavedPage(idx);
-        setTimeout(() => {
-          renderEmbeddedPagesTab();
-          if (typeof window.switchWebTab === "function") window.switchWebTab(0);
-        }, 450);
-        return;
-      }
+    window.__haronPagesSwitch = async function (idx) {
       const p = pages[idx];
       if (!p) return;
-      const loginUrlEl = document.getElementById("loginUrl");
-      const userEl = document.getElementById("username");
-      const passEl = document.getElementById("password");
-      if (loginUrlEl) loginUrlEl.value = p.loginUrl || p.apiBase || "";
-      if (userEl) userEl.value = p.user || "";
-      if (passEl) passEl.value = p.pass || "";
-      if (p.type) localStorage.setItem("sas4_portal_type", p.type);
-      if (typeof window.doLogin === "function") window.doLogin(false);
+      const targetUrl = p.loginUrl || p.apiBase || "";
+      const targetUser = p.username || p.user || "";
+      const targetPass = p.password || p.pass || "";
+      const targetType = p.portalType || p.type || (window.HaronPortalIsolation ? window.HaronPortalIsolation.detectMode(targetUrl) : "sas4");
+
+      localStorage.setItem("sas4_portal_type", targetType);
+      if (window.HaronPortalIsolation) {
+        window.HaronPortalIsolation.reset(targetType);
+        window.HaronPortalIsolation.sync(targetType);
+      }
+      if (typeof window.switchToSavedPage === "function" && p.id) {
+        await window.switchToSavedPage(p.id);
+      } else {
+        const loginUrlEl = document.getElementById("loginUrl");
+        const userEl = document.getElementById("username");
+        const passEl = document.getElementById("password");
+        if (loginUrlEl) loginUrlEl.value = targetUrl;
+        if (userEl) userEl.value = targetUser;
+        if (passEl) passEl.value = targetPass;
+        if (typeof window.doLogin === "function") await window.doLogin(false);
+      }
+      if (window.HaronPortalIsolation) window.HaronPortalIsolation.sync();
+      renderEmbeddedPagesTab();
+      if (typeof window.switchWebTab === "function") window.switchWebTab(0);
     };
 
     window.__haronPagesDelete = function (idx) {
-      if (typeof window.deleteSavedPage === "function") {
-        window.deleteSavedPage(idx);
+      const p = pages[idx];
+      if (!p) return;
+      if (typeof window.removeSavedPage === "function" && p.id) {
+        window.removeSavedPage(p.id);
       } else {
         pages.splice(idx, 1);
-        localStorage.setItem("sas4_saved_pages_v1", JSON.stringify(pages));
+        localStorage.setItem("sas4_saved_pages", JSON.stringify(pages));
       }
       renderEmbeddedPagesTab();
     };
