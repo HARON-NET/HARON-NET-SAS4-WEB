@@ -266,9 +266,37 @@
     syncScrollLock: syncModalScrollLock,
   };
 
+  function initOptInScrollDiag() {
+    if (!/[?&]diag=1(?:&|$)/.test(location.search)) return;
+    if (document.getElementById("haronDiagStrip")) return;
+    const bar = document.createElement("div");
+    bar.id = "haronDiagStrip";
+    bar.dir = "ltr";
+    bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:rgba(15,23,42,.95);color:#38BDF8;font:700 11px/1.35 monospace;padding:5px 8px;border-bottom:1px solid #38BDF8;pointer-events:none;white-space:pre-wrap";
+    document.body.appendChild(bar);
+    const upd = () => {
+      const se = document.scrollingElement || document.documentElement;
+      const csH = getComputedStyle(document.documentElement);
+      const csB = getComputedStyle(document.body);
+      const av = document.getElementById("appView");
+      const vp = document.getElementById("bentoTabViewport");
+      const sl = document.getElementById("subsList");
+      const cards = sl ? sl.children.length : 0;
+      const mo = document.documentElement.classList.contains("haron-modal-open") ? 1 : 0;
+      const sw = vp && vp.classList.contains("is-swiping") ? 1 : 0;
+      bar.textContent =
+        `v=${"pro7"} sh=${se.scrollHeight} ih=${window.innerHeight} sy=${Math.round(window.scrollY)} cards=${cards} mo=${mo} sw=${sw}\n` +
+        `html=${csH.overflowX}/${csH.overflowY} body=${csB.overflowX}/${csB.overflowY} app=${av?getComputedStyle(av).overflowY:"-"} vp=${vp?getComputedStyle(vp).overflowY:"-"}`;
+    };
+    setInterval(upd, 450);
+    window.addEventListener("scroll", upd, { passive: true });
+    upd();
+  }
+
   function boot() {
     initScrollTopBtn();
     syncModalScrollLock();
+    initOptInScrollDiag();
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });

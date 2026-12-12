@@ -89,7 +89,7 @@
     if (inTransition) return;
     inTransition = true;
     const vp = document.getElementById("bentoTabViewport");
-    const peekH = Math.max(600, window.innerHeight - 90);
+    const peekH = Math.max(900, window.innerHeight || 0, document.documentElement.clientHeight || 0);
     if (vp) {
       vp.classList.add("is-swiping");
       vp.style.minHeight = peekH + "px";
@@ -340,7 +340,7 @@
     if (!appView || !vp || appView._swipeInit) return;
     appView._swipeInit = true;
 
-    let sx = 0, sy = 0, startTime = 0;
+    let sx = 0, sy = 0, startTime = 0, startScrollY = 0;
     let dragStartPos = 0, dragStartTab = 0;
     let active = false, horiz = false, lockedVert = false;
     let touchTarget = null;
@@ -389,6 +389,7 @@
       if (isIgnoredStartTarget(ev.target)) { active = false; return; }
       touchTarget = ev.target;
       sx = ev.touches[0].clientX;
+      startScrollY = window.scrollY || document.documentElement.scrollTop || 0;
       sy = ev.touches[0].clientY;
       startTime = performance.now();
       dragStartPos = liveProgress;
@@ -403,12 +404,14 @@
       const dx = ev.touches[0].clientX - sx;
       const dy = ev.touches[0].clientY - sy;
       if (!horiz) {
+        const curSY = window.scrollY || document.documentElement.scrollTop || 0;
+        if (Math.abs(curSY - startScrollY) > 2) { lockedVert = true; active = false; return; }
         if (Math.abs(dy) > 7 && Math.abs(dy) >= Math.abs(dx)) {
           lockedVert = true;
           active = false;
           return;
         }
-        if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy) * 1.75) {
+        if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 2.0) {
           if (canChildScrollHorizInDir(touchTarget, dx)) {
             lockedVert = true;
             active = false;

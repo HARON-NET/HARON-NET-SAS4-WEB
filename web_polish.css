@@ -1462,33 +1462,39 @@ html.haron-modal-open #haronBottomNav {
 
 
 /* === HARON_NATIVE_SCROLL_FIX_V1_START === */
-/* html فقط يتولى التمرير العمودي، و body يبقى overflow:visible لمنع قفل التمرير في Chrome */
+/* تفويض التمرير لنافذة المتصفح الأصلية فقط: overflow-y: visible على html و body */
 html:not(.haron-modal-open) {
   overflow-x: clip !important;
-  overflow-y: auto !important;
+  overflow-y: visible !important;
   height: auto !important;
+  min-height: 100% !important;
+  position: static !important;
   overscroll-behavior-y: auto !important;
 }
 html:not(.haron-modal-open) body {
   overflow: visible !important;
   height: auto !important;
+  min-height: 100dvh !important;
+  position: static !important;
   overscroll-behavior-y: auto !important;
-  -webkit-overflow-scrolling: touch;
 }
-#appView,
-#appView .wrap {
+html:not(.haron-modal-open) #appView,
+html:not(.haron-modal-open) body.haron-desktop-app #appView,
+html:not(.haron-modal-open) .wrap,
+html:not(.haron-modal-open) body.haron-desktop-app .wrap {
+  position: relative !important;
   height: auto !important;
   max-height: none !important;
-  overflow-y: visible !important;
+  overflow: visible !important;
 }
 
-/* عند استقرار التبويب: إلغاء طبقات GPU المتراكمة وتفعيل التمرير الأصلي للمتصفح */
+/* عند استقرار التبويب: تدفق صفحة طبيعي 100% بدون أي طبقة GPU أو قصّ */
 #bentoTabViewport:not(.is-swiping) {
-  overflow-x: clip !important;
-  overflow-y: visible !important;
+  overflow: visible !important;
   contain: none !important;
   height: auto !important;
   max-height: none !important;
+  touch-action: auto !important;
 }
 #bentoTabViewport:not(.is-swiping) .bento-tab-track {
   display: block !important;
@@ -1506,6 +1512,7 @@ html:not(.haron-modal-open) body {
   max-height: none !important;
   overflow: visible !important;
   transform: none !important;
+  touch-action: auto !important;
   backface-visibility: visible !important;
   -webkit-backface-visibility: visible !important;
 }
@@ -1519,12 +1526,13 @@ html:not(.haron-modal-open) body {
   will-change: transform !important;
 }
 
-/* ضمان تمدد قائمة المشتركين وتمريرها بحرية كاملة */
+/* تحرير قائمة المشتركين بالكامل لتمرير لمس فوري */
 #bentoTabSubs,
-#subsList {
+#subsList,
+#subsList .sub-card {
   height: auto !important;
   max-height: none !important;
   overflow-y: visible !important;
-  touch-action: pan-y;
+  touch-action: auto !important;
 }
 /* === HARON_NATIVE_SCROLL_FIX_V1_END === */
