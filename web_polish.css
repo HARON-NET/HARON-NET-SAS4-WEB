@@ -1462,24 +1462,26 @@ html.haron-modal-open #haronBottomNav {
 
 
 /* === HARON_NATIVE_SCROLL_FIX_V1_START === */
-/* تفويض التمرير لنافذة المتصفح الأصلية فقط: overflow-y: visible على html و body */
-html:not(.haron-modal-open) {
-  overflow-x: clip !important;
-  overflow-y: visible !important;
-  height: auto !important;
-  min-height: 100% !important;
-  position: static !important;
-  overscroll-behavior-y: auto !important;
-}
+/* تحرير html و body بالكامل ليعمل تمرير Chrome الأصلي بدون أي تعارض */
+html:not(.haron-modal-open),
 html:not(.haron-modal-open) body {
   overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
   height: auto !important;
-  min-height: 100dvh !important;
+  max-height: none !important;
   position: static !important;
   overscroll-behavior-y: auto !important;
+  touch-action: auto !important;
 }
 html:not(.haron-modal-open) #appView,
-html:not(.haron-modal-open) body.haron-desktop-app #appView,
+html:not(.haron-modal-open) body.haron-desktop-app #appView {
+  position: relative !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
 html:not(.haron-modal-open) .wrap,
 html:not(.haron-modal-open) body.haron-desktop-app .wrap {
   position: relative !important;
@@ -1488,7 +1490,7 @@ html:not(.haron-modal-open) body.haron-desktop-app .wrap {
   overflow: visible !important;
 }
 
-/* عند استقرار التبويب: تدفق صفحة طبيعي 100% بدون أي طبقة GPU أو قصّ */
+/* عند استقرار التبويب: تدفق HTML طبيعي 100% بدون transform أو قصّ */
 #bentoTabViewport:not(.is-swiping) {
   overflow: visible !important;
   contain: none !important;
@@ -1517,7 +1519,6 @@ html:not(.haron-modal-open) body.haron-desktop-app .wrap {
   -webkit-backface-visibility: visible !important;
 }
 
-/* أثناء السحب الأفقي الفعلي فقط */
 #bentoTabViewport.is-swiping {
   overflow: hidden !important;
 }
@@ -1526,7 +1527,6 @@ html:not(.haron-modal-open) body.haron-desktop-app .wrap {
   will-change: transform !important;
 }
 
-/* تحرير قائمة المشتركين بالكامل لتمرير لمس فوري */
 #bentoTabSubs,
 #subsList,
 #subsList .sub-card {

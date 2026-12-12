@@ -91,6 +91,7 @@
     const vp = document.getElementById("bentoTabViewport");
     const peekH = Math.max(900, window.innerHeight || 0, document.documentElement.clientHeight || 0);
     if (vp) {
+      window.__haronActivelySwiping = true;
       vp.classList.add("is-swiping");
       vp.style.minHeight = peekH + "px";
     }
@@ -155,6 +156,7 @@
 
     const vp = document.getElementById("bentoTabViewport");
     if (vp) {
+      window.__haronActivelySwiping = false;
       vp.classList.remove("is-swiping");
       vp.style.minHeight = "";
     }
@@ -186,6 +188,7 @@
 
     if (target === 2 && (Date.now() - lastPagesRenderAt > 4000)) renderEmbeddedPagesTab();
     if (target === 3) refreshEmbeddedAiHeader();
+    if (window.HaronWebNav && typeof window.HaronWebNav.unlockScroll === "function") window.HaronWebNav.unlockScroll();
     if (changed && window.scrollY > 8) {
       try { window.scrollTo({ top: 0, behavior: "instant" }); } catch (_) { window.scrollTo(0, 0); }
     }

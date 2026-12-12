@@ -24,9 +24,9 @@
     try {
       if (!_gestureArmed || !history.state || !history.state.haronGuard) {
         if (!history.state || !history.state.haronBase) {
-          history.replaceState({ haronBase: true }, "", location.pathname);
+          history.replaceState({ haronBase: true }, "", location.pathname + location.search);
         }
-        history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname);
+        history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname + location.search);
         _gestureArmed = true;
       }
     } catch (_) {}
@@ -56,7 +56,9 @@
       if (el.id === "haronWebAppLockOverlay") return false;
       if (!isElVisible(el)) return false;
       const cs = window.getComputedStyle(el);
-      return cs.pointerEvents !== "none" && (el.offsetWidth > 0 || el.offsetHeight > 0);
+      if (cs.pointerEvents === "none" || parseFloat(cs.opacity || "1") <= 0.05) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.height > 40;
     });
     list.sort((a, b) => {
       const za = parseInt(window.getComputedStyle(a).zIndex || "50", 10) || 50;
@@ -195,7 +197,7 @@
     if (performInAppBack()) {
       _lastBackAt = 0;
       window.haronHaptic?.("tick");
-      try { history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname); } catch (_) {}
+      try { history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname + location.search); } catch (_) {}
       return;
     }
 
@@ -208,7 +210,7 @@
     _lastBackAt = now;
     window.haronHaptic?.("tap");
     showBackToast("اضغط رجوع مرة أخرى للخروج من الصفحة");
-    try { history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname); } catch (_) {}
+    try { history.pushState({ haronGuard: true, seq: ++_seq }, "", location.pathname + location.search); } catch (_) {}
   });
 
   // تفعيل الحارس مع أول تفاعل للمستخدم (لضمان التزام Chrome/Safari بـ popstate)
@@ -264,38 +266,97 @@
     arm: armHistoryGuard,
     back: performInAppBack,
     syncScrollLock: syncModalScrollLock,
+    unlockScroll: forceUnlockActiveTabScroll,
   };
 
+  // === PRO8_SCROLL_GUARD_START ===
+  let _lastCulprit = "none";
+  function forceUnlockActiveTabScroll() {
+    try {
+      const openM = getOpenModals();
+      const lockOv = document.getElementById("haronWebAppLockOverlay");
+      const lockOpen = !!(lockOv && lockOv.classList.contains("open") && isElVisible(lockOv));
+      const hasModal = lockOpen || openM.length > 0;
+      document.documentElement.classList.toggle("haron-modal-open", hasModal);
+      if (hasModal) {
+        _lastCulprit = "modal:" + (lockOpen ? "appLock" : (openM[0].id || "unnamed"));
+        return;
+      }
+
+      const vp = document.getElementById("bentoTabViewport");
+      if (vp && vp.classList.contains("is-swiping") && !window.__haronActivelySwiping) {
+        vp.classList.remove("is-swiping");
+      }
+
+      const fixedList = [];
+      let el = document.getElementById("subsList") || document.querySelector(".bento-tab-pane.is-active") || document.body;
+      while (el) {
+        if (el !== document) {
+          const cs = window.getComputedStyle(el);
+          const tagId = el.id ? ("#" + el.id) : el.tagName.toLowerCase();
+          if (cs.overflowY === "hidden" || cs.overflowY === "clip") {
+            el.style.setProperty("overflow-y", "visible", "important");
+            fixedList.push(tagId + ":oy");
+          }
+          if ((el === document.documentElement || el === document.body) && (cs.overflowX === "hidden" || cs.overflowX === "clip")) {
+            el.style.setProperty("overflow-x", "visible", "important");
+            fixedList.push(tagId + ":ox");
+          }
+          if (cs.touchAction === "none") {
+            el.style.setProperty("touch-action", "auto", "important");
+            fixedList.push(tagId + ":ta");
+          }
+          if (cs.position === "fixed" && (el === document.body || el === document.documentElement || el.id === "appView")) {
+            el.style.setProperty("position", "static", "important");
+            fixedList.push(tagId + ":fix");
+          }
+        }
+        el = el.parentElement;
+      }
+      if (fixedList.length) _lastCulprit = fixedList.join(",");
+    } catch (_) {}
+  }
+
   function initOptInScrollDiag() {
-    if (!/[?&]diag=1(?:&|$)/.test(location.search)) return;
-    if (document.getElementById("haronDiagStrip")) return;
+    if (/[?&]diag=1(?:&|$)/.test(location.search)) {
+      try { sessionStorage.setItem("haron_diag_scroll", "1"); } catch (_) {}
+    } else if (/[?&]diag=0(?:&|$)/.test(location.search)) {
+      try { sessionStorage.removeItem("haron_diag_scroll"); } catch (_) {}
+    }
+    let enabled = /[?&]diag=1(?:&|$)/.test(location.search);
+    try { if (sessionStorage.getItem("haron_diag_scroll") === "1") enabled = true; } catch (_) {}
+    if (!enabled || document.getElementById("haronDiagStrip")) return;
+
     const bar = document.createElement("div");
     bar.id = "haronDiagStrip";
     bar.dir = "ltr";
-    bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:rgba(15,23,42,.95);color:#38BDF8;font:700 11px/1.35 monospace;padding:5px 8px;border-bottom:1px solid #38BDF8;pointer-events:none;white-space:pre-wrap";
+    bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:rgba(15,23,42,.95);color:#38BDF8;font:700 11px/1.35 monospace;padding:6px 8px;border-bottom:1px solid #38BDF8;pointer-events:none;white-space:pre-wrap";
     document.body.appendChild(bar);
+
     const upd = () => {
       const se = document.scrollingElement || document.documentElement;
+      const sl = document.getElementById("subsList");
+      const subPane = document.getElementById("bentoTabSubs");
       const csH = getComputedStyle(document.documentElement);
       const csB = getComputedStyle(document.body);
-      const av = document.getElementById("appView");
-      const vp = document.getElementById("bentoTabViewport");
-      const sl = document.getElementById("subsList");
-      const cards = sl ? sl.children.length : 0;
       const mo = document.documentElement.classList.contains("haron-modal-open") ? 1 : 0;
-      const sw = vp && vp.classList.contains("is-swiping") ? 1 : 0;
+      const slH = sl ? Math.round(sl.getBoundingClientRect().height) : 0;
+      const cards = sl ? sl.children.length : 0;
       bar.textContent =
-        `v=${"pro7"} sh=${se.scrollHeight} ih=${window.innerHeight} sy=${Math.round(window.scrollY)} cards=${cards} mo=${mo} sw=${sw}\n` +
-        `html=${csH.overflowX}/${csH.overflowY} body=${csB.overflowX}/${csB.overflowY} app=${av?getComputedStyle(av).overflowY:"-"} vp=${vp?getComputedStyle(vp).overflowY:"-"}`;
+        `v=pro8 sh=${se.scrollHeight} ih=${window.innerHeight} sy=${Math.round(window.scrollY)} slH=${slH} cards=${cards} mo=${mo}\n` +
+        `html=${csH.overflowX}/${csH.overflowY} body=${csB.overflowX}/${csB.overflowY} subCls=${subPane?subPane.className:"-"} fix=${_lastCulprit}`;
     };
     setInterval(upd, 450);
     window.addEventListener("scroll", upd, { passive: true });
     upd();
   }
+  // === PRO8_SCROLL_GUARD_END ===
 
   function boot() {
     initScrollTopBtn();
     syncModalScrollLock();
+    forceUnlockActiveTabScroll();
+    setInterval(forceUnlockActiveTabScroll, 1200);
     initOptInScrollDiag();
   }
   if (document.readyState === "loading") {
