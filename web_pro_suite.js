@@ -1411,8 +1411,9 @@
   }
 
   function mountHomeProHub() {
-    const home = document.querySelector("#bentoTabHome > .bento-home-grid") || document.getElementById("bentoTabHome");
-    if (!home || document.getElementById("hproHomeHubCard")) return;
+    const tabHome = document.getElementById("bentoTabHome");
+    if (!tabHome || document.getElementById("hproHomeHubCard")) return;
+    const grid = tabHome.querySelector(".bento-home-grid");
 
     // 1) شريط رادار الأعطال (يختفي تماماً عندما تكون الشبكة سليمة)
     const radarBanner = document.createElement("div");
@@ -1459,13 +1460,12 @@
       </div>
     `;
 
-    const debtCard = document.getElementById("debtCard");
-    if (debtCard && debtCard.parentElement === home) {
-      home.insertBefore(radarBanner, debtCard);
-      home.insertBefore(hub, debtCard);
+    if (grid && grid.parentElement === tabHome) {
+      tabHome.insertBefore(radarBanner, grid);
+      grid.insertAdjacentElement("afterend", hub);
     } else {
-      home.appendChild(radarBanner);
-      home.appendChild(hub);
+      tabHome.insertBefore(radarBanner, tabHome.firstChild);
+      tabHome.appendChild(hub);
     }
     paintHubSummary();
   }

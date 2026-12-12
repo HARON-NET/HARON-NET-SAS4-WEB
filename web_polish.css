@@ -1313,23 +1313,33 @@ html.haron-modal-open #haronBottomNav {
 
 
 /* === HARON_PRO_SUITE_CSS_V1_START === */
+.hpro-radar-alert,
+.hpro-hub-card {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0 !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
 .hpro-radar-alert {
   display: flex;
   align-items: center;
   gap: 10px;
   border-color: var(--m-red) !important;
   background: var(--m-red-bg) !important;
-  margin-bottom: 10px;
+  margin-bottom: 12px !important;
 }
 .hpro-hub-card {
-  margin-bottom: 12px;
+  margin-top: 12px !important;
+  margin-bottom: 14px !important;
 }
 .hpro-hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-@media (min-width: 768px) {
+@media (min-width: 720px) {
   .hpro-hub-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1340,6 +1350,9 @@ html.haron-modal-open #haronBottomNav {
   align-items: flex-start;
   text-align: right;
   gap: 3px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 11px 12px;
   border-radius: 16px;
   background: var(--m-field);
@@ -1348,8 +1361,8 @@ html.haron-modal-open #haronBottomNav {
   transition: transform 0.14s ease, border-color 0.16s ease;
 }
 .hpro-hub-btn:active { transform: scale(0.97); }
-.hpro-hub-btn b { font-size: 13px; font-weight: 700; color: var(--m-text); }
-.hpro-hub-btn small { font-size: 10.5px; color: var(--m-muted); }
+.hpro-hub-btn b { font-size: 13px; font-weight: 700; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hpro-hub-btn small { font-size: 10.5px; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .hpro-hub-ico {
   width: 32px;
   height: 32px;
@@ -1358,6 +1371,7 @@ html.haron-modal-open #haronBottomNav {
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
+  flex-shrink: 0;
 }
 .hpro-hub-ico.sky { background: rgba(56, 189, 248, 0.13); color: var(--m-sky); }
 .hpro-hub-ico.green { background: rgba(34, 197, 94, 0.13); color: var(--m-green); }
@@ -1373,6 +1387,7 @@ html.haron-modal-open #haronBottomNav {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
+  min-width: 0;
   padding: 13px;
   border-radius: 15px;
   background: var(--m-field);
