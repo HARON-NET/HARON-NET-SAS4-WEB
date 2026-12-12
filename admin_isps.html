@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>إدارة صفحات الشركات — HARON NET</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#080C12;--card:#111827;--field:#0B1220;--border:rgba(148,163,184,.18);--text:#F8FAFC;--muted:#94A3B8;--sky:#38BDF8;--green:#22C55E;--red:#EF4444;--amber:#F59E0B}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:14px 12px 90px;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+  .wrap{max-width:680px;margin:0 auto}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .top h1{margin:0;font-size:18px;font-weight:800}
+  .top small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+  input,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--field);color:var(--text);font:600 13.5px 'IBM Plex Sans Arabic',sans-serif;outline:none}
+  input:focus,select:focus{border-color:var(--sky)}
+  .btn{border:1px solid var(--border);background:var(--field);color:var(--text);padding:10px 14px;border-radius:12px;font:700 13px 'IBM Plex Sans Arabic',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn-sky{background:var(--sky);border-color:var(--sky);color:#04101B}
+  .btn-green{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.4);color:var(--green)}
+  .btn-red{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.35);color:var(--red)}
+  .btn-sm{padding:7px 10px;font-size:12px;border-radius:10px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .isp-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--border);margin-bottom:10px}
+  .logo-box{width:54px;height:54px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--border);font-weight:800;font-size:15px;color:#fff;position:relative;cursor:pointer}
+  .logo-box img{width:100%;height:100%;object-fit:cover;display:block}
+  .isp-info{flex:1;min-width:0}
+  .isp-name{font-size:14.5px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pill{font-size:10.5px;padding:2px 8px;border-radius:99px;background:rgba(56,189,248,.14);color:var(--sky);font-weight:700}
+  .isp-host{font-size:12px;color:var(--muted);margin-top:3px;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .isp-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:12px;z-index:50;overflow-y:auto}
+  .modal-bg.open{display:flex}
+  .modal-card{width:min(96vw,480px);max-height:92dvh;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .preview-bar{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;background:var(--field);border:1px dashed var(--border);margin-top:6px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:#0F172A;border:1px solid var(--sky);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>إدارة صفحات الشركات والشعارات</h1>
+      <small>تحديث فوري للويب وتطبيق الأندرويد بدون بناء APK</small>
+    </div>
+    <button class="btn btn-sky" onclick="openEditor(null)">+ إضافة صفحة</button>
+  </div>
+
+  <div class="card">
+    <div class="grid2">
+      <div>
+        <label>مفتاح الإدارة (ADMIN_SECRET)</label>
+        <input id="secInp" type="password" placeholder="أدخل مفتاح الإدارة مرة واحدة" autocomplete="off">
+      </div>
+      <div>
+        <label>رابط السيرفر (Worker)</label>
+        <input id="wrkInp" type="url" dir="ltr" placeholder="https://...">
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row">
+        <button class="btn btn-sm" onclick="toggleSec()">إظهار/إخفاء المفتاح</button>
+        <button class="btn btn-sm btn-green" onclick="loadList(true)">تحديث القائمة</button>
+      </div>
+      <span id="countLbl" style="font-size:12px;color:var(--muted);font-weight:700"></span>
+    </div>
+  </div>
+
+  <div id="listBox"></div>
+</div>
+
+<!-- اختيار صورة سريعة مباشر من الاستوديو -->
+<input id="quickFileInp" type="file" accept="image/*" style="display:none">
+
+<!-- نافذة إضافة / تعديل صفحة -->
+<div id="editModal" class="modal-bg" onclick="if(event.target===this)closeEditor()">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b id="edTitle" style="font-size:16px">إضافة صفحة جديدة</b>
+      <button class="btn btn-sm" onclick="closeEditor()">✕</button>
+    </div>
+
+    <div class="preview-bar">
+      <div id="edLogoPrev" class="logo-box" style="background:#0284C7" onclick="document.getElementById('edFileInp').click()">ISP</div>
+      <div style="flex:1;min-width:0">
+        <div class="row">
+          <button type="button" class="btn btn-sm btn-sky" onclick="document.getElementById('edFileInp').click()">اختيار / تغيير الصورة</button>
+          <button type="button" class="btn btn-sm btn-red" onclick="clearEdLogo()">حذف الصورة</button>
+        </div>
+        <div id="edLogoNote" style="font-size:11.5px;color:var(--muted);margin-top:5px">اضغط لاختيار صورة من الاستوديو (تُضغط وتُرفع تلقائياً)</div>
+      </div>
+      <input id="edFileInp" type="file" accept="image/*" style="display:none" onchange="onEdFilePicked(this)">
+    </div>
+
+    <label>اسم الصفحة / الشركة</label>
+    <input id="edName" placeholder="مثال: سوبر سيل أو Otto ISP">
+
+    <label>رابط الدخول الكامل (URL)</label>
+    <input id="edUrl" dir="ltr" placeholder="https://sas.example.iq">
+
+    <div class="grid2">
+      <div>
+        <label>النوع</label>
+        <select id="edType">
+          <option value="sas4">SAS4</option>
+          <option value="ftth">FTTH (الوطني)</option>
+          <option value="earthlink">إيرثلنك (Earthlink)</option>
+        </select>
+      </div>
+      <div>
+        <label>المعرّف بالإنكليزية (اختياري)</label>
+        <input id="edId" dir="ltr" placeholder="تلقائي مثل supercell">
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label>لون البطاقة الاحتياطي</label>
+        <input id="edColor" type="color" value="#0284C7" style="height:44px;padding:4px">
+      </div>
+      <div>
+        <label>اختصار النص (إن لم توجد صورة)</label>
+        <input id="edBadge" maxlength="10" placeholder="مثال: SC">
+      </div>
+    </div>
+
+    <label>رابط الصورة المباشر (يتعبأ تلقائياً عند اختيار صورة أو الصق رابطاً)</label>
+    <input id="edLogoUrl" dir="ltr" placeholder="https://..." oninput="refreshEdPreview()">
+
+    <div class="row" style="margin-top:14px">
+      <button id="edSaveBtn" class="btn btn-sky" style="flex:1" onclick="saveEditor()">حفظ ونشر فوراً</button>
+      <button class="btn" onclick="closeEditor()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const DEFAULT_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
+const K_SEC = "haron_isp_admin_secret_v1";
+const K_WRK = "haron_isp_admin_worker_v1";
+
+let items = [];
+let editIndex = -1;
+let pendingDataUrl = "";
+let quickTargetIdx = -1;
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, isErr) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.borderColor = isErr ? "#EF4444" : "#38BDF8";
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), 3200);
+}
+
+function getWorker() {
+  const v = ($("wrkInp").value || "").trim().replace(/\/+$/, "");
+  if (v) localStorage.setItem(K_WRK, v);
+  return v || DEFAULT_WORKER;
+}
+
+function getSecret() {
+  const v = ($("secInp").value || "").trim();
+  if (v) localStorage.setItem(K_SEC, v);
+  return v;
+}
+
+function toggleSec() {
+  const el = $("secInp");
+  el.type = el.type === "password" ? "text" : "password";
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("تعذر قراءة الصورة"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("ملف الصورة غير صالح"));
+      img.onload = () => {
+        const size = 192;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+        const scale = Math.min(size / img.width, size / img.height);
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
+        let out = c.toDataURL("image/webp", 0.88);
+        if (!out.startsWith("data:image/webp")) out = c.toDataURL("image/png");
+        if (out.length > 380000) out = c.toDataURL("image/jpeg", 0.84);
+        resolve(out);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadLogoToWorker(ispId, dataUrl) {
+  const sec = getSecret();
+  if (!sec) throw new Error("أدخل مفتاح ADMIN_SECRET أولاً في الأعلى");
+  const r = await fetch(getWorker() + "/api/admin/directory/logo", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": sec },
+    body: JSON.stringify({ id: ispId, dataUrl })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok || !j.url) throw new Error(j.error || ("فشل رفع الصورة (" + r.status + ")"));
+  return j.url;
+}
+
+async function pushItemsToWorker(nextItems) {
+  const sec = getSecret();
+  if (!sec) throw new Error("أدخل مفتاح ADMIN_SECRET أولاً في الأعلى");
+  const r = await fetch(getWorker() + "/api/admin/directory/isps", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Secret": sec },
+    body: JSON.stringify({ items: nextItems })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ("فشل الحفظ (" + r.status + ")"));
+  items = j.items || nextItems;
+  renderList();
+  return j;
+}
+
+async function loadList(notify) {
+  $("listBox").innerHTML = '<div class="card" style="text-align:center;color:var(--muted)">جاري تحميل قائمة الصفحات...</div>';
+  try {
+    const r = await fetch(getWorker() + "/api/directory/isps?t=" + Date.now(), { cache: "no-store" });
+    const j = await r.json();
+    if (!j.ok || !Array.isArray(j.items)) throw new Error("استجابة غير صالحة");
+    items = j.items;
+    renderList();
+    if (notify) showToast("✓ تم تحديث القائمة (" + items.length + " صفحة)");
+  } catch (e) {
+    $("listBox").innerHTML = '<div class="card" style="text-align:center;color:var(--red)">تعذر الاتصال بالسيرفر: ' + esc(e.message) + '</div>';
+  }
+}
+
+function renderList() {
+  $("countLbl").textContent = items.length + " صفحات مفعّلة";
+  if (!items.length) {
+    $("listBox").innerHTML = '<div class="card" style="text-align:center;color:var(--muted)">لا توجد صفحات حالياً — اضغط «+ إضافة صفحة»</div>';
+    return;
+  }
+  $("listBox").innerHTML = items.map((it, i) => {
+    const logoHtml = it.logo
+      ? `<img src="${esc(it.logo)}" alt="" onerror="this.remove()">`
+      : esc(it.badge || "ISP");
+    return `
+      <div class="isp-item">
+        <div class="logo-box" style="background:${esc(it.color || '#0284C7')}" title="اضغط لتغيير الصورة" onclick="triggerQuickPhoto(${i})">${logoHtml}</div>
+        <div class="isp-info">
+          <div class="isp-name">
+            <span>${esc(it.name)}</span>
+            <span class="pill">${esc((it.type || 'sas4').toUpperCase())}</span>
+          </div>
+          <div class="isp-host">${esc(it.host || it.url)}</div>
+          <div class="isp-acts">
+            <button class="btn btn-sm btn-green" onclick="triggerQuickPhoto(${i})">${it.logo ? "تغيير الصورة" : "إضافة صورة"}</button>
+            <button class="btn btn-sm" onclick="openEditor(${i})">تعديل</button>
+            ${i > 0 ? `<button class="btn btn-sm" onclick="moveItem(${i},-1)">↑</button>` : ""}
+            ${i < items.length - 1 ? `<button class="btn btn-sm" onclick="moveItem(${i},1)">↓</button>` : ""}
+            <button class="btn btn-sm btn-red" onclick="deleteItem(${i})">حذف</button>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function triggerQuickPhoto(idx) {
+  if (!getSecret()) {
+    showToast("أدخل مفتاح ADMIN_SECRET في الأعلى أولاً", true);
+    $("secInp").focus();
+    return;
+  }
+  quickTargetIdx = idx;
+  const inp = $("quickFileInp");
+  inp.value = "";
+  inp.click();
+}
+
+$("quickFileInp").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || quickTargetIdx < 0 || !items[quickTargetIdx]) return;
+  const idx = quickTargetIdx;
+  const target = items[idx];
+  try {
+    showToast("جاري ضغط ورفع الصورة...");
+    const dataUrl = await compressImage(file);
+    const url = await uploadLogoToWorker(target.id || ("isp_" + idx), dataUrl);
+    const next = items.map((x, k) => k === idx ? Object.assign({}, x, { logo: url }) : x);
+    await pushItemsToWorker(next);
+    showToast("✓ تم تحديث صورة «" + target.name + "» فوراً!");
+  } catch (err) {
+    showToast(err.message || "فشل تحديث الصورة", true);
+  }
+});
+
+function openEditor(idx) {
+  editIndex = (typeof idx === "number" && idx >= 0) ? idx : -1;
+  pendingDataUrl = "";
+  $("edFileInp").value = "";
+  const it = editIndex >= 0 ? items[editIndex] : null;
+  $("edTitle").textContent = it ? ("تعديل: " + it.name) : "إضافة صفحة جديدة";
+  $("edName").value = it ? (it.name || "") : "";
+  $("edUrl").value = it ? (it.url || "") : "";
+  $("edType").value = it ? (it.type || "sas4") : "sas4";
+  $("edId").value = it ? (it.id || "") : "";
+  $("edColor").value = (it && /^#[0-9a-f]{6}$/i.test(it.color || "")) ? it.color : "#0284C7";
+  $("edBadge").value = it ? (it.badge || "") : "";
+  $("edLogoUrl").value = it ? (it.logo || "") : "";
+  $("edLogoNote").textContent = "اضغط لاختيار صورة من الاستوديو (تُضغط وتُرفع تلقائياً)";
+  refreshEdPreview();
+  $("editModal").classList.add("open");
+}
+
+function closeEditor() {
+  $("editModal").classList.remove("open");
+}
+
+function refreshEdPreview() {
+  const box = $("edLogoPrev");
+  box.style.background = $("edColor").value || "#0284C7";
+  const src = pendingDataUrl || ($("edLogoUrl").value || "").trim();
+  if (src) {
+    box.innerHTML = `<img src="${esc(src)}" alt="">`;
+  } else {
+    box.textContent = ($("edBadge").value || $("edName").value.slice(0, 2) || "ISP").toUpperCase();
+  }
+}
+
+function clearEdLogo() {
+  pendingDataUrl = "";
+  $("edLogoUrl").value = "";
+  $("edLogoNote").textContent = "تمت إزالة الصورة — سيظهر الاختصار الملون";
+  refreshEdPreview();
+}
+
+async function onEdFilePicked(inp) {
+  const file = inp.files && inp.files[0];
+  if (!file) return;
+  try {
+    pendingDataUrl = await compressImage(file);
+    $("edLogoNote").textContent = "✓ الصورة جاهزة للرفع الفوري عند الضغط على «حفظ ونشر»";
+    refreshEdPreview();
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+async function saveEditor() {
+  const name = $("edName").value.trim();
+  let url = $("edUrl").value.trim();
+  if (!name || !url) { showToast("أدخل اسم الصفحة ورابط الدخول", true); return; }
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+
+  let host = "";
+  try { host = new URL(url).host; } catch (_) { host = url.replace(/^https?:\/\//i, "").split("/")[0]; }
+
+  let id = $("edId").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  if (!id) {
+    id = host.split(".")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "") || ("isp_" + Date.now().toString(36));
+    if (editIndex < 0 && items.some((x) => x.id === id)) id = id + "_" + Date.now().toString(36).slice(-3);
+  }
+
+  const btn = $("edSaveBtn");
+  btn.disabled = true;
+  btn.textContent = "جاري الحفظ...";
+  try {
+    let logo = $("edLogoUrl").value.trim();
+    if (pendingDataUrl) {
+      btn.textContent = "جاري رفع الصورة...";
+      logo = await uploadLogoToWorker(id, pendingDataUrl);
+    }
+    const obj = {
+      id,
+      name,
+      host,
+      url,
+      type: $("edType").value || "sas4",
+      logo,
+      color: $("edColor").value || "#0284C7",
+      badge: ($("edBadge").value.trim() || id.slice(0, 2).toUpperCase()).slice(0, 10)
+    };
+    const next = items.slice();
+    if (editIndex >= 0) next[editIndex] = obj;
+    else next.push(obj);
+
+    btn.textContent = "جاري النشر...";
+    await pushItemsToWorker(next);
+    closeEditor();
+    showToast("✓ تم حفظ ونشر «" + name + "» بنجاح!");
+  } catch (e) {
+    showToast(e.message || "حدث خطأ أثناء الحفظ", true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "حفظ ونشر فوراً";
+  }
+}
+
+async function moveItem(idx, dir) {
+  const j = idx + dir;
+  if (j < 0 || j >= items.length) return;
+  const next = items.slice();
+  const tmp = next[idx]; next[idx] = next[j]; next[j] = tmp;
+  try {
+    await pushItemsToWorker(next);
+    showToast("✓ تم تحديث الترتيب");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+async function deleteItem(idx) {
+  const it = items[idx];
+  if (!it || !confirm("حذف صفحة «" + it.name + "» من القائمة؟")) return;
+  const next = items.filter((_, k) => k !== idx);
+  if (!next.length) { showToast("يجب إبقاء صفحة واحدة على الأقل", true); return; }
+  try {
+    await pushItemsToWorker(next);
+    showToast("✓ تم حذف «" + it.name + "»");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+$("wrkInp").value = localStorage.getItem(K_WRK) || DEFAULT_WORKER;
+$("secInp").value = localStorage.getItem(K_SEC) || "";
+$("secInp").addEventListener("change", getSecret);
+$("wrkInp").addEventListener("change", () => loadList(false));
+loadList(false);
+</script>
+</body>
+</html>
