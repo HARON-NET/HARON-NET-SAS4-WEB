@@ -1462,13 +1462,24 @@ html.haron-modal-open #haronBottomNav {
 
 
 /* === HARON_NATIVE_SCROLL_FIX_V1_START === */
-/* استخدام overflow-x: clip بدلاً من hidden على الجذر لمنع تعليق التمرير في Chrome */
-html:not(.haron-modal-open),
-html:not(.haron-modal-open) body {
+/* html فقط يتولى التمرير العمودي، و body يبقى overflow:visible لمنع قفل التمرير في Chrome */
+html:not(.haron-modal-open) {
   overflow-x: clip !important;
   overflow-y: auto !important;
   height: auto !important;
+  overscroll-behavior-y: auto !important;
+}
+html:not(.haron-modal-open) body {
+  overflow: visible !important;
+  height: auto !important;
+  overscroll-behavior-y: auto !important;
   -webkit-overflow-scrolling: touch;
+}
+#appView,
+#appView .wrap {
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: visible !important;
 }
 
 /* عند استقرار التبويب: إلغاء طبقات GPU المتراكمة وتفعيل التمرير الأصلي للمتصفح */
@@ -1477,6 +1488,7 @@ html:not(.haron-modal-open) body {
   overflow-y: visible !important;
   contain: none !important;
   height: auto !important;
+  max-height: none !important;
 }
 #bentoTabViewport:not(.is-swiping) .bento-tab-track {
   display: block !important;
@@ -1498,7 +1510,7 @@ html:not(.haron-modal-open) body {
   -webkit-backface-visibility: visible !important;
 }
 
-/* أثناء السحب الأفقي الفعلي فقط: إعادة مسار Flex السلس */
+/* أثناء السحب الأفقي الفعلي فقط */
 #bentoTabViewport.is-swiping {
   overflow: hidden !important;
 }

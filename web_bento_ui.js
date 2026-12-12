@@ -89,7 +89,7 @@
     if (inTransition) return;
     inTransition = true;
     const vp = document.getElementById("bentoTabViewport");
-    const peekH = Math.max(520, Math.min(window.innerHeight - 130, 820));
+    const peekH = Math.max(600, window.innerHeight - 90);
     if (vp) {
       vp.classList.add("is-swiping");
       vp.style.minHeight = peekH + "px";
@@ -408,7 +408,7 @@
           active = false;
           return;
         }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy) * 1.75) {
           if (canChildScrollHorizInDir(touchTarget, dx)) {
             lockedVert = true;
             active = false;
