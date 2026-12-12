@@ -235,6 +235,8 @@
   };
 
   window.haronSubsChipFilter = function (flt) {
+    const sl = document.getElementById("subsList");
+    if (sl) sl.__haronLastHtml = "";
     if (typeof window.setFilter === "function") window.setFilter(flt);
     syncFilterChips(flt);
   };

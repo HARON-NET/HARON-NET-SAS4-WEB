@@ -311,13 +311,13 @@ async function loadSubs(silent = false) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadSubs(silent);
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadSubs(silent);
   const el = document.getElementById("subsList");
-  if (!silent) el.innerHTML = typeof window.haronSkeletonHtml === 'function' ? window.haronSkeletonHtml(4) : '<div class="card" style="text-align:center;color:var(--m-muted)">جاري جلب المشتركين...</div>';
+  if (!silent) { el.__haronLastHtml = ""; el.innerHTML = typeof window.haronSkeletonHtml === 'function' ? window.haronSkeletonHtml(4) : '<div class="card" style="text-align:center;color:var(--m-muted)">جاري جلب المشتركين...</div>'; }
   const [ru, om] = await Promise.all([
     sasReq("POST", "index/user", { page: 1, count: 500, columns: ["idx","username","firstname","lastname","expiration","parent_username","name","loan_balance","traffic","remaining_days"], connection: -1, profile_id: -1, parent_id: -1, sub_users: true, mac: "", direction: "asc", sortBy: "username", search: "" }),
     fetchOnlineMap()
   ]);
   if (!ru.ok || !ru.json || !Array.isArray(ru.json.data)) {
-    if (!silent) el.innerHTML = '<div class="card" style="color:#FCA5A5">تعذر جلب المشتركين (' + ru.status + ')</div>';
+    if (!silent) { el.__haronLastHtml = ""; el.innerHTML = '<div class="card" style="color:#FCA5A5">تعذر جلب المشتركين (' + ru.status + ')</div>'; }
     return;
   }
   allSubs = ru.json.data.map(u => {
@@ -529,6 +529,7 @@ function renderList() {
   const el = document.getElementById("subsList");
   if (!el) return;
   if (!list.length) {
+    el.__haronLastHtml = "";
     el.innerHTML = `<div class="card" style="text-align:center;color:var(--m-muted);padding:22px">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا توجد نتائج مطابقة"}</div>`;
     return;
   }
@@ -608,7 +609,7 @@ function renderList() {
       </div>
     </div>`;
   }).join("");
-  if (el.__haronLastHtml !== __haronNextHtml) {
+  if ((el.__haronLastHtml !== __haronNextHtml || !el.querySelector(".sub-card"))) {
     el.__haronLastHtml = __haronNextHtml;
     el.innerHTML = __haronNextHtml;
   }
