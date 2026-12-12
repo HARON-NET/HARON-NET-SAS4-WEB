@@ -1320,7 +1320,6 @@ html.haron-modal-open #haronBottomNav {
 .hpro-radar-alert,
 .hpro-hub-card {
   grid-column: 1 / -1 !important;
-  display: block !important;
   width: 100% !important;
   max-width: 100%;
   min-width: 0 !important;
@@ -1328,7 +1327,7 @@ html.haron-modal-open #haronBottomNav {
   box-sizing: border-box !important;
 }
 .hpro-radar-alert {
-  display: flex !important;
+  display: flex;
   align-items: center;
   gap: 10px;
   border-color: var(--m-red) !important;
@@ -1460,3 +1459,60 @@ html.haron-modal-open #haronBottomNav {
   }
 }
 /* === HARON_PRO_SUITE_CSS_V1_END === */
+
+
+/* === HARON_NATIVE_SCROLL_FIX_V1_START === */
+/* استخدام overflow-x: clip بدلاً من hidden على الجذر لمنع تعليق التمرير في Chrome */
+html:not(.haron-modal-open),
+html:not(.haron-modal-open) body {
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  height: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* عند استقرار التبويب: إلغاء طبقات GPU المتراكمة وتفعيل التمرير الأصلي للمتصفح */
+#bentoTabViewport:not(.is-swiping) {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  contain: none !important;
+  height: auto !important;
+}
+#bentoTabViewport:not(.is-swiping) .bento-tab-track {
+  display: block !important;
+  transform: none !important;
+  will-change: auto !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+}
+#bentoTabViewport:not(.is-swiping) .bento-tab-pane.is-collapsed {
+  display: none !important;
+}
+#bentoTabViewport:not(.is-swiping) .bento-tab-pane.is-active {
+  display: block !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  transform: none !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+}
+
+/* أثناء السحب الأفقي الفعلي فقط: إعادة مسار Flex السلس */
+#bentoTabViewport.is-swiping {
+  overflow: hidden !important;
+}
+#bentoTabViewport.is-swiping .bento-tab-track {
+  display: flex !important;
+  will-change: transform !important;
+}
+
+/* ضمان تمدد قائمة المشتركين وتمريرها بحرية كاملة */
+#bentoTabSubs,
+#subsList {
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+  touch-action: pan-y;
+}
+/* === HARON_NATIVE_SCROLL_FIX_V1_END === */

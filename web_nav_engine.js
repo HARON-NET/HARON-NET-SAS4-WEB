@@ -54,7 +54,9 @@
   function getOpenModals() {
     const list = Array.from(document.querySelectorAll(".modal-bg")).filter((el) => {
       if (el.id === "haronWebAppLockOverlay") return false;
-      return isElVisible(el);
+      if (!isElVisible(el)) return false;
+      const cs = window.getComputedStyle(el);
+      return cs.pointerEvents !== "none" && (el.offsetWidth > 0 || el.offsetHeight > 0);
     });
     list.sort((a, b) => {
       const za = parseInt(window.getComputedStyle(a).zIndex || "50", 10) || 50;
@@ -215,7 +217,10 @@
     setTimeout(syncModalScrollLock, 60);
   };
   document.addEventListener("pointerdown", onUserAct, { passive: true, capture: true });
-  document.addEventListener("touchstart", () => armHistoryGuard(true), { passive: true, capture: true });
+  const markUserScrolling = () => { window.__haronTouchScrollUntil = Date.now() + 1800; };
+  document.addEventListener("touchstart", () => { markUserScrolling(); armHistoryGuard(true); }, { passive: true, capture: true });
+  document.addEventListener("touchmove", markUserScrolling, { passive: true, capture: true });
+  window.addEventListener("scroll", markUserScrolling, { passive: true });
   document.addEventListener("click", () => setTimeout(syncModalScrollLock, 80), { passive: true, capture: true });
   document.addEventListener("keydown", (e) => {
     armHistoryGuard(true);

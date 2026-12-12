@@ -380,7 +380,8 @@ function startLiveLoop() {
       });
       const _subsPane = document.getElementById("bentoTabSubs");
       const _modalOpen = document.documentElement.classList.contains("haron-modal-open");
-      if (!_modalOpen && (!_subsPane || _subsPane.classList.contains("is-active"))) renderList();
+      const _scrolling = Date.now() < (window.__haronTouchScrollUntil || 0);
+      if (!_modalOpen && !_scrolling && (!_subsPane || _subsPane.classList.contains("is-active"))) renderList();
       if (typeof activeDetailUid !== "undefined" && activeDetailUid && typeof renderDetailBody === "function") {
         const _tab = (typeof activeDetailTab !== "undefined") ? activeDetailTab : "info";
         const _ae = document.activeElement;

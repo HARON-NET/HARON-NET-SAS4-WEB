@@ -90,7 +90,12 @@
     inTransition = true;
     const vp = document.getElementById("bentoTabViewport");
     const peekH = Math.max(520, Math.min(window.innerHeight - 130, 820));
-    if (vp) vp.style.minHeight = peekH + "px";
+    if (vp) {
+      vp.classList.add("is-swiping");
+      vp.style.minHeight = peekH + "px";
+    }
+    const tr0 = ensureTrack();
+    if (tr0) tr0.style.transform = `translate3d(${-(3 - liveProgress) * 100}%, 0, 0)`;
 
     if (!lastPagesRenderAt) renderEmbeddedPagesTab();
     refreshEmbeddedAiHeader();
@@ -149,10 +154,13 @@
     inTransition = false;
 
     const vp = document.getElementById("bentoTabViewport");
-    if (vp) vp.style.minHeight = "";
+    if (vp) {
+      vp.classList.remove("is-swiping");
+      vp.style.minHeight = "";
+    }
 
     const t = ensureTrack();
-    if (t) t.style.transform = `translate3d(${-(3 - target) * 100}%, 0, 0)`;
+    if (t) t.style.transform = "none";
 
     for (let i = 0; i < TAB_IDS.length; i++) {
       const pane = document.getElementById(TAB_IDS[i]);
@@ -395,7 +403,7 @@
       const dx = ev.touches[0].clientX - sx;
       const dy = ev.touches[0].clientY - sy;
       if (!horiz) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        if (Math.abs(dy) > 7 && Math.abs(dy) >= Math.abs(dx)) {
           lockedVert = true;
           active = false;
           return;
