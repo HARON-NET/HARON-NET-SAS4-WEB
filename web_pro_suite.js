@@ -1426,12 +1426,12 @@
     hub.id = "hproHomeHubCard";
     hub.className = "card hpro-hub-card";
     hub.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:8px">
           <span class="hset-ico-box sky" style="width:30px;height:30px;border-radius:9px">${SVG.spark}</span>
           <b style="font-size:14px;color:var(--m-text)">مركز القيادة الاحترافي</b>
         </div>
-        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:4px 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px" onclick="window.HaronProSuite.openSubRequestsModal()">
+        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap" onclick="window.HaronProSuite.openSubRequestsModal()">
           ${SVG.inbox}<span>طلبات المشتركين</span>
           <span id="hproReqBadge" style="display:none;background:var(--m-red);color:#fff;border-radius:99px;padding:1px 6px;font-size:10.5px;font-weight:800"></span>
         </button>
