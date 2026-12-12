@@ -672,7 +672,6 @@
   }
 
   function paintRadarBanner() {
-    if (!isFtthPortalActive()) { const sl = document.getElementById("hproRadarAlertSlot"); if (sl) sl.style.display = "none"; return; }
     const slot = document.getElementById("hproRadarAlertSlot");
     if (!slot) return;
     const { alerts } = _lastRadarReport;
@@ -693,13 +692,7 @@
     `;
   }
 
-  function isFtthPortalActive() {
-    if (typeof window.isFtthMode === "function") return !!window.isFtthMode();
-    return document.documentElement.getAttribute("data-portal") === "ftth";
-  }
-
   function openRadarModal() {
-    if (!isFtthPortalActive()) { if (typeof window.elToast === "function") window.elToast("رادار الأعطال متاح فقط في صفحات FTTH"); return; }
     const rep = analyzeRadar();
     const overallPct = rep.activeNow ? Math.round((rep.onlineNow / rep.activeNow) * 100) : 100;
     const listHtml = rep.groups.length
