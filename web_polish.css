@@ -1744,3 +1744,19 @@ html:not(.haron-modal-open) #haronBottomNav {
   border-color: rgba(34, 197, 94, 0.35) !important;
 }
 /* === HARON_ACTIVE_LIC_MANAGE_V1_END === */
+
+/* === HARON_PRO_HUB_FTTH_ONLY_V1_START === */
+#hproHomeHubCard:not([data-ftth-show="1"]) {
+  display: none !important;
+}
+#haronProModal {
+  z-index: 95 !important;
+}
+#hproHomeHubCard button,
+#hproHomeHubCard .hpro-hub-btn {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+/* === HARON_PRO_HUB_FTTH_ONLY_V1_END === */

@@ -130,6 +130,7 @@
         </div>
         <div id="hproModalBody" style="overflow-y:auto;flex:1;padding-left:2px">${bodyHtml}</div>
       </div>`;
+    m.style.zIndex = "95";
     m.style.display = "flex";
     if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") {
       window.HaronWebNav.syncScrollLock();
@@ -672,6 +673,7 @@
   }
 
   function paintRadarBanner() {
+    if (!isFtthHubAllowed()) { const sl = document.getElementById("hproRadarAlertSlot"); if (sl) sl.style.display = "none"; return; }
     const slot = document.getElementById("hproRadarAlertSlot");
     if (!slot) return;
     const { alerts } = _lastRadarReport;
@@ -771,6 +773,7 @@
     if (arr.length > 300) arr.length = 300;
     localStorage.setItem(K_CASH_LEDGER, JSON.stringify(arr));
     paintHubSummary();
+    syncHomeProHubVisibility();
   }
 
   function getTodayTotals() {
@@ -1402,6 +1405,31 @@
   // ===========================================================================
   // 10) التركيب الذكي على الرئيسية + المشتركين + الصفحات + تفاصيل المشترك
   // ===========================================================================
+  // === HARON_PRO_HUB_FTTH_GATE_START ===
+  function isFtthHubAllowed() {
+    try { if (typeof window.isFtthMode === "function") return !!window.isFtthMode(); } catch (_) {}
+    try { if (typeof getPortalMode === "function") return getPortalMode() === "ftth"; } catch (_) {}
+    return document.documentElement.getAttribute("data-portal") === "ftth";
+  }
+
+  function syncHomeProHubVisibility() {
+    const show = isFtthHubAllowed();
+    const val = show ? "1" : "0";
+    const hub = document.getElementById("hproHomeHubCard");
+    if (hub) {
+      if (hub.getAttribute("data-ftth-show") !== val) {
+        hub.setAttribute("data-ftth-show", val);
+      }
+      const wantDisp = show ? "" : "none";
+      if (hub.style.display !== wantDisp) hub.style.display = wantDisp;
+    }
+    const radar = document.getElementById("hproRadarAlertSlot");
+    if (radar && !show && radar.style.display !== "none") {
+      radar.style.display = "none";
+    }
+  }
+  // === HARON_PRO_HUB_FTTH_GATE_END ===
+
   function paintHubSummary() {
     const cfSub = document.getElementById("hproCashSub");
     if (cfSub) {
@@ -1571,6 +1599,7 @@
   }
 
   window.HaronProSuite = {
+    syncHubVisibility: syncHomeProHubVisibility,
     closeModal: closeProModal,
     exportCsv: exportSubscribersCsv,
     openExportModal,
@@ -1598,6 +1627,7 @@
   };
 
   function boot() {
+    setInterval(syncHomeProHubVisibility, 1000);
     mountHomeProHub();
     mountSubsExportChip();
     mountAiCopilotCard();
