@@ -1581,3 +1581,166 @@ html:not(.haron-modal-open) #haronBottomNav {
   pointer-events: none !important;
 }
 /* === HARON_DOCK_CLICK_FIX_V1_END === */
+
+/* === HARON_ACTIVE_LIC_MANAGE_V1_START === */
+#licenseModal.haron-lic-managed .haron-lic-card-host > :not(#haronActiveLicView) {
+  display: none !important;
+}
+#licenseModal:not(.haron-lic-managed) #haronActiveLicView {
+  display: none !important;
+}
+#licenseModal:not(.haron-lic-switch-mode) #haronLicSwitchBar {
+  display: none !important;
+}
+#licenseModal .haron-hide-trial-btn {
+  display: none !important;
+}
+.hlic-switch-bar {
+  margin-bottom: 10px;
+}
+.hlic-back-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--m-border);
+  background: var(--m-field);
+  color: var(--m-sky);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.hlic-active-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: right;
+}
+.hlic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hlic-title {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--m-text);
+}
+.hlic-sub {
+  font-size: 11.5px;
+  color: var(--m-muted);
+  margin-top: 2px;
+}
+.hlic-close-x {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  flex-shrink: 0;
+}
+.hlic-hero {
+  background: var(--m-field);
+  border: 1px solid var(--m-green);
+  border-radius: 16px;
+  padding: 14px;
+}
+.hlic-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hlic-pill-ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--m-green);
+  font-size: 12px;
+  font-weight: 800;
+}
+.hlic-hero-sub {
+  font-size: 11.5px;
+  color: var(--m-muted);
+  font-weight: 600;
+}
+.hlic-owner {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--m-text);
+  word-break: break-word;
+}
+.hlic-days {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--m-green);
+  font-variant-numeric: tabular-nums;
+}
+.hlic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hlic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--m-field);
+  border: 1px solid var(--m-border);
+}
+.hlic-lbl {
+  font-size: 12px;
+  color: var(--m-muted);
+  flex-shrink: 0;
+}
+.hlic-val-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hlic-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--m-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hlic-mini-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--m-border);
+  background: var(--m-card);
+  color: var(--m-sky);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.hlic-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hlic-btn-primary {
+  background: var(--m-sky) !important;
+  color: #fff !important;
+}
+.hlic-btn-sec {
+  color: var(--m-text) !important;
+}
+.hlic-btn-wa {
+  color: var(--m-green) !important;
+  border-color: rgba(34, 197, 94, 0.35) !important;
+}
+/* === HARON_ACTIVE_LIC_MANAGE_V1_END === */
