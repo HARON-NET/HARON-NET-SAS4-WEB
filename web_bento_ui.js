@@ -282,7 +282,7 @@
     let pointerActive = false;
     let activePointerId = null;
     let dragging = false;
-    let startX = 0;
+    let startX = 0, startY = 0;
     let lastDragPos = 0;
 
     function calcDragPos(clientX) {
@@ -300,12 +300,13 @@
       activePointerId = ev.pointerId;
       dragging = false;
       startX = ev.clientX;
+      startY = ev.clientY;
       lastDragPos = liveProgress;
     });
 
     window.addEventListener("pointermove", (ev) => {
       if (!pointerActive || ev.pointerId !== activePointerId) return;
-      if (!dragging && Math.abs(ev.clientX - startX) > 10) {
+      if (!dragging && Math.abs(ev.clientX - startX) > 26 && Math.abs(ev.clientX - startX) > Math.abs(ev.clientY - startY) * 1.4) {
         dragging = true;
         cancelLiveAnim();
         beginTransition();
@@ -323,7 +324,7 @@
 
       if (!dragging) return; // النقر العادي يتولاه حدث click المباشر على الزر
       dragging = false;
-      lastDockDragEndAt = performance.now();
+      if (!cancelled) lastDockDragEndAt = performance.now();
 
       if (cancelled) {
         animateToTab(currentTab);

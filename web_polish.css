@@ -1536,3 +1536,48 @@ html:not(.haron-modal-open) body.haron-desktop-app .wrap {
   touch-action: auto !important;
 }
 /* === HARON_NATIVE_SCROLL_FIX_V1_END === */
+
+/* === HARON_DOCK_CLICK_FIX_V1_START === */
+/* إبعاد زر التمرير السريع وزر الصعود للأعلى عن منتصف الكبسولة العائمة تماماً */
+#haronScrollFab {
+  bottom: 96px !important;
+  left: 16px !important;
+  right: auto !important;
+  z-index: 44 !important;
+  transform: translate3d(0, 16px, 0) scale(.8) !important;
+}
+#haronScrollFab.show {
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+#haronScrollFab.show:active {
+  transform: translate3d(0, 0, 0) scale(.88) !important;
+}
+#haronScrollTopBtn {
+  bottom: 96px !important;
+  right: 16px !important;
+  left: auto !important;
+  z-index: 44 !important;
+}
+#haronParityToast {
+  pointer-events: none !important;
+}
+
+/* ضمان أولوية الكبسولة العائمة فوق محتوى الصفحة وعدم اعتراض الحبة المنزلقة أو الأيقونات للنقرات */
+html:not(.haron-modal-open) #haronBottomNav {
+  z-index: 48 !important;
+  pointer-events: auto !important;
+}
+#haronBottomNavPill {
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+#haronBottomNav .haron-nav-item {
+  position: relative !important;
+  z-index: 2 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+#haronBottomNav .haron-nav-item * {
+  pointer-events: none !important;
+}
+/* === HARON_DOCK_CLICK_FIX_V1_END === */
