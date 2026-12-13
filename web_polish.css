@@ -2022,3 +2022,180 @@ html:not(.haron-modal-open) #haronBottomNav {
   margin-bottom: 10px !important;
 }
 /* === HARON_M3_EXPRESSIVE_PHASE4_END === */
+
+/* === HARON_M3_PAGES_REDESIGN_START === */
+.m3-ws-hero {
+  background: var(--m3-hero-bg);
+  color: var(--m3-hero-ink);
+  border-radius: 28px;
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.m3-ws-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.m3-ws-live-chip,
+.m3-ws-count-chip {
+  background: rgba(9, 35, 56, 0.12);
+  color: var(--m3-hero-ink);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.m3-ws-hero-mid {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 14px;
+}
+.m3-ws-hero-meta { min-width: 0; flex: 1; }
+.m3-ws-hero-meta b {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--m3-hero-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m3-ws-hero-meta div {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.80;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m3-ws-hero-actions { display: flex; gap: 8px; }
+.m3-ws-hero-primary,
+.m3-ws-hero-secondary {
+  flex: 1;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.m3-ws-hero-primary { background: var(--m3-hero-ink); color: var(--m3-hero-bg); }
+.m3-ws-hero-secondary { background: rgba(9, 35, 56, 0.12); color: var(--m3-hero-ink); }
+
+.m3-isp-rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 14px;
+  scrollbar-width: none;
+}
+.m3-isp-rail::-webkit-scrollbar { display: none; }
+.m3-isp-rail-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  border: none;
+  background: var(--m-card);
+  color: var(--m-text);
+  cursor: pointer;
+  text-align: right;
+}
+.m3-isp-rail-chip b { display: block; font-size: 12.5px; font-weight: 800; }
+.m3-isp-rail-chip small { display: block; font-size: 10px; color: var(--m-muted); font-weight: 700; }
+.m3-isp-rail-custom { background: var(--m3-tile-blue); color: var(--m-sky); }
+
+.m3-pg-search-wrap input {
+  width: 100%;
+  border-radius: 999px !important;
+  padding: 10px 16px !important;
+  margin-bottom: 9px !important;
+}
+.m3-pages-filters {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.m3-pg-fchip {
+  flex-shrink: 0;
+  border: 1px solid var(--m-border);
+  background: var(--m-card);
+  color: var(--m-muted);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.m3-pg-fchip.on { background: var(--m-sky); color: var(--m3-hero-ink); border-color: transparent; }
+
+.m3-ws-group { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.m3-ws-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  background: var(--m-card);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.m3-ws-row:active { transform: scale(0.985); }
+.m3-ws-row:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+.m3-ws-row:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+.m3-ws-row.is-current { background: var(--m3-tile-teal); }
+.m3-ws-info { min-width: 0; flex: 1; }
+.m3-ws-top { display: flex; align-items: center; gap: 6px; }
+.m3-ws-top b { font-size: 14px; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m3-ws-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--m3-tile-blue);
+  color: var(--m-sky);
+}
+.m3-ws-badge.ftth { background: var(--m3-tile-teal); color: var(--m-green); }
+.m3-ws-badge.earthlink { background: var(--m3-tile-plum); color: #C084FC; }
+.m3-ws-user { font-size: 12.5px; font-weight: 700; color: var(--m-sky); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m3-ws-host { font-size: 11px; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m3-ws-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.m3-ws-go {
+  border: none;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--m-sky);
+  color: var(--m3-hero-ink);
+  cursor: pointer;
+}
+.m3-ws-go.active { background: var(--m-card); color: var(--m-green); }
+.m3-ws-del {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: var(--m-field);
+  color: var(--m-red);
+  font-weight: 800;
+  cursor: pointer;
+}
+.m3-pg-empty {
+  text-align: center;
+  color: var(--m-muted);
+  font-size: 13px;
+  padding: 20px !important;
+  border-radius: 24px !important;
+  margin-bottom: 14px;
+}
+/* === HARON_M3_PAGES_REDESIGN_END === */

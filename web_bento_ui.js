@@ -534,6 +534,7 @@
     const curPreset = matchIspPreset(curUrl, curType);
     const curComp = (curPreset && curPreset.name) || localStorage.getItem("web_company_name") || (curType === "ftth" ? "الوطني FTTH" : curType === "earthlink" ? "إيرثلنك" : "SAS4");
     const cleanHost = String(curUrl).replace(/^https?:\/\//i, "").split("/")[0] || curUrl;
+    const curTypeLbl = curType === "ftth" ? "FTTH" : (curType === "earthlink" ? "Earthlink" : "SAS4");
 
     let pages = [];
     try {
@@ -546,6 +547,10 @@
       }
     } catch (_) {}
 
+    const activeFilter = window.__haronPagesFilter || "all";
+    const activeSearch = (window.__haronPagesQuery || "").trim().toLowerCase();
+    const composerOpen = window.__haronPagesComposerOpen === true || pages.length === 0;
+
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const ICO_EYE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
     const ICO_HIST = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
@@ -553,38 +558,85 @@
     const ICO_CHAT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
     const ICO_OUT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
 
-    const savedHtml = pages.length
-      ? `<div class="hpages-saved-grid">${pages.map((p, idx) => {
+    const normType = (p) => {
+      const pUrl = String(p.loginUrl || p.apiBase || "");
+      return p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : "sas4");
+    };
+
+    const counts = { all: pages.length, sas4: 0, ftth: 0, earthlink: 0 };
+    pages.forEach((p) => {
+      const t = normType(p);
+      if (counts[t] !== undefined) counts[t]++;
+    });
+
+    const filteredPages = pages.map((p, idx) => ({ p, idx })).filter(({ p }) => {
+      const t = normType(p);
+      if (activeFilter !== "all" && t !== activeFilter) return false;
+      if (!activeSearch) return true;
+      const pUrl = String(p.loginUrl || p.apiBase || "").toLowerCase();
+      const pUser = String(p.username || p.user || p.name || "").toLowerCase();
+      const pr = matchIspPreset(pUrl, t);
+      const pName = String((pr && pr.name) || "").toLowerCase();
+      return pUrl.includes(activeSearch) || pUser.includes(activeSearch) || pName.includes(activeSearch);
+    });
+
+    const ispRailHtml = getActiveIspPresets().map((pr) => `
+      <button type="button" class="m3-isp-rail-chip" onclick="window.__haronPagesOpenForPreset('${pr.id}')">
+        ${buildLogoHtml(pr, 32)}
+        <span>
+          <b>${esc(pr.name)}</b>
+          <small>${pr.type === "ftth" ? "FTTH" : pr.type === "earthlink" ? "Earthlink" : "SAS4"}</small>
+        </span>
+      </button>
+    `).join("") + `<button type="button" class="m3-isp-rail-chip m3-isp-rail-custom" onclick="window.__haronPagesOpenCustom()"><b>+ رابط مخصص</b></button>`;
+
+    const filterDefs = [
+      ["all", "الكل"],
+      ["sas4", "SAS4"],
+      ["ftth", "الوطني FTTH"],
+      ["earthlink", "إيرثلنك"]
+    ];
+    const filtersHtml = pages.length >= 2 ? `<div class="m3-pages-filters">${filterDefs.map(([k, lbl]) => `
+      <button type="button" class="m3-pg-fchip${activeFilter === k ? " on" : ""}" onclick="window.__haronPagesSetFilter('${k}')">${lbl}${counts[k] ? ` (${counts[k]})` : ""}</button>
+    `).join("")}</div>` : "";
+
+    const searchHtml = pages.length >= 3 ? `
+      <div class="m3-pg-search-wrap">
+        <input id="hpageSearchInp" type="search" value="${esc(window.__haronPagesQuery || "")}" placeholder="ابحث باسم الشركة، اليوزر، أو الرابط..." oninput="window.__haronPagesSetQuery(this.value)">
+      </div>` : "";
+
+    const savedHtml = filteredPages.length
+      ? `<div class="m3-ws-group">${filteredPages.map(({ p, idx }) => {
           const pUser = p.username || p.user || p.name || "صفحة";
           const pUrl = p.loginUrl || p.apiBase || "";
-          const pType = p.portalType || p.type || (String(pUrl).includes("ftth.iq") ? "ftth" : String(pUrl).includes("earthlink.iq") ? "earthlink" : "sas4");
+          const pType = normType(p);
           const pHost = String(pUrl).replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
           const pr = matchIspPreset(pUrl, pType);
           const isCur = String(pUser).toLowerCase() === curUser.toLowerCase() && pType === curType;
-          const badgeCol = pType === "ftth" ? "var(--m-green)" : (pType === "earthlink" ? "var(--m-amber)" : "var(--m-sky)");
           const badgeTxt = pType === "ftth" ? "FTTH" : (pType === "earthlink" ? "Earthlink" : "SAS4");
-          return `<div class="card hpage-item-card${isCur ? " is-current" : ""}">
-            ${buildLogoHtml(pr, 42)}
-            <div style="min-width:0;flex:1">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <b style="font-size:14px;color:var(--m-text)" dir="ltr">${esc(pUser)}</b>
-                <span class="hpage-type-pill" style="color:${badgeCol}">${badgeTxt}</span>
-                ${isCur ? '<span style="font-size:11px;color:var(--m-green);font-weight:700">● متصلة</span>' : ""}
+          const compTitle = (pr && pr.name) || pHost;
+          return `<div class="m3-ws-row${isCur ? " is-current" : ""}" onclick="window.__haronPagesSwitch(${idx})">
+            ${buildLogoHtml(pr, 44)}
+            <div class="m3-ws-info">
+              <div class="m3-ws-top">
+                <b>${esc(compTitle)}</b>
+                <span class="m3-ws-badge ${pType}">${badgeTxt}</span>
               </div>
-              <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(pHost)}</div>
+              <div class="m3-ws-user" dir="ltr">${esc(pUser)}</div>
+              <div class="m3-ws-host" dir="ltr">${esc(pHost)}</div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-              <button type="button" class="btn btn-sm${isCur ? " btn-ghost" : ""}" style="width:auto;padding:7px 13px" onclick="window.__haronPagesSwitch(${idx})">${isCur ? "تحديث" : "دخول"}</button>
-              <button type="button" class="btn btn-sm btn-ghost" style="width:34px;height:34px;padding:0;color:var(--m-red)" title="حذف الصفحة" onclick="window.__haronPagesDelete(${idx})">✕</button>
+            <div class="m3-ws-acts" onclick="event.stopPropagation()">
+              <button type="button" class="m3-ws-go${isCur ? " active" : ""}" onclick="window.__haronPagesSwitch(${idx})">${isCur ? "● متصل" : "دخول"}</button>
+              <button type="button" class="m3-ws-del" title="حذف الصفحة" onclick="window.__haronPagesDelete(${idx})">✕</button>
             </div>
           </div>`;
         }).join("")}</div>`
-      : `<div class="card" style="text-align:center;color:var(--m-muted);font-size:13px;padding:16px">اختر شركتك من البطاقات أدناه لتسجيل الدخول وحفظ صفحتك للتبديل السريع بلمسة واحدة.</div>`;
+      : `<div class="card m3-pg-empty">${pages.length ? "لا توجد صفحة مطابقة للبحث الحالي." : "اختر شركتك من الشريط أعلاه لتسجيل الدخول وحفظ صفحتك للتبديل السريع."}</div>`;
 
     const presetsHtml = getActiveIspPresets().map((pr) => {
       const sel = curPreset && curPreset.id === pr.id ? " on" : "";
       return `<button type="button" class="bento-isp-card hpage-isp-tile${sel}" data-pisp="${pr.id}" onclick="window.__haronPagesPickPreset('${pr.id}', this)">
-        ${buildLogoHtml(pr, 44)}
+        ${buildLogoHtml(pr, 40)}
         <span class="bento-isp-info">
           <b>${esc(pr.name)}</b>
           <small dir="ltr">${esc(pr.host)}</small>
@@ -593,50 +645,57 @@
     }).join("");
 
     host.innerHTML = `
-      <div class="hpages-wrap">
-        <div class="hpages-top-title">
-          <div>
-            <div style="font-size:20px;font-weight:800;color:var(--m-text)">الصفحات وتسجيل الدخول</div>
-            <div style="font-size:12px;color:var(--m-muted);margin-top:2px">التبديل الفوري بين حسابات SAS4 والوطني FTTH وإيرثلنك</div>
-          </div>
-        </div>
-
+      <div class="hpages-wrap m3-pages-v2">
         <div id="haronGlobalSearchMount"></div>
         <div id="haronCloudVaultMount"></div>
-        <!-- 1. بطاقة البوابة النشطة الحالية -->
-        <div class="card hpages-active-hero">
-          <div style="display:flex;align-items:center;gap:12px">
-            ${buildLogoHtml(curPreset, 50)}
-            <div style="min-width:0;flex:1">
-              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
-                <b style="font-size:15.5px;color:var(--m-text)">${esc(curComp)}</b>
-                <span class="hpage-live-pill">● نشطة الآن</span>
-              </div>
-              <div style="font-size:13px;font-weight:700;color:var(--m-sky);margin-top:3px" dir="ltr">${esc(curUser)}</div>
-              <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(cleanHost)}</div>
+
+        <!-- 1. بطاقة البوابة النشطة (Contrast Workspace Hero Banner) -->
+        <div class="m3-ws-hero">
+          <div class="m3-ws-hero-top">
+            <span class="m3-ws-live-chip">● نشطة الآن · ${curTypeLbl}</span>
+            <span class="m3-ws-count-chip">${pages.length} صفحة</span>
+          </div>
+          <div class="m3-ws-hero-mid">
+            ${buildLogoHtml(curPreset, 54)}
+            <div class="m3-ws-hero-meta">
+              <b>${esc(curComp)}</b>
+              <div dir="ltr">${esc(curUser)} · ${esc(cleanHost)}</div>
             </div>
-            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:8px 13px;flex-shrink:0" onclick="refreshAll()">↻ تحديث</button>
+          </div>
+          <div class="m3-ws-hero-actions">
+            <button type="button" class="m3-ws-hero-primary" onclick="window.__haronPagesToggleComposer(true)">+ إضافة صفحة</button>
+            <button type="button" class="m3-ws-hero-secondary" onclick="refreshAll()">↻ تحديث الجلسة</button>
           </div>
         </div>
 
-        <!-- 2. الصفحات المحفوظة -->
+        <!-- 2. شريط الشركات السريع -->
         <div class="hpages-sec-hd">
-          <b>الصفحات المحفوظة (${pages.length})</b>
+          <b>إضافة سريعة حسب الشركة</b>
+          <span style="font-size:11.5px;color:var(--m-muted)">اضغط للدخول</span>
+        </div>
+        <div class="m3-isp-rail">${ispRailHtml}</div>
+
+        <!-- 3. مساحات العمل المحفوظة -->
+        <div class="hpages-sec-hd">
+          <b>مساحات العمل المحفوظة (${pages.length})</b>
           <span style="font-size:11.5px;color:var(--m-muted)">تبديل بلمسة واحدة</span>
         </div>
+        ${searchHtml}
+        ${filtersHtml}
         ${savedHtml}
 
-        <!-- 3. شبكة الشركات بصورها الحقيقية + نموذج الدخول المدمج -->
-        <div class="card hpages-login-card">
+        <!-- 4. درج تسجيل الدخول وإضافة صفحة -->
+        <div id="hpageComposerCard" class="card hpages-login-card" style="display:${composerOpen ? "block" : "none"}">
           <div class="hpages-sec-hd" style="margin-bottom:10px;padding:0">
             <b>إضافة صفحة / تسجيل دخول جديد</b>
+            ${pages.length ? `<button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:4px 10px" onclick="window.__haronPagesToggleComposer(false)">إخفاء</button>` : ""}
           </div>
 
           <div class="bento-isp-grid hpages-isp-grid">
             ${presetsHtml}
           </div>
 
-          <button type="button" class="bento-custom-isp-btn" style="margin-bottom:10px" onclick="window.__haronPagesPickCustom()">إدخال رابط بوابة SAS4 مخصص</button>
+          <button type="button" class="bento-custom-isp-btn" style="margin-bottom:10px" onclick="window.__haronPagesPickCustom()">+ إدخال رابط بوابة SAS4 مخصص</button>
 
           <div id="hpageCustomUrlWrap" style="display:none">
             <label>اسم الشركة (اختياري)</label>
@@ -664,9 +723,9 @@
           <button type="button" class="btn" onclick="window.__haronPagesDoLogin()">تسجيل الدخول وحفظ الصفحة</button>
         </div>
 
-        <!-- 4. إجراءات سريعة -->
-        <div class="card">
-          <b style="font-size:13.5px;display:block;margin-bottom:10px;color:var(--m-text)">إجراءات سريعة</b>
+        <!-- 5. إجراءات سريعة -->
+        <div class="card m3-pg-quick-card">
+          <b style="font-size:13.5px;display:block;margin-bottom:10px;color:var(--m-text)">إجراءات الحساب</b>
           <div class="hpages-actions-grid">
             <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="openHistory()">${ICO_HIST}<span>السجل المالي</span></button>
             <button type="button" class="btn btn-sm btn-ghost hset-act-btn" onclick="openWebReferralModal()">${ICO_GIFT}<span>المكافآت (+30 يوم)</span></button>
@@ -677,6 +736,35 @@
       </div>`;
 
     if (window.HaronProSuite && typeof window.HaronProSuite.mountPagesExtras === "function") window.HaronProSuite.mountPagesExtras();
+
+    window.__haronPagesSetFilter = function (f) {
+      window.__haronPagesFilter = f;
+      renderEmbeddedPagesTab();
+    };
+    window.__haronPagesSetQuery = function (q) {
+      window.__haronPagesQuery = q;
+      renderEmbeddedPagesTab();
+      const inp = document.getElementById("hpageSearchInp");
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    };
+    window.__haronPagesToggleComposer = function (open) {
+      window.__haronPagesComposerOpen = !!open;
+      const card = document.getElementById("hpageComposerCard");
+      if (card) {
+        card.style.display = open ? "block" : "none";
+        if (open) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    window.__haronPagesOpenForPreset = function (id) {
+      window.__haronPagesToggleComposer(true);
+      const btn = host.querySelector(`.hpage-isp-tile[data-pisp="${id}"]`);
+      window.__haronPagesPickPreset(id, btn);
+    };
+    window.__haronPagesOpenCustom = function () {
+      window.__haronPagesToggleComposer(true);
+      window.__haronPagesPickCustom();
+    };
+
     window.__haronPagesPickPreset = function (id, btnEl) {
       const pr = getActiveIspPresets().find((x) => x.id === id);
       if (!pr) return;
@@ -736,6 +824,7 @@
       }
       if (typeof window.doLogin === "function") {
         Promise.resolve(window.doLogin(false)).then(() => {
+          window.__haronPagesComposerOpen = false;
           setTimeout(() => {
             renderEmbeddedPagesTab();
             if (typeof window.switchWebTab === "function") window.switchWebTab(0);
