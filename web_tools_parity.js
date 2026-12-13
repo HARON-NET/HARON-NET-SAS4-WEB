@@ -1742,6 +1742,8 @@
 
   let _lastSubReqPollAt = 0;
   let _subTabRenderedOnce = false;
+  let _lastSubReqItems = [];
+  let _wSubRenewCtx = null;
 
   function setDockReqBadge(cnt) {
     const n = Number(cnt || 0);
@@ -1764,6 +1766,24 @@
     return { lbl: "طلب تجديد (كاش)", col: "var(--m-green,#34D399)", bg: "rgba(52,211,153,0.16)" };
   }
 
+  async function sendAutoNoticeWeb(id, targetUser, title, body) {
+    try {
+      await fetch(WORKER + NOTICE_EP, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          action: "add",
+          target: targetUser,
+          title,
+          body
+        })
+      });
+    } catch (_) {}
+  }
+
   function renderWebSubRequestsList(res) {
     const host = document.getElementById("wSubReqsListHost");
     const clrBtn = document.getElementById("wSubClearDoneBtn");
@@ -1775,6 +1795,7 @@
       return;
     }
     const items = Array.isArray(res.items) ? res.items : [];
+    _lastSubReqItems = items;
     const pend = Number(res.pendingCount || 0);
     setDockReqBadge(pend);
     const hasDone = items.some((x) => x && x.status !== "pending");
@@ -1789,6 +1810,7 @@
       if (!x) return "";
       const km = reqKindMeta(x.kind);
       const isPend = x.status === "pending";
+      const isRenew = x.kind === "renew_cash" || x.kind === "renew_debt";
       const stTxt = x.status === "approved" ? "مكتمل ✓" : (x.status === "rejected" ? "مرفوض" : "قيد الانتظار");
       const stCol = x.status === "approved" ? "var(--m-green)" : (x.status === "rejected" ? "var(--m-red)" : "var(--m-amber)");
       const dt = x.createdAt ? new Date(x.createdAt).toLocaleString("en-GB", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
@@ -1803,8 +1825,8 @@
         ${x.note ? `<div style="font-size:12.5px;color:var(--m-text);margin-top:6px;line-height:1.5">${esc(x.note)}</div>` : ""}
         ${x.phone ? `<a href="tel:${esc(x.phone)}" style="display:inline-block;margin-top:5px;font-size:12px;font-weight:800;color:var(--m-sky);text-decoration:none" dir="ltr">📞 ${esc(x.phone)}</a>` : ""}
         ${isPend ? `<div style="display:flex;gap:6px;margin-top:9px">
-          <button type="button" class="btn btn-sm btn-green" style="flex:1.2" onclick="window.__wSubHandleReq('${esc(x.id)}','approved','${esc(x.username || "")}')">✓ موافقة وإتمام</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="flex:0.7;color:var(--m-red)" onclick="window.__wSubHandleReq('${esc(x.id)}','rejected','')">رفض</button>
+          <button type="button" class="btn btn-sm btn-green" style="flex:1.25" onclick="window.__wSubClickApprove('${esc(x.id)}')">${isRenew ? "✓ تجديد وموافقة" : "✓ موافقة وإتمام"}</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="flex:0.68;color:var(--m-red)" onclick="window.__wSubHandleReq('${esc(x.id)}','rejected','')">رفض</button>
         </div>` : ""}
       </div>`;
     }).join("");
@@ -1836,11 +1858,175 @@
       const res = await r.json().catch(() => ({}));
       if (res && res.ok) setDockReqBadge(res.pendingCount || 0);
       renderWebSubRequestsList(res);
-    } catch (e) {
+    } catch (_) {
       const host = document.getElementById("wSubReqsListHost");
       if (host) host.innerHTML = `<div style="text-align:center;color:var(--m-red);font-size:12px;padding:10px">تعذر الاتصال بالسيرفر</div>`;
     } finally {
       if (rBtn) rBtn.textContent = "↻ تحديث";
+    }
+  };
+
+  window.__wSubSetRenewPay = function (isPaid) {
+    if (!_wSubRenewCtx) return;
+    _wSubRenewCtx.isPaid = !!isPaid;
+    const bPaid = document.getElementById("wSubPayPaidBtn");
+    const bUnpaid = document.getElementById("wSubPayUnpaidBtn");
+    const hint = document.getElementById("wSubPayHintBox");
+    if (bPaid) {
+      bPaid.style.background = isPaid ? "#16A34A" : "var(--m-field)";
+      bPaid.style.color = isPaid ? "#FFF" : "var(--m-text)";
+    }
+    if (bUnpaid) {
+      bUnpaid.style.background = !isPaid ? "#D97706" : "var(--m-field)";
+      bUnpaid.style.color = !isPaid ? "#FFF" : "var(--m-text)";
+    }
+    if (hint) {
+      const pLbl = _wSubRenewCtx.unitPrice || "مبلغ الباقة";
+      hint.style.color = isPaid ? "var(--m-green)" : "var(--m-amber)";
+      hint.textContent = isPaid
+        ? "✓ واصل (كاش): سيتم تجديد الاشتراك بدون إضافة دين، وإرسال إشعار تلقائي لتطبيق المشترك."
+        : `⏳ غير واصل (دين): سيتم تجديد الاشتراك وإضافة (${pLbl}) تلقائياً إلى سجل الديون، مع إرسال إشعار للمشترك.`;
+    }
+  };
+
+  window.__wSubClickApprove = async function (reqId) {
+    const item = _lastSubReqItems.find((x) => x && x.id === reqId);
+    if (!item) return;
+    const isRenew = item.kind === "renew_cash" || item.kind === "renew_debt";
+    if (!isRenew) {
+      const id = await resolveCloudIdentity();
+      if (!id.phone) return;
+      const nTitle = item.kind === "outage" ? "✅ تمت معالجة بلاغ الانقطاع" : "✅ تمت معالجة طلب الدعم الفني";
+      const nBody = item.kind === "outage"
+        ? "تمت مراجعة ومعالجة بلاغ انقطاع الخدمة الخاص بك من قبل الإدارة."
+        : "تمت معالجة طلب الدعم الفني الخاص بك بنجاح من قبل الإدارة.";
+      await sendAutoNoticeWeb(id, item.username, nTitle, nBody);
+      await window.__wSubHandleReq(reqId, "approved", "");
+      showToast("✓ تم إتمام الطلب وإرسال إشعار للمشترك");
+      return;
+    }
+
+    const mode = (typeof window.isFtthMode === "function" && window.isFtthMode()) ? "ftth"
+      : ((typeof window.isEarthlinkMode === "function" && window.isEarthlinkMode()) ? "earthlink" : "sas4");
+    if (mode !== "sas4") {
+      showToast("التجديد التلقائي المباشر من الطلبات مخصّص حالياً لبوابة SAS4");
+      return;
+    }
+
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const sub = subs.find((s) => String(s.username || "").toLowerCase() === String(item.username || "").toLowerCase());
+    if (!sub) {
+      showToast(`المشترك (${item.username}) غير موجود في قائمة البوابة الحالية`);
+      return;
+    }
+
+    _wSubRenewCtx = {
+      reqId,
+      item,
+      sub,
+      isPaid: item.kind !== "renew_debt",
+      userPrice: 0,
+      unitPrice: "",
+      planName: item.plan || sub.profile || ""
+    };
+
+    openSheet("تأكيد تجديد اشتراك المشترك", "سيتم التجديد الفعلي وإرسال إشعار تلقائي لتطبيق المشترك", `
+      <div class="box" style="margin-bottom:10px">
+        <div style="font-size:14px;font-weight:800;color:var(--m-text)">${esc(sub.fullName || item.fullName || sub.username)} <span dir="ltr" style="color:var(--m-muted);font-weight:700">(@${esc(sub.username)})</span></div>
+        <div id="wSubRenewActInfo" style="font-size:12.5px;color:var(--m-sky);margin-top:6px">⏳ جاري جلب بيانات الباقة والسعر من السيرفر...</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <button id="wSubPayPaidBtn" type="button" class="btn btn-sm" onclick="window.__wSubSetRenewPay(true)">✓ واصل (كاش)</button>
+        <button id="wSubPayUnpaidBtn" type="button" class="btn btn-sm" onclick="window.__wSubSetRenewPay(false)">⏳ غير واصل (دين)</button>
+      </div>
+      <div id="wSubPayHintBox" class="box" style="font-size:12px;line-height:1.6;margin-bottom:10px"></div>
+      <div id="wSubRenewErr" class="status" style="display:none;color:var(--m-red);margin-bottom:8px"></div>
+      <button id="wSubRenewExecBtn" type="button" class="btn btn-green" disabled onclick="window.__wSubExecuteApprovedRenewal()">⏳ جاري التحضير...</button>
+    `);
+    window.__wSubSetRenewPay(_wSubRenewCtx.isPaid);
+
+    try {
+      const ra = await window.sasReq("GET", "user/activationData/" + sub.id);
+      const d = ra && ra.json && ra.json.data ? ra.json.data : null;
+      if (!ra || !ra.ok || !d) throw new Error("تعذر جلب بيانات التفعيل من سيرفر SAS4");
+      _wSubRenewCtx.userPrice = Number(d.user_price || 0);
+      _wSubRenewCtx.unitPrice = String(d.unit_price || _wSubRenewCtx.userPrice || "—");
+      _wSubRenewCtx.planName = String(d.profile_name || _wSubRenewCtx.planName || "الإنترنت");
+      const infoEl = document.getElementById("wSubRenewActInfo");
+      if (infoEl) infoEl.innerHTML = `الباقة: <b>${esc(_wSubRenewCtx.planName)}</b> · السعر: <b>${esc(_wSubRenewCtx.unitPrice)}</b><br>رصيدك الحالي: <b style="color:var(--m-green)">${esc(d.manager_balance || "—")}</b>`;
+      const btn = document.getElementById("wSubRenewExecBtn");
+      if (btn) { btn.disabled = false; btn.textContent = "✓ تأكيد التجديد الآن"; }
+      window.__wSubSetRenewPay(_wSubRenewCtx.isPaid);
+    } catch (e) {
+      const infoEl = document.getElementById("wSubRenewActInfo");
+      if (infoEl) { infoEl.style.color = "var(--m-red)"; infoEl.textContent = "❌ " + (e.message || "فشل جلب السعر"); }
+    }
+  };
+
+  window.__wSubExecuteApprovedRenewal = async function () {
+    const ctx = _wSubRenewCtx;
+    if (!ctx) return;
+    const btn = document.getElementById("wSubRenewExecBtn");
+    const errEl = document.getElementById("wSubRenewErr");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ جاري تجديد الاشتراك..."; }
+    if (errEl) errEl.style.display = "none";
+    try {
+      const txId = typeof window.uuid === "function" ? window.uuid() : ("tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8));
+      const r = await window.sasReq("POST", "user/activate", {
+        method: "credit",
+        pin: "",
+        user_id: String(ctx.sub.id),
+        money_collected: ctx.isPaid ? 1 : 0,
+        comments: null,
+        user_price: ctx.userPrice,
+        issue_invoice: 0,
+        transaction_id: txId,
+        activation_units: 1
+      });
+      if (!r || !r.ok || !r.json || Number(r.json.status) !== 200) {
+        const msg = (typeof window.trMsg === "function" && r && r.json && r.json.message)
+          ? window.trMsg(r.json.message)
+          : ((r && r.json && r.json.message) || "فشل تجديد الاشتراك على السيرفر");
+        throw new Error(msg);
+      }
+
+      if (!ctx.isPaid && ctx.userPrice > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
+        await window.HaronDebtEngine.adjustUserDebt(ctx.sub.id, ctx.userPrice, `تجديد اشتراك غير واصل (${ctx.planName})`);
+      }
+
+      const id = await resolveCloudIdentity();
+      if (id.phone) {
+        const payTxt = ctx.isPaid ? "واصل (مدفوع)" : `غير واصل (دين: ${ctx.unitPrice})`;
+        await sendAutoNoticeWeb(
+          id,
+          ctx.sub.username,
+          "✅ تم تجديد اشتراكك بنجاح",
+          `تمت الموافقة على طلبك وتجديد باقة (${ctx.planName}) بنجاح — الحالة المالية: ${payTxt}.`
+        );
+        const ur = await fetch(WORKER + "/api/sub/agent/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            phone: id.phone,
+            deviceId: id.deviceId,
+            syncSecret: localStorage.getItem(K_SEC) || "",
+            action: "update",
+            id: ctx.reqId,
+            status: "approved"
+          })
+        });
+        const ures = await ur.json().catch(() => ({}));
+        renderWebSubRequestsList(ures);
+      }
+
+      if (typeof window.closeFtthSheet === "function") window.closeFtthSheet();
+      const pm = document.getElementById("haronParityModal");
+      if (pm) pm.style.display = "none";
+      if (typeof window.refreshAll === "function") window.refreshAll();
+      showToast(ctx.isPaid ? "✅ تم تجديد الاشتراك (واصل) وإرسال الإشعار للمشترك" : "✅ تم تجديد الاشتراك وإضافة الدين وإرسال الإشعار للمشترك");
+    } catch (e) {
+      if (errEl) { errEl.style.display = "block"; errEl.textContent = "❌ " + (e.message || "فشل التجديد"); }
+      if (btn) { btn.disabled = false; btn.textContent = "✓ تأكيد التجديد الآن"; }
     }
   };
 
@@ -1862,13 +2048,7 @@
       });
       const res = await r.json().catch(() => ({}));
       renderWebSubRequestsList(res);
-      showToast(status === "approved" ? "✓ تمت الموافقة على الطلب" : "تم رفض الطلب");
-      if (status === "approved" && username && Array.isArray(window.allSubs)) {
-        const sub = window.allSubs.find((s) => String(s.username || "").toLowerCase() === String(username).toLowerCase());
-        if (sub && typeof window.openDetails === "function") {
-          setTimeout(() => window.openDetails(sub.id), 250);
-        }
-      }
+      if (status === "rejected") showToast("تم رفض الطلب");
     } catch (_) { showToast("تعذر تحديث حالة الطلب"); }
   };
 
@@ -1890,6 +2070,78 @@
       renderWebSubRequestsList(res);
       showToast("تم مسح الطلبات المكتملة ✓");
     } catch (_) {}
+  };
+
+  // ==================== قائمة اختيار وبحث المشتركين لخانة «المستهدف» ====================
+  window.__wSubSelectTarget = function (usernameVal, displayLabel) {
+    const inp = document.getElementById("wSubNotTarget");
+    const disp = document.getElementById("wSubNotTargetDisp");
+    if (inp) inp.value = usernameVal || "all";
+    if (disp) disp.textContent = displayLabel || "الجميع (كل المشتركين)";
+    if (typeof window.closeFtthSheet === "function") window.closeFtthSheet();
+    const pm = document.getElementById("haronParityModal");
+    if (pm) pm.style.display = "none";
+  };
+
+  window.__wSubFilterTargetPicker = function (queryRaw) {
+    const listEl = document.getElementById("wSubTargetPickerList");
+    if (!listEl) return;
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const curVal = String(document.getElementById("wSubNotTarget")?.value || "all").trim();
+    const q = String(queryRaw || "").trim().toLowerCase();
+    let html = "";
+
+    if (!q || "الجميع".includes(q) || "all".includes(q)) {
+      const sel = curVal.toLowerCase() === "all";
+      html += `<div onclick="window.__wSubSelectTarget('all','الجميع (كل المشتركين)')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-radius:15px;margin-bottom:6px;background:${sel ? "rgba(56,189,248,0.16)" : "var(--m-field)"};border:1px solid ${sel ? "var(--m-sky)" : "var(--m-border)"}">
+        <div>
+          <b style="font-size:13.5px;color:${sel ? "var(--m-sky)" : "var(--m-text)"};display:block">الجميع (كل المشتركين · ${subs.length})</b>
+          <small style="font-size:11px;color:var(--m-muted)">يصل التبليغ إلى جميع مشتركي شبكتك</small>
+        </div>
+        ${sel ? '<b style="color:var(--m-sky)">✓</b>' : ""}
+      </div>`;
+    }
+
+    const matched = !q ? subs : subs.filter((s) =>
+      String(s.fullName || "").toLowerCase().includes(q) ||
+      String(s.username || "").toLowerCase().includes(q) ||
+      String(s.phone || "").includes(q)
+    );
+
+    if (!matched.length) {
+      html += `<div style="text-align:center;color:var(--m-muted);font-size:12px;padding:14px">لا توجد نتائج مطابقة</div>`;
+      if (q) {
+        const clean = String(queryRaw || "").trim();
+        html += `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-sky)" onclick="window.__wSubSelectTarget('${esc(clean)}','@${esc(clean)}')">استخدام اسم المستخدم: ${esc(clean)}</button>`;
+      }
+    } else {
+      html += matched.slice(0, 90).map((s) => {
+        const u = String(s.username || "");
+        const fn = String(s.fullName || u);
+        const lbl = fn === u ? `@${u}` : `${fn} (@${u})`;
+        const sel = curVal.toLowerCase() === u.toLowerCase();
+        const stCol = s.isOnline ? "var(--m-green)" : (s.isActive ? "var(--m-sky)" : "var(--m-red)");
+        const stTxt = s.isOnline ? "● متصل" : (s.isActive ? "● فعّال" : "● منتهي");
+        return `<div onclick="window.__wSubSelectTarget('${esc(u)}','${esc(lbl)}')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;margin-bottom:5px;background:${sel ? "rgba(56,189,248,0.16)" : "var(--m-field)"};border:1px solid ${sel ? "var(--m-sky)" : "var(--m-border)"}">
+          <div style="min-width:0;flex:1">
+            <b style="font-size:13.5px;color:${sel ? "var(--m-sky)" : "var(--m-text)"};display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(fn)}</b>
+            <small style="font-size:11px;color:var(--m-muted)" dir="ltr">@${esc(u)}${s.profile ? " · " + esc(s.profile) : ""}</small>
+          </div>
+          <span style="font-size:11px;font-weight:800;color:${sel ? "var(--m-sky)" : stCol};flex-shrink:0">${sel ? "✓ محدد" : stTxt}</span>
+        </div>`;
+      }).join("");
+    }
+
+    listEl.innerHTML = html;
+  };
+
+  window.__wSubOpenTargetPicker = function () {
+    openSheet("اختيار المستهدف للتبليغ", "اختر الجميع أو ابحث عن مشترك محدد", `
+      <input id="wSubTargetSearchInp" type="search" placeholder="🔍 ابحث بالاسم أو اليوزرنيم أو الهاتف..." oninput="window.__wSubFilterTargetPicker(this.value)" style="margin-bottom:10px">
+      <div id="wSubTargetPickerList" style="max-height:56vh;overflow-y:auto"></div>
+    `);
+    window.__wSubFilterTargetPicker("");
+    setTimeout(() => document.getElementById("wSubTargetSearchInp")?.focus(), 80);
   };
 
   function renderEmbeddedWebSubAppTab(forceFetch = false) {
@@ -1926,7 +2178,7 @@
                 <b style="font-size:14.5px;color:var(--m-text)">طلبات المشتركين الواردة</b>
                 <span id="wSubReqCountBadge" style="display:none;padding:1px 8px;border-radius:999px;background:#EF4444;color:#FFF;font-size:11px;font-weight:900">0</span>
               </div>
-              <small style="font-size:11px;color:var(--m-muted)">تجديد كاش/دين · بلاغات انقطاع · دعم فني</small>
+              <small style="font-size:11px;color:var(--m-muted)">تجديد فوري (واصل/دين) · بلاغات انقطاع · دعم فني</small>
             </div>
             <div style="display:flex;gap:6px">
               <button id="wSubClearDoneBtn" type="button" class="btn btn-sm btn-ghost" style="display:none;width:auto;padding:6px 10px;font-size:11.5px" onclick="window.__wSubClearDoneReqs()">مسح المكتمل</button>
@@ -1972,12 +2224,16 @@
 
         <div class="card" style="border-radius:22px;padding:14px;margin-bottom:0">
           <b style="font-size:14px;display:block;margin-bottom:8px">إرسال تبليغ للمشتركين</b>
+          <label>المستهدف (اضغط لاختيار مشترك أو الجميع)</label>
+          <input id="wSubNotTarget" type="hidden" value="all">
+          <button type="button" onclick="window.__wSubOpenTargetPicker()" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:14px;background:var(--m-field);border:1px solid var(--m-border);color:var(--m-text);font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:9px">
+            <span id="wSubNotTargetDisp" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">الجميع (كل المشتركين)</span>
+            <span style="color:var(--m-sky);font-size:12px;flex-shrink:0">▾ اختيار</span>
+          </button>
           <label>عنوان التبليغ</label>
           <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
           <label>نص التبليغ</label>
           <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
-          <label>المستهدف (اتركه all للجميع أو اكتب اسم مستخدم محدد)</label>
-          <input id="wSubNotTarget" type="text" dir="ltr" value="all" placeholder="all">
           <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
           <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">إرسال التبليغ</button>
         </div>
@@ -2000,7 +2256,6 @@
     else document.querySelector('#haronBottomNav .haron-nav-item[data-tab="3"]')?.click();
   };
 
-  // تحديث تلقائي عند الضغط على تبويب «التطبيق» وفحص دوري لشارة الطلبات
   window.addEventListener("DOMContentLoaded", () => {
     const tab3Btn = document.querySelector('#haronBottomNav .haron-nav-item[data-tab="3"]');
     if (tab3Btn) tab3Btn.addEventListener("click", () => setTimeout(() => renderEmbeddedWebSubAppTab(true), 60));
