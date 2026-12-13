@@ -602,6 +602,7 @@ function renderList() {
         ${midCenterHtml}
         <span class="mgr-pill ${daysTone}">${daysText}</span>
       </div>
+      <div class="m3-days-track"><div class="m3-days-fill ${daysTone}" style="width:${s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0}%"></div></div>
       <div class="mgr-divider"></div>
       <div class="mgr-footer">
         <span style="color:${s.isActive ? "var(--m-muted)" : "var(--m-red)"}">ينتهي: <b dir="ltr">${esc(expNice)}</b></span>

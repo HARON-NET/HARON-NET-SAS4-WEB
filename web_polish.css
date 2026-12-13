@@ -1888,3 +1888,54 @@ html:not(.haron-modal-open) #haronBottomNav {
   border-radius: 24px !important;
 }
 /* === HARON_M3_EXPRESSIVE_PHASE2_END === */
+
+/* === HARON_M3_EXPRESSIVE_PHASE3_START === */
+/* شريط تقدم الأيام المتبقية داخل بطاقة المشترك (Material 3 Expressive) */
+.m3-days-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--m-field);
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+.m3-days-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width .35s ease;
+}
+.m3-days-fill.green { background: var(--m-green); }
+.m3-days-fill.amber { background: var(--m-amber); }
+.m3-days-fill.red { background: var(--m-red); }
+
+/* شريط البحث والفلاتر الكبسولية في تبويب المشتركين */
+#searchInput,
+.search-box,
+.bento-search-wrap,
+.sort-pill,
+.bento-fchip {
+  border-radius: 999px !important;
+}
+.bento-fchip.on,
+.sort-pill.on {
+  background: var(--m-sky) !important;
+  color: var(--m3-hero-ink) !important;
+  border-color: transparent !important;
+  font-weight: 700 !important;
+}
+
+/* بلاطات Bento الملونة لمركز القيادة الاحترافي في الويب */
+.hpro-hub .hpro-tile-btn,
+.hpro-grid > button,
+.hpro-grid > div {
+  border-radius: 22px !important;
+  border-color: transparent !important;
+  padding: 13px 14px !important;
+}
+.hpro-grid > :nth-child(1) { background: var(--m3-tile-blue) !important; }
+.hpro-grid > :nth-child(2) { background: var(--m3-tile-teal) !important; }
+.hpro-grid > :nth-child(3) { background: var(--m3-tile-amber) !important; }
+.hpro-grid > :nth-child(4) { background: var(--m3-tile-slate) !important; }
+.hpro-grid > :nth-child(5) { background: var(--m3-tile-plum) !important; }
+.hpro-grid > :nth-child(6) { background: var(--m3-tile-blue) !important; }
+/* === HARON_M3_EXPRESSIVE_PHASE3_END === */
