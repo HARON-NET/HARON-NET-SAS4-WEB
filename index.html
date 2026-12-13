@@ -197,6 +197,52 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .wsub-req-card{background:var(--m-field,#172030);border:1px solid var(--m-border,rgba(148,163,184,0.16));border-radius:16px;padding:12px;margin-bottom:8px}
 .wsub-req-card.pend{border-color:var(--m-sky,#38BDF8)}
 </style>
+<style id="haronWebSubRedesignCss">
+.wsub-smart-wrap{max-width:780px;margin:0 auto;padding:2px 0 8px}
+.wsub-smart-hero{background:var(--m3-hero-bg,#A9D4F5)!important;color:var(--m3-hero-ink,#072038)!important;border-radius:28px!important;padding:17px!important;margin-bottom:12px!important}
+.wsub-hero-top{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.wsub-hero-logo{width:42px;height:42px;border-radius:13px;flex-shrink:0;display:block}
+.wsub-hero-title{font-size:18px;font-weight:900;color:var(--m3-hero-ink,#072038)!important}
+.wsub-hero-sub{font-size:11.5px;font-weight:700;opacity:.76;color:var(--m3-hero-ink,#072038)!important}
+.wsub-hero-sync-pill{border:none;border-radius:999px;padding:6px 11px;background:rgba(7,32,56,0.13);color:var(--m3-hero-ink,#072038)!important;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+:root[data-theme="light"] .wsub-hero-sync-pill{background:rgba(255,255,255,0.18)}
+.wsub-hero-codebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:18px;background:rgba(7,32,56,0.11);margin-bottom:11px;cursor:pointer}
+:root[data-theme="light"] .wsub-hero-codebar{background:rgba(255,255,255,0.15)}
+.wsub-hero-codelbl{font-size:12px;font-weight:700;opacity:.8;color:var(--m3-hero-ink,#072038)!important}
+.wsub-hero-codeval{font-size:17px;font-weight:900;letter-spacing:1.4px;color:var(--m3-hero-ink,#072038)!important}
+.wsub-hero-copytag{padding:4px 11px;border-radius:999px;background:var(--m3-hero-ink,#072038);color:var(--m3-hero-bg,#A9D4F5)!important;font-size:11.5px;font-weight:800}
+.wsub-hero-actions{display:grid;grid-template-columns:1.2fr 1fr .9fr;gap:7px}
+.wsub-hact{border:none;border-radius:999px;padding:9px 8px;background:rgba(7,32,56,0.13);color:var(--m3-hero-ink,#072038)!important;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+:root[data-theme="light"] .wsub-hact{background:rgba(255,255,255,0.18)}
+.wsub-hact.primary{background:var(--m3-hero-ink,#072038)!important;color:var(--m3-hero-bg,#A9D4F5)!important}
+.wsub-seg-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:5px;border-radius:999px;background:var(--m-card,#121926);border:1px solid var(--m-border,rgba(148,163,184,0.14));margin-bottom:12px}
+.wsub-seg-btn{border:none;border-radius:999px;padding:10px 8px;background:transparent;color:var(--m-muted);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all .15s ease}
+.wsub-seg-btn.on{background:rgba(56,189,248,0.16);color:var(--m-sky,#38BDF8)}
+:root[data-theme="light"] .wsub-seg-btn.on{background:#E0F2FE;color:#0284C7}
+.wsub-seg-badge{padding:1px 7px;border-radius:999px;background:#EF4444;color:#FFF;font-size:10.5px;font-weight:900}
+.wsub-req-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.wsub-fchips{display:flex;gap:6px;flex-wrap:wrap}
+.wsub-fchip{border:none;border-radius:999px;padding:6px 12px;background:var(--m-card,#121926);color:var(--m-muted);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer}
+.wsub-fchip.on{background:var(--m-sky,#38BDF8);color:var(--m-on-btn,#062033)}
+.wsub-tbtn{border:1px solid var(--m-border);border-radius:999px;padding:6px 12px;background:var(--m-card);color:var(--m-muted);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer}
+.wsub-tbtn.sky{border-color:transparent;background:rgba(56,189,248,0.15);color:var(--m-sky)}
+.wsub-empty-card{background:var(--m-card);border-radius:24px;padding:28px 18px;text-align:center;color:var(--m-muted);font-size:12.5px;line-height:1.7}
+.wsub-req-card{background:var(--m-card,#121926)!important;border:1px solid var(--m-border,rgba(148,163,184,0.12))!important;border-radius:22px!important;padding:15px!important;margin-bottom:9px!important}
+.wsub-req-card.pend{border-color:rgba(56,189,248,0.4)!important}
+.wsub-panel{border-radius:24px!important;padding:16px!important}
+.wsub-presets-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.wsub-preset{border:none;border-radius:999px;padding:6px 12px;background:rgba(251,191,36,0.16);color:var(--m-amber,#FBBF24);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0}
+:root[data-theme="light"] .wsub-preset{background:#FEF3C7;color:#D97706}
+.wsub-target-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-radius:16px;background:var(--m-field);border:1px solid var(--m-border);color:var(--m-text);font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;margin-bottom:10px}
+.wsub-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.wsub-stat-tile{border-radius:22px;padding:15px 16px;display:flex;flex-direction:column;gap:3px}
+.wsub-stat-tile b{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.wsub-stat-tile span{font-size:12px;font-weight:700;color:var(--m-muted)}
+.wsub-stat-tile.blue{background:rgba(56,189,248,0.14)}.wsub-stat-tile.blue b{color:var(--m-sky)}
+.wsub-stat-tile.teal{background:rgba(52,211,153,0.14)}.wsub-stat-tile.teal b{color:var(--m-green)}
+:root[data-theme="light"] .wsub-stat-tile.blue{background:#E0F2FE}
+:root[data-theme="light"] .wsub-stat-tile.teal{background:#DCFCE7}
+</style>
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -817,7 +863,7 @@ function toggleFullScreen() {
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
   <script src="./web_bento_ui.js?v=20261214r4"></script>
-  <script src="./web_tools_parity.js?v=20261214r6"></script>
+  <script src="./web_tools_parity.js?v=20261214r7"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>

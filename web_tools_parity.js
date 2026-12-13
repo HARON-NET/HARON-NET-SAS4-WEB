@@ -1779,8 +1779,10 @@
         const nmInp = document.getElementById("wSubNetInp");
         const waInp = document.getElementById("wSubWaInp");
         const cpInp = document.getElementById("wSubCallInp");
-        if (pill && code) pill.textContent = `${code}  •  اضغط للنسخ`;
+        if (pill && code) pill.textContent = code;
         if (cEl) cEl.textContent = String(cnt);
+        const hcEl = document.getElementById("wSubHeroSyncCnt");
+        if (hcEl) hcEl.textContent = String(cnt);
         if (nmInp && !nmInp.value && nm) nmInp.value = nm;
         if (waInp && !waInp.value && wa) waInp.value = wa;
         if (cpInp && !cpInp.value && cp) cpInp.value = cp;
@@ -1830,30 +1832,68 @@
     } catch (_) {}
   }
 
+  let _wSubReqFilter = "all";
+  let _wSubLastReqResp = null;
+
+  window.__wSubSetReqFilter = function (f) {
+    _wSubReqFilter = f || "all";
+    document.querySelectorAll(".wsub-fchip").forEach((b) => {
+      b.classList.toggle("on", b.getAttribute("data-f") === _wSubReqFilter);
+    });
+    if (_wSubLastReqResp) renderWebSubRequestsList(_wSubLastReqResp);
+  };
+
+  window.__wSubSwitchSeg = function (idx) {
+    const seg = Number(idx || 0);
+    [0, 1, 2].forEach((i) => {
+      const pane = document.getElementById("wSubSegPane" + i);
+      const btn = document.getElementById("wSubSegBtn" + i);
+      if (pane) pane.style.display = i === seg ? "block" : "none";
+      if (btn) btn.classList.toggle("on", i === seg);
+    });
+  };
+
+  window.__wSubApplyNoticePreset = function (title, body) {
+    const t = document.getElementById("wSubNotTitle");
+    const b = document.getElementById("wSubNotBody");
+    if (t) t.value = title;
+    if (b) b.value = body;
+  };
+
   function renderWebSubRequestsList(res) {
+    _wSubLastReqResp = res;
     const host = document.getElementById("wSubReqsListHost");
     const clrBtn = document.getElementById("wSubClearDoneBtn");
     if (!host) return;
     if (!res || !res.ok) {
       setDockReqBadge(0);
       if (clrBtn) clrBtn.style.display = "none";
-      host.innerHTML = `<div style="text-align:center;color:var(--m-red);font-size:12.5px;padding:10px">${esc((res && res.error) || "تعذر جلب الطلبات — تحقق من تفعيل حسابك")}</div>`;
+      host.innerHTML = `<div class="wsub-empty-card" style="color:var(--m-red)">${esc((res && res.error) || "تعذر جلب الطلبات — تحقق من تفعيل حسابك")}</div>`;
       return;
     }
-    const items = Array.isArray(res.items) ? res.items : [];
-    _lastSubReqItems = items;
+    const allItems = Array.isArray(res.items) ? res.items : [];
+    _lastSubReqItems = allItems;
     const pend = Number(res.pendingCount || 0);
     setDockReqBadge(pend);
-    const hasDone = items.some((x) => x && x.status !== "pending");
+    const hasDone = allItems.some((x) => x && x.status !== "pending");
     if (clrBtn) clrBtn.style.display = hasDone ? "inline-flex" : "none";
 
+    const items = allItems.filter((x) => {
+      if (!x) return false;
+      if (_wSubReqFilter === "pending") return x.status === "pending";
+      if (_wSubReqFilter === "done") return x.status !== "pending";
+      return true;
+    });
+
     if (!items.length) {
-      host.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:12px;line-height:1.7">لا توجد طلبات واردة حالياً.<br>أي طلب تجديد أو بلاغ انقطاع يرسله مشتركوك سيظهر هنا فوراً.</div>`;
+      host.innerHTML = `<div class="wsub-empty-card">
+        <b style="display:block;color:var(--m-text);font-size:14.5px;margin-bottom:4px">${_wSubReqFilter === "pending" ? "لا توجد طلبات معلّقة حالياً" : "لا توجد طلبات في هذا القسم"}</b>
+        <span>أي طلب تجديد أو بلاغ انقطاع يرسله مشتركوك سيظهر هنا فوراً.</span>
+      </div>`;
       return;
     }
 
     host.innerHTML = items.map((x) => {
-      if (!x) return "";
       const km = reqKindMeta(x.kind);
       const isPend = x.status === "pending";
       const isRenew = x.kind === "renew_cash" || x.kind === "renew_debt";
@@ -1862,17 +1902,17 @@
       const dt = x.createdAt ? new Date(x.createdAt).toLocaleString("en-GB", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
       const titleName = x.fullName && x.fullName !== x.username ? `${x.fullName} (@${x.username})` : (x.username || "مشترك");
       return `<div class="wsub-req-card${isPend ? " pend" : ""}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-          <span style="padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:${km.bg};color:${km.col}">${esc(km.lbl)}</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <span style="padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:800;background:${km.bg};color:${km.col}">${esc(km.lbl)}</span>
           <span style="font-size:11.5px;font-weight:800;color:${stCol}">${stTxt}</span>
         </div>
-        <div style="font-size:14px;font-weight:800;color:var(--m-text)">${esc(titleName)}</div>
+        <div style="font-size:15px;font-weight:800;color:var(--m-text)">${esc(titleName)}</div>
         <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px">${x.plan ? `الباقة: ${esc(x.plan)} · ` : ""}<span dir="ltr">${esc(dt)}</span></div>
-        ${x.note ? `<div style="font-size:12.5px;color:var(--m-text);margin-top:6px;line-height:1.5">${esc(x.note)}</div>` : ""}
-        ${x.phone ? `<a href="tel:${esc(x.phone)}" style="display:inline-block;margin-top:5px;font-size:12px;font-weight:800;color:var(--m-sky);text-decoration:none" dir="ltr">📞 ${esc(x.phone)}</a>` : ""}
-        ${isPend ? `<div style="display:flex;gap:6px;margin-top:9px">
-          <button type="button" class="btn btn-sm btn-green" style="flex:1.25" onclick="window.__wSubClickApprove('${esc(x.id)}')">${isRenew ? "✓ تجديد وموافقة" : "✓ موافقة وإتمام"}</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="flex:0.68;color:var(--m-red)" onclick="window.__wSubHandleReq('${esc(x.id)}','rejected','')">رفض</button>
+        ${x.note ? `<div style="font-size:12.5px;color:var(--m-text);margin-top:8px;padding:8px 11px;border-radius:12px;background:var(--m-field);line-height:1.5">${esc(x.note)}</div>` : ""}
+        ${x.phone ? `<a href="tel:${esc(x.phone)}" style="display:inline-block;margin-top:7px;font-size:12px;font-weight:800;color:var(--m-sky);text-decoration:none" dir="ltr">اتصال: ${esc(x.phone)}</a>` : ""}
+        ${isPend ? `<div style="display:flex;gap:7px;margin-top:11px">
+          <button type="button" class="btn btn-sm btn-green" style="flex:1.3;border-radius:999px" onclick="window.__wSubClickApprove('${esc(x.id)}')">${isRenew ? "✓ تجديد وموافقة" : "✓ موافقة وإتمام"}</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="flex:0.65;border-radius:999px;color:var(--m-red)" onclick="window.__wSubHandleReq('${esc(x.id)}','rejected','')">رفض</button>
         </div>` : ""}
       </div>`;
     }).join("");
@@ -1908,7 +1948,7 @@
           const ac = String(res.agentCode).trim();
           localStorage.setItem(K_CODE, ac);
           const pill = document.getElementById("wSubCodePill");
-          if (pill) pill.textContent = `${ac}  •  اضغط للنسخ`;
+          if (pill) pill.textContent = ac;
         }
       }
       renderWebSubRequestsList(res);
@@ -2265,91 +2305,130 @@
     if (!_subTabRenderedOnce || !host.innerHTML.trim()) {
       _subTabRenderedOnce = true;
       host.innerHTML = `
-        <div class="wsub-hero-banner">
-          <div style="display:flex;align-items:center;gap:11px;margin-bottom:12px">
-            <img src="./sub-icon.svg?v=20261211" alt="HARON NET" style="width:42px;height:42px;border-radius:13px;flex-shrink:0">
-            <div style="min-width:0;flex:1">
-              <b style="font-size:17px;display:block;color:#062033">تطبيق المشتركين (HARON NET)</b>
-              <div class="wsub-hero-sub">طلبات التجديد · رابط الآيفون والأندرويد · المزامنة والتبليغات</div>
+      <div class="wsub-smart-wrap">
+        <!-- 1. بطاقة البطل الذكية -->
+        <div class="wsub-smart-hero">
+          <div class="wsub-hero-top">
+            <img src="./sub-icon.svg?v=20261211" alt="HARON NET" class="wsub-hero-logo">
+            <div style="flex:1;min-width:0">
+              <div class="wsub-hero-title">تطبيق المشتركين</div>
+              <div class="wsub-hero-sub">HARON NET · أندرويد وآيفون</div>
             </div>
+            <button type="button" class="wsub-hero-sync-pill" onclick="window.__wSubDoSync()">● <span id="wSubHeroSyncCnt">${savedCnt}</span> متزامن</button>
           </div>
-          <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:10px;border-radius:16px;background:var(--m-card,#121926);color:var(--m-sky,#38BDF8);font-size:15px;font-weight:900;letter-spacing:1.1px">
-            ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
+
+          <div class="wsub-hero-codebar" onclick="window.__wSubCopyCode()">
+            <span class="wsub-hero-codelbl">كود الشبكة</span>
+            <b id="wSubCodePill" dir="ltr" class="wsub-hero-codeval">${code ? esc(code) : "غير مفعّل"}</b>
+            <span class="wsub-hero-copytag">نسخ</span>
+          </div>
+
+          <div class="wsub-hero-actions">
+            <button type="button" class="wsub-hact primary" onclick="window.__wSubShareWa()">مشاركة واتساب</button>
+            <button type="button" class="wsub-hact" onclick="window.__wSubCopyWeb()">رابط الآيفون</button>
+            <button type="button" class="wsub-hact" onclick="window.__wSubCopyApk()">رابط APK</button>
           </div>
         </div>
 
-        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-            <div>
-              <div style="display:flex;align-items:center;gap:6px">
-                <b style="font-size:14.5px;color:var(--m-text)">طلبات المشتركين الواردة</b>
-                <span id="wSubReqCountBadge" style="display:none;padding:1px 8px;border-radius:999px;background:#EF4444;color:#FFF;font-size:11px;font-weight:900">0</span>
-              </div>
-              <small style="font-size:11px;color:var(--m-muted)">تجديد فوري (واصل/دين) · بلاغات انقطاع · دعم فني</small>
+        <!-- 2. شريط التبديل الذكي (3 مساحات عمل) -->
+        <div class="wsub-seg-bar">
+          <button id="wSubSegBtn0" type="button" class="wsub-seg-btn on" onclick="window.__wSubSwitchSeg(0)">
+            <span>الطلبات</span>
+            <span id="wSubReqCountBadge" class="wsub-seg-badge" style="display:none">0</span>
+          </button>
+          <button id="wSubSegBtn1" type="button" class="wsub-seg-btn" onclick="window.__wSubSwitchSeg(1)">تبليغ</button>
+          <button id="wSubSegBtn2" type="button" class="wsub-seg-btn" onclick="window.__wSubSwitchSeg(2)">الإعدادات</button>
+        </div>
+
+        <!-- المساحة 1: الطلبات -->
+        <div id="wSubSegPane0" style="display:block">
+          <div class="wsub-req-toolbar">
+            <div class="wsub-fchips">
+              <button type="button" class="wsub-fchip on" data-f="all" onclick="window.__wSubSetReqFilter('all')">الكل</button>
+              <button type="button" class="wsub-fchip" data-f="pending" onclick="window.__wSubSetReqFilter('pending')">قيد الانتظار</button>
+              <button type="button" class="wsub-fchip" data-f="done" onclick="window.__wSubSetReqFilter('done')">مكتمل</button>
             </div>
             <div style="display:flex;gap:6px">
-              <button id="wSubClearDoneBtn" type="button" class="btn btn-sm btn-ghost" style="display:none;width:auto;padding:6px 10px;font-size:11.5px" onclick="window.__wSubClearDoneReqs()">مسح المكتمل</button>
-              <button id="wSubReqRefreshBtn" type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 11px;font-size:12px;color:var(--m-sky)" onclick="window.__wSubFetchRequests(true)">↻ تحديث</button>
+              <button id="wSubClearDoneBtn" type="button" class="wsub-tbtn" style="display:none" onclick="window.__wSubClearDoneReqs()">مسح</button>
+              <button id="wSubReqRefreshBtn" type="button" class="wsub-tbtn sky" onclick="window.__wSubFetchRequests(true)">↻ تحديث</button>
             </div>
           </div>
-          <div id="wSubReqsListHost"><div style="text-align:center;color:var(--m-muted);font-size:12px;padding:10px">⏳ جاري فحص الطلبات الواردة...</div></div>
+          <div id="wSubReqsListHost"><div class="wsub-empty-card">جاري فحص الطلبات الواردة...</div></div>
         </div>
 
-        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
-            <b style="font-size:14px;color:var(--m-text)">مشاركة التطبيق وبوابة الآيفون والويب</b>
-            <span style="font-size:11.5px;color:var(--m-green);font-weight:700">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: <b id="wSubLocalCnt">${subs.length}</b></span>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-            <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">مشاركة عبر واتساب</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyWeb()">نسخ رابط الآيفون/الويب</button>
-          </div>
-          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-muted)" onclick="window.__wSubCopyApk()">نسخ رابط تطبيق الأندرويد (APK)</button>
-        </div>
-
-        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
-          <b style="font-size:14px;display:block;margin-bottom:8px">بيانات الشبكة والمزامنة السحابية</b>
-          <label>اسم الشبكة / البرج (يظهر للمشترك)</label>
-          <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-            <div>
-              <label>رقم واتساب الدعم</label>
-              <input id="wSubWaInp" type="tel" dir="ltr" value="${esc(waPh)}" placeholder="077XXXXXXXX">
+        <!-- المساحة 2: التبليغات -->
+        <div id="wSubSegPane1" style="display:none">
+          <div class="card wsub-panel">
+            <b style="font-size:15.5px;display:block;color:var(--m-text)">إرسال إشعار فوري للمشتركين</b>
+            <small style="font-size:11.5px;color:var(--m-muted);display:block;margin:2px 0 11px">يظهر الإشعار مباشرةً داخل تطبيق وموقع المشتركين</small>
+            <div class="wsub-presets-row">
+              <button type="button" class="wsub-preset" onclick="window.__wSubApplyNoticePreset('تنويه صيانة سريعة','أعزاءنا المشتركين، تجري حالياً صيانة سريعة لتحسين جودة الخدمة وستعود مستقرة خلال دقائق.')">صيانة سريعة</button>
+              <button type="button" class="wsub-preset" onclick="window.__wSubApplyNoticePreset('تذكير بتجديد الاشتراك','يرجى التأكد من تاريخ انتهاء اشتراكك وتجديده مبكراً لضمان عدم انقطاع الخدمة.')">تذكير تجديد</button>
+              <button type="button" class="wsub-preset" onclick="window.__wSubApplyNoticePreset('عرض خاص للمشتركين','يسرّنا إعلامكم بتوفر عروض وباقات جديدة بسرعات عالية، تواصل معنا للتفاصيل.')">عرض جديد</button>
+              <button type="button" class="wsub-preset" onclick="window.__wSubApplyNoticePreset('تنويه انقطاع مؤقت','نعتذر عن الانقطاع المؤقت في المصدر الرئيسي ونعمل على إعادة الخدمة بأسرع وقت.')">انقطاع مؤقت</button>
             </div>
-            <div>
-              <label>رقم الاتصال المباشر</label>
-              <input id="wSubCallInp" type="tel" dir="ltr" value="${esc(callPh)}" placeholder="077XXXXXXXX">
-            </div>
+            <label>المستهدف</label>
+            <input id="wSubNotTarget" type="hidden" value="all">
+            <button type="button" class="wsub-target-btn" onclick="window.__wSubOpenTargetPicker()">
+              <span id="wSubNotTargetDisp">الجميع (كل المشتركين)</span>
+              <span style="color:var(--m-sky);font-size:12px">تغيير ▾</span>
+            </button>
+            <label>عنوان التبليغ</label>
+            <input id="wSubNotTitle" type="text" placeholder="مثال: صيانة سريعة للبرج">
+            <label>نص التبليغ</label>
+            <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
+            <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
+            <button id="wSubNotBtn" type="button" class="btn" style="border-radius:999px" onclick="window.__wSubSendNotice()">إرسال التبليغ الآن</button>
           </div>
-          <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
-            <input id="wSubAutoChk" type="checkbox" ${autoOn ? "checked" : ""} onchange="localStorage.setItem('${K_AUTO}', this.checked ? '1' : '0')" style="width:auto;margin:0">
-            <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
-          </label>
-          <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
-          <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">مزامنة المشتركين الآن (${subs.length})</button>
         </div>
 
-        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:0">
-          <b style="font-size:14px;display:block;margin-bottom:8px">إرسال تبليغ للمشتركين</b>
-          <label>المستهدف (اضغط لاختيار مشترك أو الجميع)</label>
-          <input id="wSubNotTarget" type="hidden" value="all">
-          <button type="button" onclick="window.__wSubOpenTargetPicker()" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:14px;background:var(--m-field);border:1px solid var(--m-border);color:var(--m-text);font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:9px">
-            <span id="wSubNotTargetDisp" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">الجميع (كل المشتركين)</span>
-            <span style="color:var(--m-sky);font-size:12px;flex-shrink:0">▾ اختيار</span>
-          </button>
-          <label>عنوان التبليغ</label>
-          <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
-          <label>نص التبليغ</label>
-          <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
-          <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
-          <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">إرسال التبليغ</button>
+        <!-- المساحة 3: الإعدادات والمزامنة -->
+        <div id="wSubSegPane2" style="display:none">
+          <div class="wsub-stats-grid">
+            <div class="wsub-stat-tile blue">
+              <b id="wSubLocalCnt">${subs.length}</b>
+              <span>المشتركون المحمّلون</span>
+            </div>
+            <div class="wsub-stat-tile teal">
+              <b id="wSubCloudCnt">${savedCnt}</b>
+              <span>متزامن بالسحابة</span>
+            </div>
+          </div>
+
+          <div class="card wsub-panel" style="margin-bottom:10px">
+            <b style="font-size:15px;display:block;margin-bottom:10px;color:var(--m-text)">هوية الشبكة والمزامنة السحابية</b>
+            <label>اسم الشبكة / البرج (يظهر في تطبيق المشترك)</label>
+            <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label>واتساب الدعم</label>
+                <input id="wSubWaInp" type="tel" dir="ltr" value="${esc(waPh)}" placeholder="077XXXXXXXX">
+              </div>
+              <div>
+                <label>رقم الاتصال</label>
+                <input id="wSubCallInp" type="tel" dir="ltr" value="${esc(callPh)}" placeholder="077XXXXXXXX">
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
+              <input id="wSubAutoChk" type="checkbox" ${autoOn ? "checked" : ""} onchange="localStorage.setItem('${K_AUTO}', this.checked ? '1' : '0')" style="width:auto;margin:0">
+              <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
+            </label>
+            <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
+            <button id="wSubSyncBtn" type="button" class="btn btn-green" style="border-radius:999px" onclick="window.__wSubDoSync()">حفظ ومزامنة المشتركين الآن (${subs.length})</button>
+          </div>
+
+          <div class="card wsub-panel">
+            <b style="font-size:14.5px;display:block;color:var(--m-text)">رسالة الدعوة المباشرة</b>
+            <small style="font-size:11.5px;color:var(--m-muted);display:block;margin:3px 0 10px">تحتوي رابط الآيفون والويب + رابط تطبيق الأندرويد + كود شبكتك</small>
+            <button type="button" class="btn btn-sm btn-ghost" style="border-radius:999px;color:var(--m-sky)" onclick="window.__wSubShareWa()">إرسال الدعوة عبر واتساب</button>
+          </div>
         </div>
-      `;
+      </div>`;
     } else {
       const lc = document.getElementById("wSubLocalCnt");
       const sb = document.getElementById("wSubSyncBtn");
       if (lc) lc.textContent = String(subs.length);
-      if (sb && !sb.disabled) sb.textContent = `مزامنة المشتركين الآن (${subs.length})`;
+      if (sb && !sb.disabled) sb.textContent = `حفظ ومزامنة المشتركين الآن (${subs.length})`;
     }
 
     window.__wSubFetchInfo(forceFetch);
@@ -2453,8 +2532,10 @@
         localStorage.setItem(K_TS, String(Date.now()));
         const pill = document.getElementById("wSubCodePill");
         const cEl = document.getElementById("wSubCloudCnt");
-        if (pill && code) pill.textContent = `${code}  •  اضغط للنسخ`;
+        if (pill && code) pill.textContent = code;
         if (cEl) cEl.textContent = String(cnt);
+        const hcEl = document.getElementById("wSubHeroSyncCnt");
+        if (hcEl) hcEl.textContent = String(cnt);
         if (st) { st.style.color = "var(--m-green)"; st.textContent = `تمت مزامنة ${cnt} مشترك بنجاح ✓`; }
         paintSubCardSummary();
         showToast("تمت المزامنة بنجاح ✓");
