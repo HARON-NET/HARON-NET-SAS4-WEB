@@ -1927,7 +1927,7 @@ async function openFtthPurchaseModal(uid, opts = {}) {
     months: plans[selIdx].commitmentPeriods.includes(1) ? 1 : (plans[selIdx].commitmentPeriods[0] || 1),
     changeType: FTTH_CFG.changeImmediate,
     payMethod: FTTH_CFG.payCard,
-    isPaid: true,
+    isPaid: (window.__haronPendingSubReq && window.__haronPendingSubReq.portal === "ftth") ? !!window.__haronPendingSubReq.initialPaid : true,
     plans, selIdx, lastCalc: null,
     walletBalance: walletInfo ? walletInfo.balance : null,
     walletCurrency: (walletInfo && walletInfo.currency) || ftthLastExtra.currency || "IQD",
@@ -2149,8 +2149,9 @@ async function ftthFinalizePurchaseUi(orderNum = "", requestId = "") {
   let debtNote = "";
   if (!st.isPaid && simPrice > 0) {
     try {
-      if (window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustDebt === "function") {
-        await window.HaronDebtEngine.adjustDebt(st.uid, simPrice, `تجديد FTTH غير مدفوع (${plan.planName} · ${st.months} شهر)`);
+      const _debtFn = window.HaronDebtEngine && (window.HaronDebtEngine.adjustUserDebt || window.HaronDebtEngine.adjustDebt);
+      if (typeof _debtFn === "function") {
+        await _debtFn(st.uid, simPrice, `تجديد FTTH غير مدفوع (${plan.planName} · ${st.months} شهر)`);
         debtNote = `وتم تسجيل ${fmtIqdNum(simPrice, cur)} في بطاقة الديون`;
       } else {
         debtNote = `الحالة: دين غير مدفوع (${fmtIqdNum(simPrice, cur)})`;
@@ -2158,6 +2159,20 @@ async function ftthFinalizePurchaseUi(orderNum = "", requestId = "") {
     } catch (_) {
       debtNote = `الحالة: دين غير مدفوع (${fmtIqdNum(simPrice, cur)})`;
     }
+  }
+
+  if (window.__haronPendingSubReq && window.__haronPendingSubReq.portal === "ftth" && typeof window.__wSubCompleteExternalRenewal === "function") {
+    const _reqCtx = window.__haronPendingSubReq;
+    window.__haronPendingSubReq = null;
+    try {
+      await window.__wSubCompleteExternalRenewal(
+        _reqCtx.reqId,
+        _reqCtx.username,
+        `${plan.planName || "FTTH"} · ${st.months} شهر`,
+        !!st.isPaid,
+        fmtIqdNum(simPrice, cur)
+      );
+    } catch (_) {}
   }
 
   const expDt = new Date();

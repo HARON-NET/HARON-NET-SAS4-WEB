@@ -1962,15 +1962,39 @@
 
     const mode = (typeof window.isFtthMode === "function" && window.isFtthMode()) ? "ftth"
       : ((typeof window.isEarthlinkMode === "function" && window.isEarthlinkMode()) ? "earthlink" : "sas4");
-    if (mode !== "sas4") {
-      showToast("التجديد التلقائي المباشر من الطلبات مخصّص حالياً لبوابة SAS4");
-      return;
-    }
-
     const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
-    const sub = subs.find((s) => String(s.username || "").toLowerCase() === String(item.username || "").toLowerCase());
+    const sub = subs.find((s) => String(s.username || "").toLowerCase() === String(item.username || "").toLowerCase())
+      || subs.find((s) => String(s.id) === String(item.username));
     if (!sub) {
       showToast(`المشترك (${item.username}) غير موجود في قائمة البوابة الحالية`);
+      return;
+    }
+    if (mode === "ftth") {
+      window.__haronPendingSubReq = {
+        reqId,
+        username: item.username,
+        portal: "ftth",
+        initialPaid: item.kind !== "renew_debt"
+      };
+      if (typeof window.openFtthPurchaseModal === "function") {
+        window.openFtthPurchaseModal(sub.id, false, item.plan || sub.profile || "");
+      } else {
+        showToast("تعذر فتح نافذة تجديد FTTH");
+      }
+      return;
+    }
+    if (mode === "earthlink") {
+      window.__haronPendingSubReq = {
+        reqId,
+        username: item.username,
+        portal: "earthlink",
+        initialPaid: item.kind !== "renew_debt"
+      };
+      if (typeof window.elOpenRefillModal === "function") {
+        window.elOpenRefillModal(sub.id);
+      } else {
+        showToast("تعذر فتح نافذة تجديد إيرثلنك");
+      }
       return;
     }
 
@@ -2015,6 +2039,35 @@
       const infoEl = document.getElementById("wSubRenewActInfo");
       if (infoEl) { infoEl.style.color = "var(--m-red)"; infoEl.textContent = "❌ " + (e.message || "فشل جلب السعر"); }
     }
+  };
+
+  window.__wSubCompleteExternalRenewal = async function (reqId, targetUser, planName, isPaid, priceLabel = "") {
+    const id = await resolveCloudIdentity();
+    if (!id.phone || !reqId) return;
+    const payTxt = isPaid ? "واصل (مدفوع)" : (priceLabel ? `غير واصل (دين: ${priceLabel})` : "غير واصل (دين)");
+    await sendAutoNoticeWeb(
+      id,
+      targetUser,
+      "✅ تم تجديد اشتراكك بنجاح",
+      `تمت الموافقة على طلبك وتجديد باقة (${planName || "الإنترنت"}) بنجاح — الحالة المالية: ${payTxt}.`
+    );
+    try {
+      const ur = await fetch(WORKER + "/api/sub/agent/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          action: "update",
+          id: reqId,
+          status: "approved"
+        })
+      });
+      const ures = await ur.json().catch(() => ({}));
+      renderWebSubRequestsList(ures);
+    } catch (_) {}
+    showToast(isPaid ? "✅ تم تجديد الاشتراك (واصل) وإرسال الإشعار للمشترك" : "✅ تم تجديد الاشتراك (دين) وإرسال الإشعار للمشترك");
   };
 
   window.__wSubExecuteApprovedRenewal = async function () {

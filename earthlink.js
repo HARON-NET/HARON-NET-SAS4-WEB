@@ -586,17 +586,28 @@ async function elOpenRefillModal(intId) {
       <input id="elRefPin" type="text" dir="ltr" placeholder="••••••••">
     </div>
     <label>حالة دفع المشترك</label>
-    <select id="elRefPayMode">
+    <select id="elRefPayMode" onchange="const w=document.getElementById('elRefDebtWrap');if(w)w.style.display=this.value==='userwillpayradio'?'block':'none'">
       <option value="userpaidradio">مدفوع ✓</option>
       <option value="userwillpayradio">آجل / دين</option>
       <option value="nopayment">بدون تسجيل</option>
     </select>
+    <div id="elRefDebtWrap" style="display:none">
+      <label>مبلغ الدين المضاف لسجل الديون (IQD)</label>
+      <input id="elRefDebtAmt" type="number" dir="ltr" placeholder="مثال: 35000">
+    </div>
     <label>ملاحظة (اختياري)</label>
     <input id="elRefNotes" type="text" placeholder="ملاحظة الدفع">
     <div id="elRefMsg" class="status" style="display:none;margin-bottom:8px"></div>
     <button id="elRefBtn" type="button" class="btn btn-green" onclick="elSubmitRefill('${elEsc(uid)}')">✅ تأكيد وتجديد الاشتراك الآن</button>
   `);
   window._elRefMode = "dep";
+  if (window.__haronPendingSubReq && window.__haronPendingSubReq.portal === "earthlink") {
+    const pm = document.getElementById("elRefPayMode");
+    const dw = document.getElementById("elRefDebtWrap");
+    const wantUnpaid = !window.__haronPendingSubReq.initialPaid;
+    if (pm) pm.value = wantUnpaid ? "userwillpayradio" : "userpaidradio";
+    if (dw) dw.style.display = wantUnpaid ? "block" : "none";
+  }
   try {
     const pkgs = await elEnsureProfiles();
     const sel = document.getElementById("elRefPkg");
@@ -672,6 +683,34 @@ async function elSubmitRefill(uid) {
       r = await elAuthedCall(r.finalUrl, { method: "POST", formFields: f3, referer: r.finalUrl });
       const err3 = elExtractError(elParseHtml(r.body), r.body);
       if (err3) throw new Error(err3);
+    }
+    const _isPaid = payMode !== "userwillpayradio";
+    const _pkgSel = document.getElementById("elRefPkg");
+    const _pkgName = (_pkgSel && _pkgSel.selectedOptions && _pkgSel.selectedOptions[0] ? _pkgSel.selectedOptions[0].textContent : "").trim();
+    const _subObj = (window.allSubs || []).find((x) => String(x.username || "").toLowerCase() === String(uid).toLowerCase());
+    let _debtLbl = "";
+    if (!_isPaid) {
+      const _amt = parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0;
+      if (_amt > 0) {
+        _debtLbl = Math.round(_amt).toLocaleString("en-US") + " IQD";
+        const _dFn = window.HaronDebtEngine && (window.HaronDebtEngine.adjustUserDebt || window.HaronDebtEngine.adjustDebt);
+        if (_subObj && typeof _dFn === "function") {
+          try { await _dFn(_subObj.id, _amt, `تجديد إيرثلنك غير واصل (${_pkgName || "Earthlink"})`); } catch (_) {}
+        }
+      }
+    }
+    if (window.__haronPendingSubReq && window.__haronPendingSubReq.portal === "earthlink" && typeof window.__wSubCompleteExternalRenewal === "function") {
+      const _reqCtx = window.__haronPendingSubReq;
+      window.__haronPendingSubReq = null;
+      try {
+        await window.__wSubCompleteExternalRenewal(
+          _reqCtx.reqId,
+          _reqCtx.username,
+          _pkgName || (_subObj && _subObj.profile) || "Earthlink",
+          _isPaid,
+          _debtLbl
+        );
+      } catch (_) {}
     }
     showMsg(`تم تجديد اشتراك (${uid}) بنجاح ✓`, true);
     elToast(`تم تجديد (${uid}) بنجاح ✓`);
