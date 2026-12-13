@@ -169,6 +169,29 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
 <script>try{if(localStorage.getItem("sas4_token"))document.documentElement.classList.add("haron-has-session");}catch(_){}</script>
 <style>/* HARON_PREPAINT_SESSION_GUARD */html.haron-has-session #loginView{display:none!important}html.haron-has-session #appView{display:block!important}</style>
+<style id="haronWebReorgCss">
+.haron-hero-foot-reorg{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.haron-hero-pill-soft{flex:1;justify-content:center;display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:999px;background:rgba(7,32,56,0.13);font-size:13px;font-weight:800;white-space:nowrap}
+html[data-theme="light"] .haron-hero-pill-soft{background:rgba(255,255,255,0.16)}
+.haron-hero-deposit-btn{flex:1.08;border:none;border-radius:999px;padding:8px 12px;background:var(--m-hero-ink,#072038);color:var(--m-hero-bg,#A9D4F5);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;transition:transform .12s ease}
+html[data-theme="light"] .haron-hero-deposit-btn{background:#F8FAFC;color:#0F2942}
+.haron-hero-deposit-btn:active{transform:scale(.96)}
+.haron-ai-home-card{background:var(--m-card,#121926);border:1px solid var(--m-border,rgba(148,163,184,0.14));border-radius:24px;padding:14px 15px;margin:6px 0 12px;cursor:pointer;transition:transform .12s ease}
+.haron-ai-home-card:active{transform:scale(.98)}
+.haron-ai-home-top{display:flex;align-items:center;gap:12px}
+.haron-ai-home-ico{width:44px;height:44px;border-radius:14px;background:rgba(192,132,252,0.15);color:#C084FC;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+html[data-theme="light"] .haron-ai-home-ico{background:#F3E8FF;color:#7E22CE}
+.haron-ai-home-info{flex:1;min-width:0}
+.haron-ai-home-title{font-size:15.5px;font-weight:800;color:var(--m-text)}
+.haron-ai-home-sub{font-size:11.5px;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.haron-ai-home-pill{padding:6px 14px;border-radius:999px;background:rgba(192,132,252,0.16);color:#D8B4FE;font-size:12px;font-weight:800;flex-shrink:0}
+html[data-theme="light"] .haron-ai-home-pill{background:#F3E8FF;color:#7E22CE}
+.haron-ai-home-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;padding:9px 12px;border-radius:14px;background:rgba(192,132,252,0.12);color:#D8B4FE;font-size:12px;font-weight:700}
+html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
+.haron-nav-req-badge{position:absolute;top:4px;right:18%;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#EF4444;color:#FFF;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;line-height:1;pointer-events:none}
+.wsub-req-card{background:var(--m-field,#172030);border:1px solid var(--m-border,rgba(148,163,184,0.16));border-radius:16px;padding:12px;margin-bottom:8px}
+.wsub-req-card.pend{border-color:var(--m-sky,#38BDF8)}
+</style>
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -310,21 +333,12 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
             <span id="bentoBalUnit" class="bento-hero-unit">IQD</span>
             <b id="mBalance" class="bento-hero-val" dir="ltr">0.00</b>
           </div>
-          <div class="bento-hero-foot">
-            <span class="bento-hist-link">السجل المالي <span>‹</span></span>
-            <span id="mPointsWrap" class="bento-points-pill">نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span></span>
+          <div class="bento-hero-foot haron-hero-foot-reorg">
+            <span class="bento-hist-link haron-hero-pill-soft">السجل المالي <span>‹</span></span>
+            <button id="bentoSas4SelfDepositBtn" type="button" class="haron-hero-deposit-btn" onclick="event.stopPropagation();openSas4SelfDepositModal()">+ إيداع مالي ذاتي</button>
+            <span id="mPointsWrap" class="bento-points-pill" style="display:none">نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span></span>
           </div>
         </div>
-
-        <!-- بطاقة أدوات وتقارير SAS4 + الإيداع المالي الذاتي (مطابقة للتطبيق) -->
-        <div id="bentoSas4ToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
-          <div style="font-size:13.5px;font-weight:800;color:var(--m-text);margin-bottom:9px">أدوات وتقارير SAS4</div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px">
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(0)">سجل الدخول</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(1)">الأرباح</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(2)">الباقات</button>
-            <button type="button" class="btn btn-sm btn-ghost" style="padding:9px 4px;font-size:12px;color:var(--m-sky);border-radius:13px" onclick="openSas4ToolsModal(3)">التذاكر</button>
-          </div>
           <button id="bentoSas4SelfDepositBtn" type="button" class="btn sd-home-btn" onclick="openSas4SelfDepositModal()"><span class="sd-btn-title">الإيداع المالي الذاتي</span><span class="sd-btn-sub">اضغط لعرض طرق الإيداع المفعّلة في هذه الشركة</span></button>
         </div>
 
@@ -377,14 +391,23 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
         <div id="elDashChrome" style="display:none;margin-bottom:10px"></div>
 
-        <!-- بطاقة تطبيق المشتركين (HARON NET) — مطابقة 100% للرئيسية في التطبيق -->
-        <div id="bentoSubAppCard" class="bento-subapp-card" onclick="openWebSubAppModal()">
-          <div class="bento-subapp-top">
-            <div class="bento-subapp-icon"><img src="./sub-icon.svg?v=20261211" alt="HARON NET" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block"></div>
-            <div class="bento-subapp-info">
-              <div class="bento-subapp-title">تطبيق المشتركين (HARON NET)</div>
-              <div class="bento-subapp-sub">مشاركة الرابط المباشر · مزامنة · تبليغات</div>
+        <!-- بطاقة المساعد الذكي AI في الشاشة الرئيسية (نُقلت من الشريط العائم بدل تطبيق المشتركين) -->
+        <div id="bentoAiHomeCard" class="haron-ai-home-card" onclick="openWebAiModal()">
+          <div class="haron-ai-home-top">
+            <div class="haron-ai-home-ico">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path><path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z"></path></svg>
             </div>
+            <div class="haron-ai-home-info">
+              <div class="haron-ai-home-title">المساعد الذكي (HARON AI)</div>
+              <div class="haron-ai-home-sub">تحليل الشبكة · الديون · المنتهين · استفسار فوري</div>
+            </div>
+            <span class="haron-ai-home-pill">فتح</span>
+          </div>
+          <div class="haron-ai-home-bar">
+            <span>اسأل الذكاء الاصطناعي عن أي مشترك أو عطل أو تقرير مالي...</span>
+            <b>‹</b>
+          </div>
+        </div>
             <span class="bento-subapp-btn">إدارة</span>
           </div>
           <div class="bento-subapp-foot">
@@ -448,9 +471,54 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         <div id="bentoPagesHost"></div>
       </div>
 
-      <!-- ==================== تبويب 3: المساعد الذكي AI ==================== -->
-      <div id="bentoTabAi" class="bento-tab-pane">
-        <div class="bento-ai-chat-box">
+      <!-- ==================== تبويب 3: تطبيق المشتركين والطلبات ==================== -->
+      <div id="bentoTabSubApp" class="bento-tab-pane">
+        <div id="webSubTabHost" style="padding-bottom:108px"></div>
+      </div>
+    </div>
+
+    <!-- شريط التنقل الزجاجي العائم بالأسفل (Liquid Glass Dock) -->
+    <nav id="haronBottomNav" aria-label="التنقل الرئيسي">
+      <div id="haronBottomNavPill"></div>
+      <div class="haron-nav-row">
+        <button type="button" class="haron-nav-item on" data-tab="0">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5.5 9.8V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.8"></path><path d="M9.5 21v-6h5v6"></path></svg>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="1">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>المشتركين</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="2">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
+          <span>الصفحات</span>
+        </button>
+        <button type="button" class="haron-nav-item" data-tab="3" style="position:relative">
+          <span id="navSubReqBadge" class="haron-nav-req-badge" style="display:none">0</span>
+          <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"></rect><line x1="10" y1="18" x2="14" y2="18"></line></svg>
+          <span>التطبيق</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+</div>
+
+
+<!-- AI Assistant Full Modal (Moved from Bottom Dock to Home Card) -->
+<div id="webAiModal" class="modal-bg" onclick="if(event.target===this)closeWebAiModal()">
+  <div class="card" style="width:100%;max-width:560px;max-height:92dvh;display:flex;flex-direction:column;padding:15px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--m-divider,rgba(148,163,184,0.16))">
+      <div style="display:flex;align-items:center;gap:9px">
+        <span class="haron-ai-home-ico" style="width:34px;height:34px;border-radius:11px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path></svg></span>
+        <div>
+          <b style="font-size:15.5px;color:var(--m-text);display:block">المساعد الذكي · HARON AI</b>
+          <small style="font-size:11px;color:var(--m-muted)">تحليل الشبكة والديون والمنتهين</small>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 13px;border-radius:999px" onclick="closeWebAiModal()">إغلاق</button>
+    </div>
+    <div id="bentoTabAi" style="overflow-y:auto;flex:1;padding-bottom:4px">
+      <div class="bento-ai-chat-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <div>
               <b style="font-size:16px;color:var(--m-sky)">المساعد الذكي AI</b>
@@ -482,31 +550,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
             <button type="button" class="btn btn-sm" style="width:auto;padding:10px 16px;border-radius:16px" onclick="sendWebAiPrompt()">إرسال</button>
           </div>
         </div>
-      </div>
     </div>
-
-    <!-- شريط التنقل الزجاجي العائم بالأسفل (Liquid Glass Dock) -->
-    <nav id="haronBottomNav" aria-label="التنقل الرئيسي">
-      <div id="haronBottomNavPill"></div>
-      <div class="haron-nav-row">
-        <button type="button" class="haron-nav-item on" data-tab="0">
-          <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5.5 9.8V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.8"></path><path d="M9.5 21v-6h5v6"></path></svg>
-          <span>الرئيسية</span>
-        </button>
-        <button type="button" class="haron-nav-item" data-tab="1">
-          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          <span>المشتركين</span>
-        </button>
-        <button type="button" class="haron-nav-item" data-tab="2">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
-          <span>الصفحات</span>
-        </button>
-        <button type="button" class="haron-nav-item" data-tab="3">
-          <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path><path d="M19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3z"></path></svg>
-          <span>AI</span>
-        </button>
-      </div>
-    </nav>
   </div>
 </div>
 
@@ -774,12 +818,12 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261212safe1"></script>
-  <script src="./web_tools_parity.js?v=20261211fix7"></script>
+  <script src="./web_bento_ui.js?v=20261213r2"></script>
+  <script src="./web_tools_parity.js?v=20261213r2"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>
-  <script src="./web_portal_isolation.js?v=20261211fix7"></script>
+  <script src="./web_portal_isolation.js?v=20261213r2"></script>
   <script src="./web_pro_suite.js?v=20261212pro14"></script>
 <script src="./web_lic_manage.js?v=20261212pro12fix"></script>
 </body>

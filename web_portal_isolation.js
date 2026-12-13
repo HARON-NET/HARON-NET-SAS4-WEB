@@ -103,6 +103,8 @@
     const fatMount = document.getElementById("haronFatBarMount");
 
     if (sasCard) sasCard.style.display = mode === "sas4" ? "block" : "none";
+    const sdHeroBtn = document.getElementById("bentoSas4SelfDepositBtn");
+    if (sdHeroBtn) sdHeroBtn.style.display = mode === "sas4" ? "inline-flex" : "none";
     if (mode === "sas4" && typeof window.haronPreloadSas4Gateways === "function") window.haronPreloadSas4Gateways(false);
     if (elCard) elCard.style.display = mode === "earthlink" ? "block" : "none";
 
@@ -135,6 +137,7 @@
     // 3) شارة أسفل بطاقة الرصيد (تتبدل حسب البوابة بدون بقايا من بوابة سابقة)
     const ptsWrap = document.getElementById("mPointsWrap");
     if (ptsWrap) {
+      ptsWrap.style.display = mode === "sas4" ? "none" : "inline-flex";
       if (mode === "sas4" && !ptsWrap.textContent.includes("نقاط")) {
         ptsWrap.innerHTML = 'نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span>';
       } else if (mode === "ftth") {

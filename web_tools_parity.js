@@ -116,6 +116,8 @@
     const sasCard = document.getElementById("bentoSas4ToolsCard");
     const elCard = document.getElementById("bentoEarthlinkToolsCard");
     if (sasCard) sasCard.style.display = mode === "sas4" ? "block" : "none";
+    const sdHeroBtn = document.getElementById("bentoSas4SelfDepositBtn");
+    if (sdHeroBtn) sdHeroBtn.style.display = mode === "sas4" ? "inline-flex" : "none";
     if (elCard) elCard.style.display = mode === "earthlink" ? "block" : "none";
   }
   window.haronSyncHomeToolsCards = syncHomeToolsCards;
@@ -226,7 +228,7 @@
 
   function sdSyncHomeButtonUi(list, state = "ready") {
     const btn = document.getElementById("bentoSas4SelfDepositBtn");
-    if (!btn) return;
+    if (!btn || btn.classList.contains("haron-hero-deposit-btn")) return;
     const titleEl = btn.querySelector(".sd-btn-title");
     const subEl = btn.querySelector(".sd-btn-sub");
     if (!titleEl || !subEl) return;
@@ -1738,66 +1740,275 @@
     m.style.display = "flex";
   }
 
-  window.openWebSubAppModal = function () {
-    const code = (localStorage.getItem(K_CODE) || "").trim();
+  let _lastSubReqPollAt = 0;
+  let _subTabRenderedOnce = false;
+
+  function setDockReqBadge(cnt) {
+    const n = Number(cnt || 0);
+    const b1 = document.getElementById("navSubReqBadge");
+    if (b1) {
+      b1.textContent = n > 9 ? "9+" : String(n);
+      b1.style.display = n > 0 ? "inline-flex" : "none";
+    }
+    const b2 = document.getElementById("wSubReqCountBadge");
+    if (b2) {
+      b2.textContent = String(n);
+      b2.style.display = n > 0 ? "inline-flex" : "none";
+    }
+  }
+
+  function reqKindMeta(k) {
+    if (k === "renew_debt") return { lbl: "طلب تجديد (دين)", col: "var(--m-amber,#FBBF24)", bg: "rgba(251,191,36,0.16)" };
+    if (k === "outage") return { lbl: "بلاغ انقطاع", col: "var(--m-red,#F87171)", bg: "rgba(248,113,113,0.16)" };
+    if (k === "support") return { lbl: "دعم فني", col: "var(--m-sky,#38BDF8)", bg: "rgba(56,189,248,0.16)" };
+    return { lbl: "طلب تجديد (كاش)", col: "var(--m-green,#34D399)", bg: "rgba(52,211,153,0.16)" };
+  }
+
+  function renderWebSubRequestsList(res) {
+    const host = document.getElementById("wSubReqsListHost");
+    const clrBtn = document.getElementById("wSubClearDoneBtn");
+    if (!host) return;
+    if (!res || !res.ok) {
+      setDockReqBadge(0);
+      if (clrBtn) clrBtn.style.display = "none";
+      host.innerHTML = `<div style="text-align:center;color:var(--m-red);font-size:12.5px;padding:10px">${esc((res && res.error) || "تعذر جلب الطلبات — تحقق من تفعيل حسابك")}</div>`;
+      return;
+    }
+    const items = Array.isArray(res.items) ? res.items : [];
+    const pend = Number(res.pendingCount || 0);
+    setDockReqBadge(pend);
+    const hasDone = items.some((x) => x && x.status !== "pending");
+    if (clrBtn) clrBtn.style.display = hasDone ? "inline-flex" : "none";
+
+    if (!items.length) {
+      host.innerHTML = `<div style="text-align:center;color:var(--m-muted);font-size:12.5px;padding:12px;line-height:1.7">لا توجد طلبات واردة حالياً.<br>أي طلب تجديد أو بلاغ انقطاع يرسله مشتركوك سيظهر هنا فوراً.</div>`;
+      return;
+    }
+
+    host.innerHTML = items.map((x) => {
+      if (!x) return "";
+      const km = reqKindMeta(x.kind);
+      const isPend = x.status === "pending";
+      const stTxt = x.status === "approved" ? "مكتمل ✓" : (x.status === "rejected" ? "مرفوض" : "قيد الانتظار");
+      const stCol = x.status === "approved" ? "var(--m-green)" : (x.status === "rejected" ? "var(--m-red)" : "var(--m-amber)");
+      const dt = x.createdAt ? new Date(x.createdAt).toLocaleString("en-GB", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      const titleName = x.fullName && x.fullName !== x.username ? `${x.fullName} (@${x.username})` : (x.username || "مشترك");
+      return `<div class="wsub-req-card${isPend ? " pend" : ""}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+          <span style="padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:${km.bg};color:${km.col}">${esc(km.lbl)}</span>
+          <span style="font-size:11.5px;font-weight:800;color:${stCol}">${stTxt}</span>
+        </div>
+        <div style="font-size:14px;font-weight:800;color:var(--m-text)">${esc(titleName)}</div>
+        <div style="font-size:11.5px;color:var(--m-muted);margin-top:3px">${x.plan ? `الباقة: ${esc(x.plan)} · ` : ""}<span dir="ltr">${esc(dt)}</span></div>
+        ${x.note ? `<div style="font-size:12.5px;color:var(--m-text);margin-top:6px;line-height:1.5">${esc(x.note)}</div>` : ""}
+        ${x.phone ? `<a href="tel:${esc(x.phone)}" style="display:inline-block;margin-top:5px;font-size:12px;font-weight:800;color:var(--m-sky);text-decoration:none" dir="ltr">📞 ${esc(x.phone)}</a>` : ""}
+        ${isPend ? `<div style="display:flex;gap:6px;margin-top:9px">
+          <button type="button" class="btn btn-sm btn-green" style="flex:1.2" onclick="window.__wSubHandleReq('${esc(x.id)}','approved','${esc(x.username || "")}')">✓ موافقة وإتمام</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="flex:0.7;color:var(--m-red)" onclick="window.__wSubHandleReq('${esc(x.id)}','rejected','')">رفض</button>
+        </div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  window.__wSubFetchRequests = async function (force = false) {
+    const now = Date.now();
+    if (!force && now - _lastSubReqPollAt < 3500) return;
+    _lastSubReqPollAt = now;
+    const id = await resolveCloudIdentity();
+    if (!id.phone) {
+      const host = document.getElementById("wSubReqsListHost");
+      if (host) host.innerHTML = `<div style="text-align:center;color:var(--m-amber);font-size:12.5px;padding:10px">فعّل اشتراكك السحابي أولاً لاستقبال طلبات المشتركين.</div>`;
+      return;
+    }
+    const rBtn = document.getElementById("wSubReqRefreshBtn");
+    if (rBtn && force) rBtn.textContent = "⏳ ...";
+    try {
+      const r = await fetch(WORKER + "/api/sub/agent/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          action: "list"
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (res && res.ok) setDockReqBadge(res.pendingCount || 0);
+      renderWebSubRequestsList(res);
+    } catch (e) {
+      const host = document.getElementById("wSubReqsListHost");
+      if (host) host.innerHTML = `<div style="text-align:center;color:var(--m-red);font-size:12px;padding:10px">تعذر الاتصال بالسيرفر</div>`;
+    } finally {
+      if (rBtn) rBtn.textContent = "↻ تحديث";
+    }
+  };
+
+  window.__wSubHandleReq = async function (reqId, status, username) {
+    const id = await resolveCloudIdentity();
+    if (!id.phone) return;
+    try {
+      const r = await fetch(WORKER + "/api/sub/agent/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          action: "update",
+          id: reqId,
+          status
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      renderWebSubRequestsList(res);
+      showToast(status === "approved" ? "✓ تمت الموافقة على الطلب" : "تم رفض الطلب");
+      if (status === "approved" && username && Array.isArray(window.allSubs)) {
+        const sub = window.allSubs.find((s) => String(s.username || "").toLowerCase() === String(username).toLowerCase());
+        if (sub && typeof window.openDetails === "function") {
+          setTimeout(() => window.openDetails(sub.id), 250);
+        }
+      }
+    } catch (_) { showToast("تعذر تحديث حالة الطلب"); }
+  };
+
+  window.__wSubClearDoneReqs = async function () {
+    const id = await resolveCloudIdentity();
+    if (!id.phone) return;
+    try {
+      const r = await fetch(WORKER + "/api/sub/agent/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || "",
+          action: "clear_done"
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      renderWebSubRequestsList(res);
+      showToast("تم مسح الطلبات المكتملة ✓");
+    } catch (_) {}
+  };
+
+  function renderEmbeddedWebSubAppTab(forceFetch = false) {
+    const host = document.getElementById("webSubTabHost");
+    if (!host) return;
     const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const code = (localStorage.getItem(K_CODE) || "").trim();
     const savedCnt = parseInt(localStorage.getItem(K_CNT) || "0", 10) || 0;
     const netName = localStorage.getItem(K_NET) || localStorage.getItem("web_company_name") || "";
     const waPh = localStorage.getItem(K_WA) || "";
     const callPh = localStorage.getItem(K_CALL) || "";
     const autoOn = localStorage.getItem(K_AUTO) !== "0";
 
-    openSheet("تطبيق المشتركين (HARON NET)", "مشاركة الرابط المباشر · مزامنة المشتركين · تبليغات", `
-      <div class="box" style="background:var(--m-field)!important;border:1px solid var(--m-border)!important;color:var(--m-text)!important">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-          <span style="font-size:12px;color:var(--m-muted)">كود شبكتك للمشتركين:</span>
-          <span style="font-size:11.5px;color:var(--m-green);font-weight:700">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: ${subs.length}</span>
-        </div>
-        <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:11px;border-radius:13px;background:var(--m-card);border:1px solid var(--m-border);font-size:16px;font-weight:800;letter-spacing:1.2px;color:var(--m-sky);margin-bottom:10px">
-          ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-          <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">مشاركة عبر واتساب</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyWeb()">نسخ رابط الآيفون/الويب</button>
-        </div>
-        <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-muted)" onclick="window.__wSubCopyApk()">نسخ رابط تطبيق الأندرويد (APK)</button>
-      </div>
-
-      <div class="box">
-        <b style="font-size:13.5px;display:block;margin-bottom:8px">بيانات الشبكة والمزامنة السحابية</b>
-        <label>اسم الشبكة / البرج (يظهر للمشترك)</label>
-        <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div>
-            <label>رقم واتساب الدعم</label>
-            <input id="wSubWaInp" type="tel" dir="ltr" value="${esc(waPh)}" placeholder="077XXXXXXXX">
+    if (!_subTabRenderedOnce || !host.innerHTML.trim()) {
+      _subTabRenderedOnce = true;
+      host.innerHTML = `
+        <div class="card" style="background:linear-gradient(135deg,#54CDF9,#2A9CD8);color:#062033;border:none;border-radius:24px;padding:16px;margin-bottom:11px">
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:12px">
+            <img src="./sub-icon.svg?v=20261211" alt="HARON NET" style="width:42px;height:42px;border-radius:13px;flex-shrink:0">
+            <div style="min-width:0;flex:1">
+              <b style="font-size:17px;display:block;color:#062033">تطبيق المشتركين (HARON NET)</b>
+              <div style="font-size:11.5px;color:#0B2A3E;font-weight:700">طلبات التجديد · رابط الآيفون والأندرويد · المزامنة والتبليغات</div>
+            </div>
           </div>
-          <div>
-            <label>رقم الاتصال المباشر</label>
-            <input id="wSubCallInp" type="tel" dir="ltr" value="${esc(callPh)}" placeholder="077XXXXXXXX">
+          <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:10px;border-radius:16px;background:var(--m-card,#121926);color:var(--m-sky,#38BDF8);font-size:15px;font-weight:900;letter-spacing:1.1px">
+            ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
           </div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
-          <input id="wSubAutoChk" type="checkbox" ${autoOn ? "checked" : ""} onchange="localStorage.setItem('${K_AUTO}', this.checked ? '1' : '0')" style="width:auto;margin:0">
-          <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
-        </label>
-        <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
-        <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">مزامنة المشتركين الآن (${subs.length})</button>
-      </div>
 
-      <div class="box" style="margin-bottom:0">
-        <b style="font-size:13.5px;display:block;margin-bottom:8px">إرسال تبليغ للمشتركين</b>
-        <label>عنوان التبليغ</label>
-        <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
-        <label>نص التبليغ</label>
-        <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
-        <label>المستهدف (اتركه all للجميع أو اكتب اسم مستخدم محدد)</label>
-        <input id="wSubNotTarget" type="text" dir="ltr" value="all" placeholder="all">
-        <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
-        <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">إرسال التبليغ</button>
-      </div>
-    `);
+        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <b style="font-size:14.5px;color:var(--m-text)">طلبات المشتركين الواردة</b>
+                <span id="wSubReqCountBadge" style="display:none;padding:1px 8px;border-radius:999px;background:#EF4444;color:#FFF;font-size:11px;font-weight:900">0</span>
+              </div>
+              <small style="font-size:11px;color:var(--m-muted)">تجديد كاش/دين · بلاغات انقطاع · دعم فني</small>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button id="wSubClearDoneBtn" type="button" class="btn btn-sm btn-ghost" style="display:none;width:auto;padding:6px 10px;font-size:11.5px" onclick="window.__wSubClearDoneReqs()">مسح المكتمل</button>
+              <button id="wSubReqRefreshBtn" type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:6px 11px;font-size:12px;color:var(--m-sky)" onclick="window.__wSubFetchRequests(true)">↻ تحديث</button>
+            </div>
+          </div>
+          <div id="wSubReqsListHost"><div style="text-align:center;color:var(--m-muted);font-size:12px;padding:10px">⏳ جاري فحص الطلبات الواردة...</div></div>
+        </div>
+
+        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+            <b style="font-size:14px;color:var(--m-text)">مشاركة التطبيق وبوابة الآيفون والويب</b>
+            <span style="font-size:11.5px;color:var(--m-green);font-weight:700">المتزامنون: <b id="wSubCloudCnt">${savedCnt}</b> · الحاليون: <b id="wSubLocalCnt">${subs.length}</b></span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">مشاركة عبر واتساب</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyWeb()">نسخ رابط الآيفون/الويب</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-muted)" onclick="window.__wSubCopyApk()">نسخ رابط تطبيق الأندرويد (APK)</button>
+        </div>
+
+        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:11px">
+          <b style="font-size:14px;display:block;margin-bottom:8px">بيانات الشبكة والمزامنة السحابية</b>
+          <label>اسم الشبكة / البرج (يظهر للمشترك)</label>
+          <input id="wSubNetInp" type="text" value="${esc(netName)}" placeholder="مثال: شبكة هارون نت">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label>رقم واتساب الدعم</label>
+              <input id="wSubWaInp" type="tel" dir="ltr" value="${esc(waPh)}" placeholder="077XXXXXXXX">
+            </div>
+            <div>
+              <label>رقم الاتصال المباشر</label>
+              <input id="wSubCallInp" type="tel" dir="ltr" value="${esc(callPh)}" placeholder="077XXXXXXXX">
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;font-size:12.5px">
+            <input id="wSubAutoChk" type="checkbox" ${autoOn ? "checked" : ""} onchange="localStorage.setItem('${K_AUTO}', this.checked ? '1' : '0')" style="width:auto;margin:0">
+            <span>تفعيل المزامنة التلقائية مع تطبيق المشتركين</span>
+          </label>
+          <div id="wSubSyncStatus" class="status" style="display:none;margin:0 0 8px"></div>
+          <button id="wSubSyncBtn" type="button" class="btn btn-green" onclick="window.__wSubDoSync()">مزامنة المشتركين الآن (${subs.length})</button>
+        </div>
+
+        <div class="card" style="border-radius:22px;padding:14px;margin-bottom:0">
+          <b style="font-size:14px;display:block;margin-bottom:8px">إرسال تبليغ للمشتركين</b>
+          <label>عنوان التبليغ</label>
+          <input id="wSubNotTitle" type="text" placeholder="مثال: تنويه صيانة أو عرض جديد">
+          <label>نص التبليغ</label>
+          <textarea id="wSubNotBody" rows="3" placeholder="اكتب رسالتك التي ستصل لتطبيق المشتركين..."></textarea>
+          <label>المستهدف (اتركه all للجميع أو اكتب اسم مستخدم محدد)</label>
+          <input id="wSubNotTarget" type="text" dir="ltr" value="all" placeholder="all">
+          <div id="wSubNotStatus" class="status" style="display:none;margin:0 0 8px"></div>
+          <button id="wSubNotBtn" type="button" class="btn" onclick="window.__wSubSendNotice()">إرسال التبليغ</button>
+        </div>
+      `;
+    } else {
+      const lc = document.getElementById("wSubLocalCnt");
+      const sb = document.getElementById("wSubSyncBtn");
+      if (lc) lc.textContent = String(subs.length);
+      if (sb && !sb.disabled) sb.textContent = `مزامنة المشتركين الآن (${subs.length})`;
+    }
+
+    window.__wSubFetchRequests(forceFetch);
+  }
+  window.renderEmbeddedWebSubAppTab = renderEmbeddedWebSubAppTab;
+
+  window.openWebSubAppModal = function () {
+    renderEmbeddedWebSubAppTab(true);
+    if (typeof window.haronSwitchTab === "function") window.haronSwitchTab(3);
+    else if (typeof window.switchWebTab === "function") window.switchWebTab(3);
+    else document.querySelector('#haronBottomNav .haron-nav-item[data-tab="3"]')?.click();
   };
+
+  // تحديث تلقائي عند الضغط على تبويب «التطبيق» وفحص دوري لشارة الطلبات
+  window.addEventListener("DOMContentLoaded", () => {
+    const tab3Btn = document.querySelector('#haronBottomNav .haron-nav-item[data-tab="3"]');
+    if (tab3Btn) tab3Btn.addEventListener("click", () => setTimeout(() => renderEmbeddedWebSubAppTab(true), 60));
+    setTimeout(() => renderEmbeddedWebSubAppTab(false), 1200);
+    setInterval(() => {
+      if (document.visibilityState === "visible") window.__wSubFetchRequests(false);
+    }, 45000);
+  });
 
   window.__wSubCopyCode = function () {
     const c = (localStorage.getItem(K_CODE) || "").trim();

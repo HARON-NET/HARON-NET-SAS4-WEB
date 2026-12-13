@@ -10,7 +10,7 @@
   let lastDockDragEndAt = 0;
 
   // الترتيب المنطقي RTL: 0=الرئيسية، 1=المشتركين، 2=الصفحات، 3=AI
-  const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabAi"];
+  const TAB_IDS = ["bentoTabHome", "bentoTabSubs", "bentoTabPages", "bentoTabSubApp"];
   const AI_KEY_STORE = "haron_web_gemini_key_v1";
   const AI_MODEL = "gemini-flash-lite-latest";
   const aiHistory = [];
@@ -99,6 +99,7 @@
     if (tr0) tr0.style.transform = `translate3d(${-(3 - liveProgress) * 100}%, 0, 0)`;
 
     if (!lastPagesRenderAt) renderEmbeddedPagesTab();
+    if (typeof window.renderEmbeddedWebSubAppTab === 'function') window.renderEmbeddedWebSubAppTab(false);
     refreshEmbeddedAiHeader();
 
     for (let i = 0; i < TAB_IDS.length; i++) {
@@ -1146,5 +1147,30 @@
     setTimeout(() => { syncLoginCompanyHighlight(); syncLoginTopButtons(); }, 100);
   });
   setTimeout(() => { syncLoginCompanyHighlight(); syncLoginTopButtons(); }, 500);
+
+
+  window.openWebAiModal = function () {
+    const m = document.getElementById("webAiModal");
+    if (!m) return;
+    if (typeof refreshEmbeddedAiHeader === "function") {
+      try { refreshEmbeddedAiHeader(); } catch (_) {}
+    }
+    m.style.display = "flex";
+    if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") {
+      window.HaronWebNav.syncScrollLock();
+    }
+    setTimeout(() => {
+      const inp = document.getElementById("bentoAiPromptInp");
+      if (inp) inp.focus();
+    }, 120);
+  };
+
+  window.closeWebAiModal = function () {
+    const m = document.getElementById("webAiModal");
+    if (m) m.style.display = "none";
+    if (window.HaronWebNav && typeof window.HaronWebNav.syncScrollLock === "function") {
+      window.HaronWebNav.syncScrollLock();
+    }
+  };
 
 })();
