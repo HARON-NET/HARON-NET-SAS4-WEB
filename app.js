@@ -608,11 +608,9 @@ function renderList() {
     const expNice = fmtExp(s.expiration);
     const dn = Number(s.dn || 0), up = Number(s.up || 0);
 
-    const phoneClean = String(s.phone || "").trim();
+    const phoneClean = (typeof getEffectiveWebPhone === "function") ? getEffectiveWebPhone(s) : String(s.phone || "").trim();
     const phoneDigits = phoneClean.replace(/\D/g, "");
-    const waNum = phoneDigits.length >= 7
-      ? (phoneDigits.startsWith("00") ? phoneDigits.slice(2) : phoneDigits.startsWith("0") ? "964" + phoneDigits.slice(1) : phoneDigits)
-      : "";
+    const waNum = (typeof normalizeWebWaPhone === "function") ? normalizeWebWaPhone(phoneClean) : (phoneDigits.length >= 7 ? phoneDigits : "");
 
     const sublineText = isF
       ? (phoneClean || s.username || "—")
@@ -680,8 +678,7 @@ function renderList() {
       <div class="m3-sub-footer">
         <span class="m3-sub-exp" style="color:${s.isActive ? "var(--m-muted)" : "var(--m-red)"}">ينتهي: <b dir="ltr">${esc(expNice)}</b></span>
         <div class="m3-sub-qacts" onclick="event.stopPropagation()">
-          ${waNum ? `<a class="m3-qact wa" target="_blank" rel="noopener" href="https://wa.me/${waNum}">واتساب</a>` : ""}
-          ${phoneDigits.length >= 7 ? `<a class="m3-qact call" href="tel:${esc(phoneClean)}">اتصال</a>` : ""}
+          ${waNum ? `<button type="button" class="m3-qact wa" onclick="openWebWhatsAppMenu(${s.id})">واتساب</button><a class="m3-qact call" href="tel:${esc(phoneClean)}">اتصال</a>` : `<button type="button" class="m3-qact renew" onclick="openWebPhoneModal(${s.id})">+ هاتف</button>`}
           <button type="button" class="m3-qact copy" onclick="copyText('${copyVal}', this)">نسخ</button>
           ${!isF ? `<button type="button" class="m3-qact renew" onclick="openRenew(${s.id})">تجديد</button>` : ""}
         </div>

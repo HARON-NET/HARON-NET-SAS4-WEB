@@ -80,6 +80,140 @@ function saveDevCfg(uid) {
   try { localStorage.setItem("sas4_dev_" + uid, JSON.stringify(devCfg)); } catch (e) {}
 }
 
+/* === Unified Subscriber Phone & Smart WhatsApp Engine (1:1 Android Parity) === */
+function _webPhoneStoreKey() {
+  const host = String(localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "default").replace(/[^a-z0-9]/gi, "_");
+  const usr = String(localStorage.getItem("sas4_user") || "u").replace(/[^a-z0-9]/gi, "_");
+  return `haron_sub_phones_${host}_${usr}`;
+}
+function _loadWebPhoneMap() {
+  try { return JSON.parse(localStorage.getItem(_webPhoneStoreKey()) || "{}") || {}; } catch (_) { return {}; }
+}
+function _saveWebPhoneMap(m) {
+  try { localStorage.setItem(_webPhoneStoreKey(), JSON.stringify(m || {})); } catch (_) {}
+}
+window.getEffectiveWebPhone = function(s) {
+  if (!s) return "";
+  const clean = (v) => {
+    const t = String(v || "").trim();
+    return (!t || t === "—" || t === "null") ? "" : t;
+  };
+  const m = _loadWebPhoneMap();
+  return clean(s.phone) || clean(m[String(s.id)]) || clean(detailCache[s.id]?.ov?.phone) || "";
+};
+window.normalizeWebWaPhone = function(raw) {
+  const d = String(raw || "").replace(/\D/g, "");
+  if (d.length < 7) return "";
+  if (d.startsWith("00")) return d.slice(2);
+  if (d.startsWith("0")) return "964" + d.slice(1);
+  if (d.length === 10 && d.startsWith("7")) return "964" + d;
+  return d;
+};
+window.openWebPhoneModal = function(uid, afterAction) {
+  const s = allSubs.find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  const cur = getEffectiveWebPhone(s);
+  let m = document.getElementById("haronPhoneQuickModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronPhoneQuickModal";
+    m.className = "modal-bg";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+  const esc = (v) => String(v || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  m.style.display = "flex";
+  m.innerHTML = `
+    <div class="card m3-sheet-box" style="width:100%;max-width:410px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <b style="font-size:16.5px;color:var(--m-text)">${cur ? "تعديل رقم هاتف المشترك" : "إضافة رقم هاتف للمشترك"}</b>
+        <button type="button" class="m3-circle-x" onclick="document.getElementById('haronPhoneQuickModal').style.display='none'">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--m-muted);margin-bottom:12px">${esc(s.fullName || s.username)} · يُفعّل واتساب والاتصال فوراً</div>
+      <input id="haronPhoneQuickInp" type="tel" dir="ltr" value="${esc(cur)}" placeholder="07701234567" style="border-radius:16px;font-size:16px;font-weight:800;text-align:left;margin-bottom:9px">
+      <div style="display:flex;gap:6px;margin-bottom:12px" dir="ltr">
+        ${["077","078","075","079"].map(p => `<button type="button" class="m3-pfx-chip" onclick="const i=document.getElementById('haronPhoneQuickInp');if(i&&!i.value){i.value='${p}';i.focus();}">${p}</button>`).join("")}
+      </div>
+      <button type="button" class="btn m3-pill-btn" onclick="saveWebSubscriberPhone(${s.id}, '${afterAction || ""}')">${afterAction === "wa" ? "حفظ وفتح واتساب" : afterAction === "call" ? "حفظ والاتصال الآن" : "حفظ رقم الهاتف"}</button>
+      ${!afterAction ? `<div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" class="m3-tonal-pill wa" style="flex:1" onclick="saveWebSubscriberPhone(${s.id}, 'wa')">حفظ وواتساب</button>
+        <button type="button" class="m3-tonal-pill call" style="flex:1" onclick="saveWebSubscriberPhone(${s.id}, 'call')">حفظ واتصال</button>
+      </div>` : ""}
+    </div>`;
+  setTimeout(() => document.getElementById("haronPhoneQuickInp")?.focus(), 40);
+};
+window.saveWebSubscriberPhone = async function(uid, afterAction) {
+  const inp = document.getElementById("haronPhoneQuickInp");
+  const clean = String(inp?.value || "").trim().replace(/[^0-9+]/g, "");
+  if (clean.replace(/\D/g, "").length < 7) {
+    alert("أدخل رقم هاتف صحيح (7 أرقام فأكثر)");
+    return;
+  }
+  const map = _loadWebPhoneMap();
+  map[String(uid)] = clean;
+  _saveWebPhoneMap(map);
+  const s = allSubs.find(x => Number(x.id) === Number(uid));
+  if (s) s.phone = clean;
+  if (detailCache[uid]?.ov) detailCache[uid].ov.phone = clean;
+  const modal = document.getElementById("haronPhoneQuickModal");
+  if (modal) modal.style.display = "none";
+
+  // مزامنة صامتة مع سيرفر SAS4
+  if (!(typeof isFtthMode === "function" && isFtthMode()) && !(typeof isEarthlinkMode === "function" && isEarthlinkMode())) {
+    try {
+      const rGet = await sasReq("GET", "user/" + uid);
+      if (rGet.ok && rGet.json && rGet.json.data) {
+        const payload = Object.assign({}, rGet.json.data, { phone: clean });
+        if (payload.password && !payload.confirm_password) payload.confirm_password = payload.password;
+        await sasReq("PUT", "user/" + uid, payload);
+      }
+    } catch (_) {}
+  }
+
+  if (typeof renderList === "function") renderList();
+  if (activeDetailUid === uid) renderDetailBody();
+  if (afterAction === "wa") openWebWhatsAppMenu(uid);
+  else if (afterAction === "call") window.location.href = "tel:" + clean;
+};
+window.openWebWhatsAppMenu = function(uid) {
+  const s = allSubs.find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  const ph = getEffectiveWebPhone(s);
+  const wa = normalizeWebWaPhone(ph);
+  if (!wa) { openWebPhoneModal(uid, "wa"); return; }
+  let m = document.getElementById("haronWaMenuModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronWaMenuModal";
+    m.className = "modal-bg";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+  const esc = (v) => String(v || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const name = s.fullName || s.username || "";
+  const plan = s.profile || "الإنترنت";
+  const exp = String(s.expiration || "").slice(0, 10);
+  const days = Math.max(0, Number(s.days || 0));
+  const debt = Math.round(Number(s.loan || 0));
+  const waUrl = (txt) => `https://wa.me/${wa}` + (txt ? `?text=${encodeURIComponent(txt)}` : "");
+  m.style.display = "flex";
+  m.innerHTML = `
+    <div class="card m3-sheet-box" style="width:100%;max-width:410px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <b style="font-size:16px;color:var(--m-text)">واتساب · ${esc(name)}</b>
+        <button type="button" class="m3-circle-x" onclick="document.getElementById('haronWaMenuModal').style.display='none'">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--m-green);font-weight:700;margin-bottom:12px" dir="ltr">${esc(ph)}</div>
+      <div class="m3-wa-group">
+        <a class="m3-wa-row teal" target="_blank" rel="noopener" href="${waUrl('')}" onclick="document.getElementById('haronWaMenuModal').style.display='none'">فتح محادثة واتساب مباشرة</a>
+        <a class="m3-wa-row sky" target="_blank" rel="noopener" href="${waUrl(`مرحباً ${name}، نود تذكيركم بأن اشتراككم (${plan}) سينتهي بتاريخ ${exp} (متبقي ${days} يوم).`)}" onclick="document.getElementById('haronWaMenuModal').style.display='none'">تذكير بقرب الانتهاء (${days} يوم)</a>
+        <a class="m3-wa-row red" target="_blank" rel="noopener" href="${waUrl(`مرحباً ${name}، انتهى اشتراك الإنترنت الخاص بكم (${plan}) بتاريخ ${exp}. تواصلوا معنا للتجديد.`)}" onclick="document.getElementById('haronWaMenuModal').style.display='none'">إشعار انتهاء الاشتراك</a>
+        ${debt > 0 ? `<a class="m3-wa-row amber" target="_blank" rel="noopener" href="${waUrl(`مرحباً ${name}، نود تذكيركم بوجود مبلغ دين قدره ${debt.toLocaleString("en-US")} دينار عراقي على حساب الإنترنت.`)}" onclick="document.getElementById('haronWaMenuModal').style.display='none'">تذكير بتسديد الدين (${debt.toLocaleString("en-US")} IQD)</a>` : ""}
+        <button type="button" class="m3-wa-row muted" onclick="document.getElementById('haronWaMenuModal').style.display='none';openWebPhoneModal(${s.id})">تعديل رقم الهاتف</button>
+      </div>
+    </div>`;
+};
+
 window.openDetails = async function(uid) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode() && typeof elOpenDetails === "function") return elOpenDetails(uid);
   if (typeof isFtthMode === "function" && isFtthMode() && typeof ftthOpenDetails === "function") return ftthOpenDetails(uid);
@@ -104,11 +238,14 @@ window.openDetails = async function(uid) {
   window.scrollTo(0, 0);
 
   view.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-      <button type="button" class="icon-btn" style="font-size:18px;font-weight:800" onclick="closeSubDetail()">‹</button>
-      <b style="font-size:17px">${s.fullName}</b>
+    <div class="m3-det-header">
+      <button type="button" class="m3-det-back" onclick="closeSubDetail()">›</button>
+      <div class="m3-det-hmeta">
+        <b>${s.fullName || s.username}</b>
+        <small dir="ltr">${s.username || ""} · #${uid}</small>
+      </div>
     </div>
-    <div class="det-tabs">
+    <div class="det-tabs m3-det-tabs">
       <button id="tabBtnInfo" type="button" class="det-tab on" onclick="switchDetailTab('info')">بيانات المشترك</button>
       <button id="tabBtnDev" type="button" class="det-tab" onclick="switchDetailTab('device')">جهاز المشترك</button>
     </div>
@@ -154,105 +291,123 @@ function renderDetailBody() {
   const ac = cached.ac || {};
   const price = Number(ac.unit_price || ac.user_price || 0);
   const priceTxt = price > 0 ? fmtIQD(price) : "—";
-  const avCls = s.isOnline ? "av-on" : (s.isActive ? "av-act" : "av-exp");
-  const stTxt = s.isOnline ? "● متصل الآن" : (s.isActive ? "● فعال - غير متصل" : "● منتهي الاشتراك");
-  const stColor = s.isOnline ? "#4ADE80" : (s.isActive ? "#38BDF8" : "#F87171");
-  const daysNum = s.isActive ? s.days : 0;
-  const daysColor = !s.isActive ? "#F87171" : (s.days <= 3 ? "#FBBF24" : "#38BDF8");
+  const tone = !s.isActive ? "red" : (Number(s.days) <= 5 ? "amber" : (s.isOnline ? "green" : "red"));
+  const stTxt = s.isOnline ? "● متصل الآن" : (s.isActive ? "● غير متصل" : "● منتهي");
+  const stCls = s.isOnline ? "green" : "red";
+  const daysNum = s.isActive ? Number(s.days || 0) : 0;
+  const daysPct = s.isActive ? Math.max(6, Math.min(100, Math.round((daysNum / 30) * 100))) : 0;
+  const debtVal = Math.round(Number(s.loan || 0));
 
-  const ph = (ov.phone || "").replace(/[^0-9+]/g, "");
-  const wa = ph ? "https://wa.me/" + ph.replace(/^0/, "964").replace(/^\+/, "") : "";
+  const effPh = getEffectiveWebPhone(s);
+  const hasPh = effPh.replace(/\D/g, "").length >= 7;
   const curProfId = Number(ac.profile_id || 0);
   const profOpts = profilesCache.length
     ? profilesCache.map(p => `<option value="${p.id}" ${Number(p.id) === curProfId ? "selected" : ""}>${p.name}</option>`).join("")
     : `<option value="">${s.profile}</option>`;
 
   box.innerHTML = `
-    <!-- Hero Card -->
-    <div class="card" style="display:flex;justify-content:space-between;align-items:center">
-      <div style="display:flex;align-items:center;gap:11px">
-        <div class="avatar ${avCls}" style="width:46px;height:46px;font-size:18px">${s.initial}</div>
-        <div>
-          <div style="font-size:16px;font-weight:800">${s.fullName}</div>
-          <div style="font-size:12px;color:var(--m-muted);margin-top:2px" dir="ltr">
-            <span style="cursor:pointer" onclick="copyField('${s.username}', this)">📋</span> ${s.username}
+    <!-- 1. بطاقة البطل التفاعلية وشريط الهاتف الموحّد -->
+    <div class="card m3-det-hero">
+      <div class="m3-det-hero-top">
+        <div style="display:flex;align-items:center;gap:11px;min-width:0">
+          <div class="m3-sub-av-wrap">
+            <div class="mgr-avatar ${tone}" style="width:48px;height:48px;font-size:18px">${s.initial || "م"}</div>
+            <span class="m3-sub-dot ${tone}"></span>
           </div>
-          <div style="font-size:11.5px;font-weight:700;color:${stColor};margin-top:3px">${stTxt}</div>
+          <div style="min-width:0">
+            <div style="font-size:17px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.fullName || s.username}</div>
+            <div style="font-size:12px;color:var(--m-muted);margin-top:2px;cursor:pointer" dir="ltr" onclick="copyField('${s.username}', this)">${s.username}</div>
+          </div>
+        </div>
+        <span class="mgr-pill ${stCls}">${stTxt}</span>
+      </div>
+
+      <div class="m3-det-cycle">
+        <div class="m3-det-cycle-row">
+          <div>
+            <b class="m3-st-val ${tone}" style="font-size:28px;display:inline">${daysNum}</b>
+            <span style="font-size:12px;color:var(--m-muted);font-weight:700;margin-right:4px">${s.isActive ? "يوم متبقي" : "منتهي"}</span>
+          </div>
+          <div style="text-align:left">
+            <div style="font-size:10.5px;color:var(--m-muted)">تاريخ الانتهاء</div>
+            <b style="font-size:12.5px;color:var(--m-text)" dir="ltr">${String(s.expiration || "—").slice(0, 16)}</b>
+          </div>
+        </div>
+        <div class="m3-days-track" style="height:6px;margin:8px 0 0"><div class="m3-days-fill ${tone}" style="width:${daysPct}%"></div></div>
+      </div>
+
+      <!-- شريط التواصل والهاتف الذكي -->
+      <div class="m3-det-comm">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:10px;color:var(--m-muted);font-weight:700">هاتف المشترك</div>
+          <div style="font-size:13.5px;font-weight:800;color:${hasPh ? "var(--m-text)" : "var(--m-muted)"}" dir="ltr">${hasPh ? effPh : "لا يوجد رقم مسجّل"}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          ${hasPh ? `<button type="button" class="m3-tonal-pill wa" onclick="openWebWhatsAppMenu(${uid})">واتساب</button>
+          <a class="m3-tonal-pill call" href="tel:${effPh}">اتصال</a>
+          <button type="button" class="m3-tonal-pill neutral" onclick="openWebPhoneModal(${uid})">تعديل</button>`
+          : `<button type="button" class="m3-tonal-pill primary" onclick="openWebPhoneModal(${uid})">+ إضافة هاتف</button>`}
         </div>
       </div>
-      <div style="text-align:center">
-        <div style="font-size:24px;font-weight:800;color:${daysColor};line-height:1.1">${daysNum}</div>
-        <div style="font-size:11px;color:var(--m-muted)">يوم متبقي</div>
+    </div>
+
+    <!-- 2. شبكة Bento 2×2 تونالية -->
+    <div class="m3-det-kpi-grid">
+      <div class="m3-det-kpi blue"><span>الاستهلاك اليومي</span><b dir="ltr">${fmtBytes(s.traffic)}</b></div>
+      <div class="m3-det-kpi plum"><span>الباقة الحالية</span><b dir="ltr">${s.profile || "—"}</b></div>
+      <div class="m3-det-kpi slate"><span>سعر التجديد · 30 يوم</span><b dir="ltr">${priceTxt}</b></div>
+      <div class="m3-det-kpi ${debtVal > 0 ? "amber" : "teal"}"><span>الدين المسجل</span><b dir="ltr">${debtVal.toLocaleString("en-US")} IQD</b></div>
+    </div>
+
+    <!-- 3. الشبكة والجلسة الحية -->
+    <div class="card m3-det-card">
+      <div class="m3-det-sec-title">الشبكة والجلسة الحية</div>
+      <div class="m3-det-ip-box" onclick="copyField('${s.ip || ""}', this)">
+        <span>عنوان الآيبي (اضغط للنسخ)</span>
+        <b dir="ltr">${s.ip || "—"}</b>
       </div>
-    </div>
-
-    <!-- Network Info -->
-    <div class="card">
-      <div class="sec-hd">🌐 معلومات الشبكة</div>
-      <div class="kv-row"><span>الحالة</span><b style="color:${s.isOnline ? '#4ADE80' : '#94A3B8'}">${s.isOnline ? '● متصل' : '● غير متصل'}</b></div>
-      <div class="kv-row"><span>الآيبي</span><b dir="ltr"><span style="cursor:pointer" onclick="copyField('${s.ip}', this)">📋</span> ${s.ip || '—'}</b></div>
-      <div class="kv-row"><span>Caller-ID / MAC</span><b dir="ltr"><span style="cursor:pointer" onclick="copyField('${s.mac}', this)">📋</span> ${s.mac || '—'}</b></div>
-      <div class="kv-row"><span>الخدمة</span><b dir="ltr">PPPoE</b></div>
-      <div class="kv-row"><span>الاستخدام الحالي</span><b dir="ltr"><span style="color:#38BDF8">↓ ${s.dn.toFixed(2)}</span> <span style="color:#4ADE80">↑ ${s.up.toFixed(2)}</span> Mbps</b></div>
+      <div class="m3-det-speed-row">
+        <div class="m3-det-spd dl"><span>⬇ التحميل</span><b dir="ltr">${Number(s.dn || 0).toFixed(2)} Mbps</b></div>
+        <div class="m3-det-spd ul"><span>⬆ الرفع</span><b dir="ltr">${Number(s.up || 0).toFixed(2)} Mbps</b></div>
+      </div>
       <div class="kv-row"><span>مدة الجلسة</span><b dir="ltr">${fmtSessionHMS(s.uptime)}</b></div>
-      <div class="kv-row" style="border:none;padding-bottom:0"><span>سيرفر NAS</span><b dir="ltr">${s.nas || '—'}</b></div>
+      <div class="kv-row"><span>سيرفر NAS</span><b dir="ltr">${s.nas || "—"}</b></div>
+      <div class="kv-row" style="border:none;padding-bottom:0"><span>Caller-ID / MAC</span><b dir="ltr" style="cursor:pointer" onclick="copyField('${s.mac || ""}', this)">${s.mac || "—"}</b></div>
+      ${s.isOnline && s.rad ? `<button type="button" class="m3-det-danger-btn" onclick="detailDoDisconnect(${uid}, ${s.rad})">فصل اتصال المشترك (DISCONNECT)</button>` : ""}
     </div>
 
-    <!-- Subscription Summary -->
-    <div class="card">
-      <div class="sec-hd">📦 ملخص الاشتراك</div>
-      <div class="kv-row"><span>الباقة</span><b dir="ltr">${s.profile}</b></div>
-      <div class="kv-row"><span>سعر التجديد (30 يوم)</span><b dir="ltr" style="color:#38BDF8">${priceTxt}</b></div>
-      <div class="kv-row"><span>الاستهلاك اليومي</span><b dir="ltr">${fmtBytes(s.traffic)}</b></div>
-      <div class="kv-row"><span>تاريخ الانتهاء</span><b dir="ltr">${s.expiration || '—'}</b></div>
-      <div class="kv-row" style="border:none;padding-bottom:0"><span>الأيام المتبقية</span><b>${s.days} يوم</b></div>
-    </div>
-
-    <!-- Account & Contact -->
-    <div class="card">
-      <div class="sec-hd">🔑 معلومات الحساب والتواصل</div>
-      <div class="kv-row"><span>اسم المستخدم</span><b dir="ltr"><span style="cursor:pointer" onclick="copyField('${s.username}', this)">📋</span> ${s.username}</b></div>
+    <!-- 4. معلومات الحساب -->
+    <div class="card m3-det-card">
+      <div class="m3-det-sec-title">بيانات الحساب</div>
+      <div class="kv-row"><span>اسم المستخدم</span><b dir="ltr" style="cursor:pointer" onclick="copyField('${s.username}', this)">${s.username}</b></div>
       <div class="kv-row">
         <span>كلمة السر</span>
-        <div style="display:flex;align-items:center;gap:7px">
-          <b id="detPassTxt" dir="ltr" data-pass="${ov.password || ''}" data-shown="0">••••••</b>
-          <button type="button" class="btn btn-sm" style="background:rgba(56,189,248,.14);color:#38BDF8;padding:3px 9px;font-size:11px" onclick="toggleDetPass(this)">إظهار</button>
+        <div style="display:flex;align-items:center;gap:6px">
+          <b id="detPassTxt" dir="ltr" data-pass="${ov.password || ""}" data-shown="0">••••••</b>
+          <button type="button" class="m3-tonal-pill call" onclick="toggleDetPass(this)">إظهار</button>
         </div>
       </div>
-      <div class="kv-row">
-        <span>رقم الهاتف</span>
-        <b dir="ltr">${ph ? `${ov.phone} <a href="tel:${ph}" style="color:#38BDF8;text-decoration:none;margin-right:6px">اتصال</a> <a href="${wa}" target="_blank" style="color:#4ADE80;text-decoration:none">واتساب</a>` : '—'}</b>
-      </div>
-      <div class="kv-row"><span>العنوان</span><b>${ov.address || '—'}</b></div>
-      <div class="kv-row"><span>آخر ظهور</span><b dir="ltr">${ov.last_online || '—'}</b></div>
-      <div class="kv-row"><span>معرف الحساب (ID)</span><b dir="ltr" style="color:var(--m-muted)">#${uid}</b></div>
-      <div class="kv-row"><span>تاريخ الإنشاء</span><b dir="ltr">${ov.created_at || '—'}</b></div>
-      <div class="kv-row" style="border:none;padding-bottom:0"><span>أنشئ بواسطة</span><b dir="ltr">${ov.created_by || '—'}</b></div>
+      <div class="kv-row"><span>العنوان</span><b>${ov.address || "—"}</b></div>
+      <div class="kv-row"><span>آخر ظهور</span><b dir="ltr">${ov.last_online || "—"}</b></div>
+      <div class="kv-row"><span>تاريخ الإنشاء</span><b dir="ltr">${ov.created_at || "—"}</b></div>
+      <div class="kv-row" style="border:none;padding-bottom:0"><span>أنشئ بواسطة</span><b dir="ltr">${ov.created_by || "—"}</b></div>
     </div>
 
-    <!-- Instant Actions -->
-    <div class="card">
-      <div class="sec-hd">⚡ إدارة الاشتراك والعمليات الفورية</div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--m-text-sub);margin-bottom:9px;cursor:pointer">
-        <input id="detMoneyCollected" type="checkbox" checked style="width:16px;height:16px;margin:0">
-        <span>✓ تم استلام المبلغ من المشترك (واصل) — ألغِ التحديد لتسجيله كدين</span>
+    <!-- 5. العمليات الفورية -->
+    <div class="card m3-det-card">
+      <div class="m3-det-sec-title">إدارة الاشتراك والعمليات الفورية</div>
+      <label class="m3-det-check-row">
+        <input id="detMoneyCollected" type="checkbox" checked>
+        <span>تم استلام المبلغ (واصل) — ألغِ التحديد لتسجيله كدين</span>
       </label>
-      <button id="detActBtn" type="button" class="btn" style="background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.45);color:#4ADE80;margin-bottom:9px" onclick="detailDoActivate(${uid}, ${price})">
-        ✓ تفعيل الاشتراك بالرصيد (${priceTxt})
-      </button>
-      <button id="detExtBtn" type="button" class="btn" style="background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:#FCD34D;margin-bottom:12px" onclick="detailDoExtend(${uid}, ${cached.extId})">
-        ⏱ تمديد مؤقت بالنقاط (${cached.extName})
-      </button>
-      <label style="margin-bottom:5px">تغيير الباقة فوراً:</label>
-      <select id="detProfSel" dir="ltr" style="margin-bottom:9px">${profOpts}</select>
-      <button id="detProfBtn" type="button" class="btn" style="margin-bottom:9px" onclick="detailDoProfile(${uid})">
-        ⇄ تنفيذ تغيير الباقة الآن
-      </button>
-      ${s.isOnline && s.rad ? `
-        <button type="button" class="btn btn-red" onclick="detailDoDisconnect(${uid}, ${s.rad})">
-          ⚡ فصل اتصال المشترك (DISCONNECT)
-        </button>` : ""}
-      <div id="detActMsg" class="status" style="display:none"></div>
+      <button id="detActBtn" type="button" class="btn m3-pill-btn green" onclick="detailDoActivate(${uid}, ${price})">تفعيل الاشتراك بالرصيد (${priceTxt})</button>
+      <button id="detExtBtn" type="button" class="btn m3-pill-btn amber" style="margin-top:8px" onclick="detailDoExtend(${uid}, ${cached.extId})">تمديد مؤقت بالنقاط (${cached.extName})</button>
+      <label style="margin:12px 0 6px;display:block">تغيير الباقة فوراً</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="detProfSel" dir="ltr" style="margin:0;flex:1;border-radius:16px">${profOpts}</select>
+        <button id="detProfBtn" type="button" class="m3-tonal-pill primary" style="padding:11px 16px" onclick="detailDoProfile(${uid})">تغيير</button>
+      </div>
+      <div id="detActMsg" class="status" style="display:none;margin-top:10px"></div>
     </div>
   `;
 }
@@ -278,7 +433,7 @@ function setDetActionMsg(txt, ok) {
   const el = document.getElementById("detActMsg");
   if (!el) return;
   el.style.display = "block";
-  el.style.color = ok ? "#4ADE80" : "#FCA5A5";
+  el.style.color = ok ? "var(--m-green)" : "var(--m-red)";
   el.textContent = txt;
 }
 
@@ -333,63 +488,59 @@ async function detailDoDisconnect(uid, rad) {
   setTimeout(() => openDetails(uid), 800);
 }
 
-/* Subscriber Device Tab */
+/* Subscriber Device Tab (Redesigned NOC CPE Inspector) */
 function renderDeviceTab(box, s) {
   const defUser = devCfg.type === "mimosa" ? "admin" : "ubnt";
   const curUser = devCfg.user || defUser;
-  const ipStatus = s.isOnline && s.ip
-    ? `<span style="color:#4ADE80;font-weight:700">● متصل: <span dir="ltr">${s.ip}</span></span>`
-    : `<span style="color:var(--m-muted)">● غير متصل حالياً</span>`;
+  const effIp = devCfg.autoIp ? (s.ip || "") : (devCfg.manualIp || "");
+  const scheme = devCfg.proto === "ssh" ? "http" : devCfg.proto;
 
   box.innerHTML = `
-    <div class="card">
-      <div style="font-size:15.5px;font-weight:800;color:#38BDF8;margin-bottom:6px">إعداد وربط جهاز المشترك (${s.fullName})</div>
-      <div style="font-size:12px;color:var(--m-muted);line-height:1.6;margin-bottom:14px">
-        عند ربط الجهاز ستظهر إشارة البرج وسرعة الثروبوت الفعلية (Download / Upload) مباشرة على بطاقة المشترك.
-      </div>
-
-      <label style="margin-bottom:6px">نوع الجهاز:</label>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px">
-        <button type="button" class="seg-opt ${devCfg.type === 'ubnt' ? 'on' : ''}" dir="ltr" onclick="setDevType('ubnt')">Ubiquiti (airOS)</button>
-        <button type="button" class="seg-opt ${devCfg.type === 'mimosa' ? 'on' : ''}" dir="ltr" onclick="setDevType('mimosa')">Mimosa</button>
-      </div>
-
-      <label style="margin-bottom:6px">بروتوكول الاتصال:</label>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:13px">
-        <button type="button" class="seg-opt ${devCfg.proto === 'https' ? 'on' : ''}" dir="ltr" onclick="setDevProto('https')">HTTPS</button>
-        <button type="button" class="seg-opt ${devCfg.proto === 'http' ? 'on' : ''}" dir="ltr" onclick="setDevProto('http')">HTTP</button>
-        <button type="button" class="seg-opt ${devCfg.proto === 'ssh' ? 'on' : ''}" dir="ltr" onclick="setDevProto('ssh')">SSH</button>
-      </div>
-
-      <div style="background:var(--m-card);border:1px solid var(--m-border);border-radius:13px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div class="card m3-det-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
         <div>
-          <div style="font-size:13px;font-weight:700">آيبي تلقائي (من جلسة المشترك)</div>
-          <div style="font-size:11.5px;margin-top:3px">${ipStatus}</div>
+          <b style="font-size:15.5px;color:var(--m-text)">جهاز المشترك (CPE Inspector)</b>
+          <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px">${s.isOnline && s.ip ? `● متصل: ${s.ip}` : "● غير متصل حالياً"}</div>
         </div>
-        <button type="button" class="sw-track ${devCfg.autoIp ? 'on' : ''}" onclick="toggleDevAutoIp()">
-          <span class="sw-knob"></span>
-        </button>
+        ${effIp ? `<a class="m3-tonal-pill call" target="_blank" rel="noopener" href="${scheme}://${effIp}">فتح بالمتصفح</a>` : ""}
       </div>
 
-      ${!devCfg.autoIp ? `
-        <div class="fld-box">
-          <div class="fld-cap">عنوان الآيبي اليدوي (IP)</div>
-          <input id="devManualIp" type="text" dir="ltr" value="${devCfg.manualIp || ''}" placeholder="10.28.129.41" style="border:none;padding:2px 0;margin:0;background:transparent">
-        </div>` : ""}
-
-      <div class="fld-box">
-        <div class="fld-cap">اسم المستخدم (الافتراضي: ${defUser})</div>
-        <input id="devUserInp" type="text" dir="ltr" value="${curUser}" style="border:none;padding:2px 0;margin:0;background:transparent">
+      <div class="m3-det-speed-row" style="margin-bottom:12px">
+        <div class="m3-det-spd dl"><span>⬇ سرعة التحميل</span><b dir="ltr">${Number(s.dn || 0).toFixed(2)} Mbps</b></div>
+        <div class="m3-det-spd ul"><span>⬆ سرعة الرفع</span><b dir="ltr">${Number(s.up || 0).toFixed(2)} Mbps</b></div>
       </div>
+
+      <label style="margin-bottom:6px;display:block">نوع الجهاز</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <button type="button" class="m3-seg-pill ${devCfg.type === "ubnt" ? "on" : ""}" dir="ltr" onclick="setDevType('ubnt')">Ubiquiti (airOS)</button>
+        <button type="button" class="m3-seg-pill ${devCfg.type === "mimosa" ? "on" : ""}" dir="ltr" onclick="setDevType('mimosa')">Mimosa</button>
+      </div>
+
+      <label style="margin-bottom:6px;display:block">بروتوكول الاتصال</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+        <button type="button" class="m3-seg-pill ${devCfg.proto === "https" ? "on" : ""}" dir="ltr" onclick="setDevProto('https')">HTTPS</button>
+        <button type="button" class="m3-seg-pill ${devCfg.proto === "http" ? "on" : ""}" dir="ltr" onclick="setDevProto('http')">HTTP</button>
+        <button type="button" class="m3-seg-pill ${devCfg.proto === "ssh" ? "on" : ""}" dir="ltr" onclick="setDevProto('ssh')">SSH</button>
+      </div>
+
+      <div class="m3-det-comm" style="margin-bottom:10px">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:var(--m-text)">آيبي تلقائي من جلسة المشترك</div>
+          <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px" dir="ltr">${s.ip || "—"}</div>
+        </div>
+        <button type="button" class="sw-track ${devCfg.autoIp ? "on" : ""}" onclick="toggleDevAutoIp()"><span class="sw-knob"></span></button>
+      </div>
+
+      ${!devCfg.autoIp ? `<div class="fld-box"><div class="fld-cap">عنوان IP اليدوي</div><input id="devManualIp" type="text" dir="ltr" value="${devCfg.manualIp || ""}" placeholder="10.28.129.41" style="border:none;padding:2px 0;margin:0;background:transparent"></div>` : ""}
+
+      <div class="fld-box"><div class="fld-cap">اسم المستخدم (الافتراضي: ${defUser})</div><input id="devUserInp" type="text" dir="ltr" value="${curUser}" style="border:none;padding:2px 0;margin:0;background:transparent"></div>
 
       <div class="fld-box" style="display:flex;align-items:center;gap:8px">
-        <input id="devPassInp" type="password" dir="ltr" value="${devCfg.pass || ''}" placeholder="كلمة المرور (Password)" style="border:none;padding:4px 0;margin:0;background:transparent;flex:1">
-        <button type="button" style="background:none;border:none;color:#38BDF8;font-size:12px;font-weight:700;cursor:pointer" onclick="toggleDevPassInp(this)">إظهار</button>
+        <input id="devPassInp" type="password" dir="ltr" value="${devCfg.pass || ""}" placeholder="كلمة المرور" style="border:none;padding:4px 0;margin:0;background:transparent;flex:1">
+        <button type="button" class="m3-tonal-pill call" onclick="toggleDevPassInp(this)">إظهار</button>
       </div>
 
-      <button type="button" class="btn" style="margin-top:4px" onclick="connectSubscriberDevice(${s.id})">
-        اتصال وعرض التبويبات الأربعة
-      </button>
+      <button type="button" class="btn m3-pill-btn" style="margin-top:6px" onclick="connectSubscriberDevice(${s.id})">اتصال وفحص الجهاز</button>
       <div id="devConnBox" style="margin-top:11px"></div>
     </div>
   `;
