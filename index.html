@@ -543,38 +543,22 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
       <button type="button" class="btn btn-sm btn-ghost hset-close-x" aria-label="إغلاق" onclick="document.getElementById('settingsModal').style.display='none';window.HaronWebNav&&window.HaronWebNav.syncScrollLock();">✕</button>
     </div>
 
-    <!-- القسم 1: الاشتراك والحساب (مطابق تماماً لتطبيق الأندرويد) -->
-    <div class="hset-sec-lbl">الاشتراك والحساب</div>
-    <div class="box hset-lic-hero">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span style="font-size:12px;font-weight:700;color:var(--m-muted)">حالة الاشتراك</span>
-        <span id="setLicBadge" class="hset-lic-badge ok">● جاري الفحص</span>
+    <!-- القسم 1: بطاقة الاشتراك البطل المدمجة (1:1 Android Expressive) -->
+    <div class="m3-set-hero">
+      <div class="m3-set-hero-top">
+        <span>اشتراك HARON NET</span>
+        <span id="setLicBadge" class="hset-lic-badge m3-set-hero-badge">● جاري الفحص</span>
       </div>
-      <div id="setLicOwner" style="font-size:14.5px;font-weight:700;color:var(--m-text);margin-top:8px">HARON NET PRO</div>
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px">
-        <b id="setLicDays" style="font-size:22px;font-weight:800;color:var(--m-green);font-variant-numeric:tabular-nums">—</b>
-        <span id="setLicUntil" style="font-size:11.5px;color:var(--m-muted);font-variant-numeric:tabular-nums" dir="ltr"></span>
+      <div id="setLicOwner" class="m3-set-hero-owner">HARON NET PRO</div>
+      <div class="m3-set-hero-days">
+        <b id="setLicDays">—</b>
+        <span id="setLicUntil" dir="ltr"></span>
       </div>
       <div id="setLicSummary" style="display:none">جاري التحقق...</div>
-    </div>
-
-    <div class="hset-sub-grid">
-      <button type="button" class="hset-mini-tile" onclick="openLicenseModal(true)">
-        <div class="hset-mini-top">
-          <span class="hset-ico-box sky"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg></span>
-        </div>
-        <b class="hset-mini-title">إدارة الاشتراك</b>
-        <span class="hset-mini-sub">تجديد أو إدخال مفتاح</span>
-      </button>
-
-      <button type="button" class="hset-mini-tile" onclick="document.getElementById('settingsModal').style.display='none';openWebReferralModal()">
-        <div class="hset-mini-top">
-          <span class="hset-ico-box green"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg></span>
-          <span class="hset-mini-pill">+30 يوم</span>
-        </div>
-        <b class="hset-mini-title">المكافآت والدعوة</b>
-        <span class="hset-mini-sub">شهر مجاني عن كل وكيل</span>
-      </button>
+      <div class="m3-set-hero-btns">
+        <button type="button" class="m3-set-hero-pri" onclick="openLicenseModal(true)">إدارة وتجديد الاشتراك</button>
+        <button type="button" class="m3-set-hero-sec" onclick="document.getElementById('settingsModal').style.display='none';openWebReferralModal()">المكافآت (+30 يوم)</button>
+      </div>
     </div>
 
     <!-- القسم 2: الأمان والمظهر -->
