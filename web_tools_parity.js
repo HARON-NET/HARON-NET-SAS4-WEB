@@ -1529,6 +1529,11 @@
   const NOTICE_EP = "/api/sub/agent/notice";
   const SUB_APK_URL = "https://github.com/HARON-NET/HARON-NET/releases/latest/download/HARON_NET.apk";
   const SUB_SITE_URL = "https://haron-net.github.io/";
+  const SUB_WEB_PORTAL_URL = "https://haron-net.github.io/sub/";
+  function buildSubWebUrl(code) {
+    const c = String(code || "").trim();
+    return c ? `${SUB_WEB_PORTAL_URL}?code=${encodeURIComponent(c)}` : SUB_WEB_PORTAL_URL;
+  }
   const K_CODE = "haron_sub_agent_code";
   const K_SEC = "haron_sub_sync_secret";
   const K_CNT = "haron_sub_last_count";
@@ -1751,10 +1756,11 @@
         <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:11px;border-radius:13px;background:var(--m-card);border:1px solid var(--m-border);font-size:16px;font-weight:800;letter-spacing:1.2px;color:var(--m-sky);margin-bottom:10px">
           ${code ? esc(code) + "  •  اضغط للنسخ" : "اضغط «مزامنة الآن» لتوليد كود الشبكة"}
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <button type="button" class="btn btn-sm btn-green" onclick="window.__wSubShareWa()">مشاركة عبر واتساب</button>
-          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyApk()">نسخ رابط التطبيق</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-sky)" onclick="window.__wSubCopyWeb()">نسخ رابط الآيفون/الويب</button>
         </div>
+        <button type="button" class="btn btn-sm btn-ghost" style="border-color:var(--m-border);color:var(--m-muted)" onclick="window.__wSubCopyApk()">نسخ رابط تطبيق الأندرويد (APK)</button>
       </div>
 
       <div class="box">
@@ -1800,20 +1806,31 @@
   };
 
   window.__wSubCopyApk = function () {
-    copyTxt(SUB_APK_URL, "تم نسخ رابط تحميل تطبيق المشتركين ✓");
+    copyTxt(SUB_APK_URL, "تم نسخ رابط تطبيق الأندرويد ✓");
+  };
+
+  window.__wSubCopyWeb = function () {
+    const code = (localStorage.getItem(K_CODE) || "").trim();
+    const u = buildSubWebUrl(code);
+    copyTxt(u, "تم نسخ رابط بوابة الآيفون والحاسبة ✓");
   };
 
   window.__wSubShareWa = function () {
     const code = (localStorage.getItem(K_CODE) || "").trim();
     const net = (document.getElementById("wSubNetInp")?.value || localStorage.getItem(K_NET) || "شبكتنا").trim();
+    const webLink = buildSubWebUrl(code);
     const lines = [
-      `🌐 تطبيق المشتركين (${net})`,
-      "تابع حالة اشتراكك والأيام المتبقية والتنبيهات مباشرةً من هاتفك:",
+      `🌐 بوابة وتطبيق المشتركين (${net})`,
+      "تابع أيام اشتراكك، الديون، طلبات التجديد المباشرة، وفحص السرعة:",
+      "",
+      "📱 لمستخدمي الآيفون والحاسبة (بدون تحميل):",
+      webLink,
+      "",
+      "🤖 لتحميل تطبيق الأندرويد (APK):",
+      SUB_APK_URL,
       "",
       code ? `🔑 كود الشبكة: ${code}` : "",
-      `⬇ رابط التحميل المباشر (Android):`,
-      SUB_APK_URL,
-      `🌍 الموقع الرسمي: ${SUB_SITE_URL}`
+      "👤 ثم أدخل اسم مستخدم اشتراكك"
     ].filter(Boolean).join("\n");
     window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, "_blank", "noopener");
   };
