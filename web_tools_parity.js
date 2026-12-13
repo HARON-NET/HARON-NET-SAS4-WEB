@@ -2158,12 +2158,12 @@
     if (!_subTabRenderedOnce || !host.innerHTML.trim()) {
       _subTabRenderedOnce = true;
       host.innerHTML = `
-        <div class="card" style="background:linear-gradient(135deg,#54CDF9,#2A9CD8);color:#062033;border:none;border-radius:24px;padding:16px;margin-bottom:11px">
+        <div class="wsub-hero-banner">
           <div style="display:flex;align-items:center;gap:11px;margin-bottom:12px">
             <img src="./sub-icon.svg?v=20261211" alt="HARON NET" style="width:42px;height:42px;border-radius:13px;flex-shrink:0">
             <div style="min-width:0;flex:1">
               <b style="font-size:17px;display:block;color:#062033">تطبيق المشتركين (HARON NET)</b>
-              <div style="font-size:11.5px;color:#0B2A3E;font-weight:700">طلبات التجديد · رابط الآيفون والأندرويد · المزامنة والتبليغات</div>
+              <div class="wsub-hero-sub">طلبات التجديد · رابط الآيفون والأندرويد · المزامنة والتبليغات</div>
             </div>
           </div>
           <div id="wSubCodePill" onclick="window.__wSubCopyCode()" dir="ltr" style="cursor:pointer;text-align:center;padding:10px;border-radius:16px;background:var(--m-card,#121926);color:var(--m-sky,#38BDF8);font-size:15px;font-weight:900;letter-spacing:1.1px">

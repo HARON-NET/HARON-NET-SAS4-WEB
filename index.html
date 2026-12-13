@@ -170,11 +170,13 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 <script>try{if(localStorage.getItem("sas4_token"))document.documentElement.classList.add("haron-has-session");}catch(_){}</script>
 <style>/* HARON_PREPAINT_SESSION_GUARD */html.haron-has-session #loginView{display:none!important}html.haron-has-session #appView{display:block!important}</style>
 <style id="haronWebReorgCss">
-.haron-hero-foot-reorg{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
-.haron-hero-pill-soft{flex:1;justify-content:center;display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:999px;background:rgba(7,32,56,0.13);font-size:13px;font-weight:800;white-space:nowrap}
-html[data-theme="light"] .haron-hero-pill-soft{background:rgba(255,255,255,0.16)}
-.haron-hero-deposit-btn{flex:1.08;border:none;border-radius:999px;padding:8px 12px;background:var(--m-hero-ink,#072038);color:var(--m-hero-bg,#A9D4F5);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;transition:transform .12s ease}
-html[data-theme="light"] .haron-hero-deposit-btn{background:#F8FAFC;color:#0F2942}
+.haron-hero-foot-reorg{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important}
+.haron-hero-pill-soft{flex:1!important;justify-content:center!important;display:inline-flex!important;align-items:center!important;gap:4px!important;padding:9px 12px!important;border-radius:999px!important;background:rgba(7,32,56,0.13)!important;color:#072038!important;font-size:13px!important;font-weight:800!important;white-space:nowrap!important}
+html[data-theme="light"] .haron-hero-pill-soft{background:rgba(255,255,255,0.18)!important;color:#F8FAFC!important}
+.haron-hero-deposit-btn{flex:1.08!important;border:none!important;border-radius:999px!important;padding:9px 12px!important;background:#072038!important;color:#E0F2FE!important;font-family:inherit!important;font-size:13px!important;font-weight:800!important;cursor:pointer!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;transition:transform .12s ease}
+.haron-hero-deposit-btn *{color:#E0F2FE!important}
+html[data-theme="light"] .haron-hero-deposit-btn{background:#F8FAFC!important;color:#0F2942!important}
+html[data-theme="light"] .haron-hero-deposit-btn *{color:#0F2942!important}
 .haron-hero-deposit-btn:active{transform:scale(.96)}
 .haron-ai-home-card{background:var(--m-card,#121926);border:1px solid var(--m-border,rgba(148,163,184,0.14));border-radius:24px;padding:14px 15px;margin:6px 0 12px;cursor:pointer;transition:transform .12s ease}
 .haron-ai-home-card:active{transform:scale(.98)}
@@ -189,6 +191,9 @@ html[data-theme="light"] .haron-ai-home-pill{background:#F3E8FF;color:#7E22CE}
 .haron-ai-home-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;padding:9px 12px;border-radius:14px;background:rgba(192,132,252,0.12);color:#D8B4FE;font-size:12px;font-weight:700}
 html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .haron-nav-req-badge{position:absolute;top:4px;right:18%;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#EF4444;color:#FFF;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;line-height:1;pointer-events:none}
+.wsub-hero-banner{background:linear-gradient(135deg,#54CDF9,#2A9CD8)!important;color:#062033!important;border:none!important;border-radius:24px!important;padding:16px!important;margin-bottom:11px!important}
+.wsub-hero-banner b{color:#062033!important}
+.wsub-hero-banner .wsub-hero-sub{font-size:11.5px;color:#0B2A3E!important;font-weight:700}
 .wsub-req-card{background:var(--m-field,#172030);border:1px solid var(--m-border,rgba(148,163,184,0.16));border-radius:16px;padding:12px;margin-bottom:8px}
 .wsub-req-card.pend{border-color:var(--m-sky,#38BDF8)}
 </style>
@@ -335,12 +340,13 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
           </div>
           <div class="bento-hero-foot haron-hero-foot-reorg">
             <span class="bento-hist-link haron-hero-pill-soft">السجل المالي <span>‹</span></span>
-            <button id="bentoSas4SelfDepositBtn" type="button" class="haron-hero-deposit-btn" onclick="event.stopPropagation();openSas4SelfDepositModal()">+ إيداع مالي ذاتي</button>
+            <button id="bentoSas4SelfDepositBtn" type="button" class="haron-hero-deposit-btn" onclick="event.stopPropagation();openSas4SelfDepositModal()"><span>+ إيداع مالي ذاتي</span></button>
             <span id="mPointsWrap" class="bento-points-pill" style="display:none">نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span></span>
           </div>
         </div>
-          <button id="bentoSas4SelfDepositBtn" type="button" class="btn sd-home-btn" onclick="openSas4SelfDepositModal()"><span class="sd-btn-title">الإيداع المالي الذاتي</span><span class="sd-btn-sub">اضغط لعرض طرق الإيداع المفعّلة في هذه الشركة</span></button>
-        </div>
+
+        <!-- بطاقة أدوات وتقارير SAS4 + الإيداع المالي الذاتي (مطابقة للتطبيق) -->
+        
 
         <!-- بطاقة أدوات وتقارير Earthlink الكاملة (مطابقة للتطبيق) -->
         <div id="bentoEarthlinkToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
@@ -391,7 +397,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
         <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
         <div id="elDashChrome" style="display:none;margin-bottom:10px"></div>
 
-        <!-- بطاقة المساعد الذكي AI في الشاشة الرئيسية (نُقلت من الشريط العائم بدل تطبيق المشتركين) -->
+        <!-- بطاقة تطبيق المشتركين (HARON NET) — مطابقة 100% للرئيسية في التطبيق -->
         <div id="bentoAiHomeCard" class="haron-ai-home-card" onclick="openWebAiModal()">
           <div class="haron-ai-home-top">
             <div class="haron-ai-home-ico">
@@ -406,14 +412,6 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
           <div class="haron-ai-home-bar">
             <span>اسأل الذكاء الاصطناعي عن أي مشترك أو عطل أو تقرير مالي...</span>
             <b>‹</b>
-          </div>
-        </div>
-            <span class="bento-subapp-btn">إدارة</span>
-          </div>
-          <div class="bento-subapp-foot">
-            <span class="bento-subapp-lbl">كود الشبكة:</span>
-            <b id="webSubAppCode" class="bento-subapp-code" dir="ltr">غير مفعّل</b>
-            <span id="webSubAppCount" class="bento-subapp-pill">● 0 مشترك</span>
           </div>
         </div>
 
@@ -471,7 +469,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
         <div id="bentoPagesHost"></div>
       </div>
 
-      <!-- ==================== تبويب 3: تطبيق المشتركين والطلبات ==================== -->
+      <!-- ==================== تبويب 3: المساعد الذكي AI ==================== -->
       <div id="bentoTabSubApp" class="bento-tab-pane">
         <div id="webSubTabHost" style="padding-bottom:108px"></div>
       </div>
@@ -504,7 +502,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 </div>
 
 
-<!-- AI Assistant Full Modal (Moved from Bottom Dock to Home Card) -->
+<!-- AI Assistant Full Modal -->
 <div id="webAiModal" class="modal-bg" onclick="if(event.target===this)closeWebAiModal()">
   <div class="card" style="width:100%;max-width:560px;max-height:92dvh;display:flex;flex-direction:column;padding:15px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--m-divider,rgba(148,163,184,0.16))">
@@ -818,12 +816,12 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261213r2"></script>
-  <script src="./web_tools_parity.js?v=20261214r3"></script>
+  <script src="./web_bento_ui.js?v=20261214r4"></script>
+  <script src="./web_tools_parity.js?v=20261214r4"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>
-  <script src="./web_portal_isolation.js?v=20261213r2"></script>
+  <script src="./web_portal_isolation.js?v=20261214r4"></script>
   <script src="./web_pro_suite.js?v=20261212pro14"></script>
 <script src="./web_lic_manage.js?v=20261212pro12fix"></script>
 </body>
