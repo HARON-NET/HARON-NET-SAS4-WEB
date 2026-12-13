@@ -1851,3 +1851,40 @@ html:not(.haron-modal-open) #haronBottomNav {
   font-variant-numeric: tabular-nums;
 }
 /* === HARON_M3_EXPRESSIVE_PHASE1_END === */
+
+/* === HARON_M3_EXPRESSIVE_PHASE2_START === */
+/* Contrast Hero Banner — مطابق 1:1 للأندرويد في الوضعين الداكن والفاتح */
+.bento-hero-card {
+  background: var(--m3-hero-bg) !important;
+  border: none !important;
+  border-radius: 28px !important;
+  color: var(--m3-hero-ink) !important;
+}
+.bento-hero-card *,
+.bento-hero-card .bento-hero-bal,
+.bento-hero-card .bento-hero-lbl,
+.bento-hero-card .bento-hero-link {
+  color: var(--m3-hero-ink) !important;
+}
+.bento-hero-card .bento-live-pill,
+.bento-hero-card .bento-hero-pts,
+.bento-hero-card .bento-pill {
+  background: rgba(9, 35, 56, 0.11) !important;
+  border-color: transparent !important;
+  color: var(--m3-hero-ink) !important;
+}
+
+/* بطاقات واتساب والديون التونالية */
+#bentoWaHomeCard {
+  background: var(--m3-tile-teal) !important;
+  border-color: transparent !important;
+}
+.debt-banner,
+.bento-debt-card {
+  background: var(--m3-tile-amber) !important;
+  border-color: transparent !important;
+}
+.bento-stat-card {
+  border-radius: 24px !important;
+}
+/* === HARON_M3_EXPRESSIVE_PHASE2_END === */
