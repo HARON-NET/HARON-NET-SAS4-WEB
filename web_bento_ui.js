@@ -1174,3 +1174,35 @@
   };
 
 })();
+
+// === HARON_DOCK_CLICK_GUARD_START ===
+(function bindGuaranteedDockClicks() {
+  function attach() {
+    const nav = document.getElementById("haronBottomNav");
+    if (!nav || nav.dataset.haronClickGuard === "1") return;
+    nav.dataset.haronClickGuard = "1";
+    nav.style.pointerEvents = "auto";
+
+    nav.addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item[data-tab]") : null;
+      if (!btn) return;
+      const idx = Number(btn.getAttribute("data-tab") || "0");
+      if (Number.isNaN(idx)) return;
+      if (typeof window.haronSwitchTab === "function") {
+        window.haronSwitchTab(idx);
+      } else if (typeof window.switchWebTab === "function") {
+        window.switchWebTab(idx);
+      }
+      if (idx === 3 && typeof window.renderEmbeddedWebSubAppTab === "function") {
+        setTimeout(() => window.renderEmbeddedWebSubAppTab(true), 50);
+      }
+    }, false);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attach, { once: true });
+  } else {
+    attach();
+  }
+  setTimeout(attach, 400);
+})();
+// === HARON_DOCK_CLICK_GUARD_END ===
