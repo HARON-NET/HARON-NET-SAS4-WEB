@@ -494,6 +494,23 @@ function renderList() {
   const selZone = (window.ftthSelectedZone || "").trim();
   const selFatKey = normalizeFatKeyJS(window.ftthSelectedFat || "");
 
+  // تحديث عدّادات الفلاتر الكبسولية حيّاً
+  const fltCounts = {
+    all: allSubs.length,
+    online: allSubs.filter(s => s.isOnline).length,
+    offline: allSubs.filter(s => s.isActive && !s.isOnline).length,
+    active: allSubs.filter(s => s.isActive).length,
+    expired: allSubs.filter(s => !s.isActive).length,
+    expiring: allSubs.filter(s => s.isActive && Number(s.days) <= 3).length,
+    debts: allSubs.filter(s => Number(s.loan || 0) > 0).length
+  };
+  document.querySelectorAll("#bentoTabSubs .bento-fchip[data-flt]").forEach(btn => {
+    const k = btn.getAttribute("data-flt");
+    const base = btn.getAttribute("data-lbl") || btn.textContent.replace(/\s*\(\d+\)$/, "").trim();
+    const c = fltCounts[k];
+    if (c !== undefined) btn.textContent = c > 0 ? `${base} (${c})` : base;
+  });
+
   function fieldMatches(rawField) {
     if (rawField == null || rawField === "") return false;
     const fNorm = normalizeSearchQuery(String(rawField));
@@ -507,30 +524,68 @@ function renderList() {
   }
 
   let list = allSubs.filter(s => {
-    if (currentFilter === "online" && !s.isOnline) return false;
-    if (currentFilter === "offline" && (!s.isActive || s.isOnline)) return false;
-    if (currentFilter === "active" && !s.isActive) return false;
-    if (currentFilter === "expired" && s.isActive) return false;
-    if (currentFilter === "expiring" && (!s.isActive || s.days > 3)) return false;
-    if (currentFilter === "debts" && Number(s.loan || 0) <= 0) return false;
-    if (isF && selZone && String(s.nas || "").trim() !== selZone) return false;
-    if (isF && selFatKey && normalizeFatKeyJS(s.fat || "") !== selFatKey) return false;
-    if (!qNorm) return true;
+    if (!qNorm) {
+      if (currentFilter === "online" && !s.isOnline) return false;
+      if (currentFilter === "offline" && (!s.isActive || s.isOnline)) return false;
+      if (currentFilter === "active" && !s.isActive) return false;
+      if (currentFilter === "expired" && s.isActive) return false;
+      if (currentFilter === "expiring" && (!s.isActive || s.days > 3)) return false;
+      if (currentFilter === "debts" && Number(s.loan || 0) <= 0) return false;
+      if (isF && selZone && String(s.nas || "").trim() !== selZone) return false;
+      if (isF && selFatKey && normalizeFatKeyJS(s.fat || "") !== selFatKey) return false;
+      return true;
+    }
     return [s.fullName, s.phone, s.username, String(s.id || ""), s.rad ? String(s.rad) : "", s.onuSerial, s.profile, s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration].some(fieldMatches);
   });
 
-  list.sort((a, b) => {
+  const cmpName = (a, b) => {
     const nameA = String(a.fullName || a.username || "").trim();
     const nameB = String(b.fullName || b.username || "").trim();
     const c = _arCollator ? _arCollator.compare(nameA, nameB) : nameA.localeCompare(nameB, "ar");
     return c !== 0 ? c : (Number(a.id || 0) - Number(b.id || 0));
+  };
+  const sortMode = document.getElementById("webSubsSortSel")?.value || "alpha";
+  list.sort((a, b) => {
+    if (sortMode === "expiring") {
+      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+      const d = Number(a.days || 0) - Number(b.days || 0);
+      return d !== 0 ? d : cmpName(a, b);
+    }
+    if (sortMode === "debt") {
+      const d = Number(b.loan || 0) - Number(a.loan || 0);
+      return d !== 0 ? d : cmpName(a, b);
+    }
+    if (sortMode === "online") {
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      return cmpName(a, b);
+    }
+    if (sortMode === "expired") {
+      if (a.isActive !== b.isActive) return a.isActive ? 1 : -1;
+      const d = Number(a.days || 0) - Number(b.days || 0);
+      return d !== 0 ? d : cmpName(a, b);
+    }
+    return cmpName(a, b);
   });
+
+  // تحديث شريط القيادة العلوي (عدد النتائج + إجمالي الديون)
+  const cntEl = document.getElementById("webSubsMatchedCnt");
+  if (cntEl) cntEl.textContent = `${list.length} مشترك`;
+  const debtEl = document.getElementById("webSubsMatchedDebt");
+  if (debtEl) {
+    const sumDebt = list.reduce((acc, s) => acc + Math.max(0, Number(s.loan || 0)), 0);
+    if (sumDebt > 0) {
+      debtEl.textContent = `إجمالي الديون هنا: ${Math.round(sumDebt).toLocaleString("en-US")} IQD`;
+      debtEl.style.display = "block";
+    } else {
+      debtEl.style.display = "none";
+    }
+  }
 
   const el = document.getElementById("subsList");
   if (!el) return;
   if (!list.length) {
     el.__haronLastHtml = "";
-    el.innerHTML = `<div class="card" style="text-align:center;color:var(--m-muted);padding:22px">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا توجد نتائج مطابقة"}</div>`;
+    el.innerHTML = `<div class="card m3-subs-empty">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا يوجد مشتركين في هذا التصنيف"}</div>`;
     return;
   }
 
@@ -544,13 +599,6 @@ function renderList() {
     if (!Number.isFinite(t)) return 0;
     return Math.max(0, Math.floor((Date.now() - t) / 86400000));
   };
-  const fmtFatLines = (rawFat) => {
-    const f = String(rawFat || "").trim();
-    if (!f || f === "—") return `<span style="color:var(--m-muted);font-size:13px">—</span>`;
-    const m = f.match(/^(FAT)\s*[-_:]?\s*(.+)$/i);
-    if (m) return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">FAT</span><span style="font-size:15px;font-weight:900;color:#38BDF8" dir="ltr">${esc(m[2])}</span>`;
-    return `<span style="font-size:13.5px;font-weight:800;color:#38BDF8" dir="ltr">${esc(f)}</span>`;
-  };
 
   const __haronNextHtml = list.map(s => {
     const isExpSoon = s.isActive && Number(s.days) <= 5;
@@ -561,35 +609,47 @@ function renderList() {
     const dn = Number(s.dn || 0), up = Number(s.up || 0);
 
     const phoneClean = String(s.phone || "").trim();
-    const sublineHtml = isF
-      ? `<div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${phoneClean ? "📞 " + esc(phoneClean) : esc(s.username || "—")}</div>`
-      : `<div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${esc(s.username || phoneClean || "—")}</div>`;
+    const phoneDigits = phoneClean.replace(/\D/g, "");
+    const waNum = phoneDigits.length >= 7
+      ? (phoneDigits.startsWith("00") ? phoneDigits.slice(2) : phoneDigits.startsWith("0") ? "964" + phoneDigits.slice(1) : phoneDigits)
+      : "";
 
-    const midCenterHtml = isF
-      ? `<div class="mgr-speed" data-sub-fat="${s.id}">${s.fat ? esc(s.fat) : "—"}</div>`
-      : `<div class="mgr-speed" dir="ltr">↓ ${dn.toFixed(1)} · ↑ ${up.toFixed(1)} Mbps</div>`;
+    const sublineText = isF
+      ? (phoneClean || s.username || "—")
+      : ((s.username || phoneClean || "—") + (s.nas ? ` · ${s.nas}` : ""));
+
+    const midLbl = isF ? "منفذ FAT" : "السرعة الحية";
+    const midValHtml = isF
+      ? `<b class="m3-st-val teal" data-sub-fat="${s.id}" dir="ltr">${s.fat ? esc(s.fat) : "—"}</b>`
+      : `<b class="m3-st-val sky" dir="ltr">↓ ${dn.toFixed(1)} · ↑ ${up.toFixed(1)}</b>`;
 
     let daysText = "", daysTone = "green";
     if (!s.isActive) {
       const ed = calcExpDays(s.expiration);
-      daysText = ed > 0 ? `منتهي ${ed} يوم` : "منتهي";
+      daysText = ed > 0 ? `منتهي ${ed}ي` : "منتهي";
       daysTone = "red";
     } else {
       daysTone = Number(s.days) <= 5 ? "amber" : "green";
-      daysText = `متبقي ${s.days} يوم`;
+      daysText = `${s.days} يوم`;
     }
 
     const debtHtml = Number(s.loan || 0) > 0
       ? `<span class="mgr-pill amber">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
       : "";
 
-    return `<div class="sub-card stripe-${tone}" onclick="openDetails(${s.id})">
+    const pctBar = s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0;
+    const copyVal = String(isF ? (phoneClean || s.username || "") : (s.username || "")).replace(/'/g, "\\'");
+
+    return `<div class="sub-card m3-sub-card${!s.isActive ? " is-expired" : ""}" onclick="openDetails(${s.id})">
       <div class="mgr-sub-top">
         <div class="mgr-sub-id">
-          <div class="mgr-avatar ${tone}">${esc(s.initial || "م")}</div>
+          <div class="m3-sub-av-wrap">
+            <div class="mgr-avatar ${tone}">${esc(s.initial || "م")}</div>
+            <span class="m3-sub-dot ${tone}"></span>
+          </div>
           <div style="min-width:0">
             <div class="mgr-name">${esc(s.fullName || s.username || "—")}</div>
-            ${sublineHtml}
+            <div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${esc(sublineText)}</div>
           </div>
         </div>
         <div class="mgr-badges">
@@ -597,16 +657,34 @@ function renderList() {
           ${debtHtml}
         </div>
       </div>
-      <div class="mgr-meta-strip">
-        <span class="mgr-prof-pill">${esc(s.profile || "—")}</span>
-        ${midCenterHtml}
-        <span class="mgr-pill ${daysTone}">${daysText}</span>
+
+      <div class="m3-sub-telemetry">
+        <div class="m3-st-col">
+          <span>المتبقي</span>
+          <b class="m3-st-val ${daysTone}">${daysText}</b>
+        </div>
+        <div class="m3-st-sep"></div>
+        <div class="m3-st-col">
+          <span>${midLbl}</span>
+          ${midValHtml}
+        </div>
+        <div class="m3-st-sep"></div>
+        <div class="m3-st-col">
+          <span>الباقة</span>
+          <b class="m3-st-val">${esc(s.profile || "—")}</b>
+        </div>
       </div>
-      <div class="m3-days-track"><div class="m3-days-fill ${daysTone}" style="width:${s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0}%"></div></div>
-      <div class="mgr-divider"></div>
-      <div class="mgr-footer">
-        <span style="color:${s.isActive ? "var(--m-muted)" : "var(--m-red)"}">ينتهي: <b dir="ltr">${esc(expNice)}</b></span>
-        <span class="mgr-chevron">‹</span>
+
+      <div class="m3-days-track"><div class="m3-days-fill ${daysTone}" style="width:${pctBar}%"></div></div>
+
+      <div class="m3-sub-footer">
+        <span class="m3-sub-exp" style="color:${s.isActive ? "var(--m-muted)" : "var(--m-red)"}">ينتهي: <b dir="ltr">${esc(expNice)}</b></span>
+        <div class="m3-sub-qacts" onclick="event.stopPropagation()">
+          ${waNum ? `<a class="m3-qact wa" target="_blank" rel="noopener" href="https://wa.me/${waNum}">واتساب</a>` : ""}
+          ${phoneDigits.length >= 7 ? `<a class="m3-qact call" href="tel:${esc(phoneClean)}">اتصال</a>` : ""}
+          <button type="button" class="m3-qact copy" onclick="copyText('${copyVal}', this)">نسخ</button>
+          ${!isF ? `<button type="button" class="m3-qact renew" onclick="openRenew(${s.id})">تجديد</button>` : ""}
+        </div>
       </div>
     </div>`;
   }).join("");

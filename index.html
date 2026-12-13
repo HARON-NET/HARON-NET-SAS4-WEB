@@ -407,24 +407,39 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
         </div>
       </div>
 
-      <!-- ==================== تبويب 1: المشتركين ==================== -->
+      <!-- ==================== تبويب 1: المشتركين (Smart Triage Console) ==================== -->
       <div id="bentoTabSubs" class="bento-tab-pane">
+        <div id="webSubsTriageBar" class="m3-subs-triage">
+          <div class="m3-subs-triage-meta">
+            <b id="webSubsMatchedCnt">0 مشترك</b>
+            <small id="webSubsMatchedDebt" style="display:none"></small>
+          </div>
+          <div class="m3-subs-triage-acts">
+            <select id="webSubsSortSel" class="m3-subs-sort-sel" onchange="renderList()" aria-label="الترتيب">
+              <option value="alpha">↕ أبجدي</option>
+              <option value="expiring">↕ الأقرب انتهاءً</option>
+              <option value="debt">↕ الأعلى ديناً</option>
+              <option value="online">↕ متصل أولاً</option>
+              <option value="expired">↕ المنتهون أولاً</option>
+            </select>
+            <button id="webSubsAddChip" type="button" class="m3-subs-add-pill" onclick="haronWebOpenAddSub()">+ إضافة</button>
+          </div>
+        </div>
+        <div id="searchWrap" class="m3-subs-search-wrap">
+          <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="ابحث: اسم، هاتف، يوزر، FAT، زون، عنوان، IP...">
+          <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--m-sky);font-size:15px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
+        </div>
         <div class="bento-subs-filter-row">
-          <button type="button" class="bento-fchip" data-flt="all" onclick="haronSubsChipFilter('all')">الكل</button>
-          <button type="button" class="bento-fchip on" data-flt="online" onclick="haronSubsChipFilter('online')">متصل</button>
-          <button type="button" class="bento-fchip" data-flt="offline" onclick="haronSubsChipFilter('offline')">غير متصل</button>
-          <button type="button" class="bento-fchip" data-flt="active" onclick="haronSubsChipFilter('active')">الفعالين</button>
-          <button type="button" class="bento-fchip" data-flt="expired" onclick="haronSubsChipFilter('expired')">منتهي</button>
-          <button type="button" class="bento-fchip" data-flt="expiring" onclick="haronSubsChipFilter('expiring')">قرب الانتهاء</button>
-          <button type="button" class="bento-fchip" data-flt="debts" onclick="haronSubsChipFilter('debts')">الديون</button>
-          <button id="webSubsAddChip" type="button" class="bento-fchip" style="border-color:rgba(52,211,153,.45);color:var(--m-green,#34D399)" onclick="haronWebOpenAddSub()">+ إضافة مشترك</button>
+          <button type="button" class="bento-fchip" data-flt="all" data-lbl="الكل" onclick="haronSubsChipFilter('all')">الكل</button>
+          <button type="button" class="bento-fchip on" data-flt="online" data-lbl="متصل" onclick="haronSubsChipFilter('online')">متصل</button>
+          <button type="button" class="bento-fchip" data-flt="offline" data-lbl="غير متصل" onclick="haronSubsChipFilter('offline')">غير متصل</button>
+          <button type="button" class="bento-fchip" data-flt="active" data-lbl="الفعالين" onclick="haronSubsChipFilter('active')">الفعالين</button>
+          <button type="button" class="bento-fchip" data-flt="expired" data-lbl="منتهي" onclick="haronSubsChipFilter('expired')">منتهي</button>
+          <button type="button" class="bento-fchip" data-flt="expiring" data-lbl="قرب الانتهاء" onclick="haronSubsChipFilter('expiring')">قرب الانتهاء</button>
+          <button type="button" class="bento-fchip" data-flt="debts" data-lbl="مديون" onclick="haronSubsChipFilter('debts')">مديون</button>
         </div>
         <div id="ftthZonesMount"></div>
         <div id="haronFatBarMount"></div>
-        <div id="searchWrap" style="position:relative;margin:6px 0 10px">
-          <input id="searchBox" type="search" oninput="onSmartSearchInput()" placeholder="ابحث بأي معلومة: اسم، هاتف، يوزر، FAT، زون، عنوان، IP..." style="width:100%;margin:0;padding:12px 14px 12px 36px;border-radius:16px;background:var(--m-card);border:1px solid var(--m-border);color:var(--m-text);font-size:13.5px">
-          <button id="searchClearBtn" type="button" onclick="clearSmartSearch()" style="display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#38BDF8;font-size:16px;font-weight:900;cursor:pointer;padding:4px 6px">✕</button>
-        </div>
         <div id="subsList"></div>
       </div>
 
