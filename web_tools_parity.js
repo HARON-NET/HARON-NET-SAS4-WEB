@@ -1741,6 +1741,52 @@
   }
 
   let _lastSubReqPollAt = 0;
+  let _lastSubInfoPollAt = 0;
+
+  window.__wSubFetchInfo = async function (force = false) {
+    const now = Date.now();
+    if (!force && now - _lastSubInfoPollAt < 8000 && localStorage.getItem(K_CODE)) return;
+    _lastSubInfoPollAt = now;
+    const id = await resolveCloudIdentity();
+    if (!id.phone) return;
+    try {
+      const r = await fetch(WORKER + "/api/sub/agent/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: localStorage.getItem(K_SEC) || ""
+        })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (res && res.ok) {
+        const code = String(res.agentCode || "").trim();
+        const sec = String(res.syncSecret || "").trim();
+        const nm = String(res.networkName || "").trim();
+        const wa = String(res.whatsappPhone || "").trim();
+        const cp = String(res.callPhone || "").trim();
+        const cnt = Number(res.count || 0);
+        if (code) localStorage.setItem(K_CODE, code);
+        if (sec) localStorage.setItem(K_SEC, sec);
+        if (nm) localStorage.setItem(K_NET, nm);
+        if (wa) localStorage.setItem(K_WA, wa);
+        if (cp) localStorage.setItem(K_CALL, cp);
+        localStorage.setItem(K_CNT, String(cnt));
+
+        const pill = document.getElementById("wSubCodePill");
+        const cEl = document.getElementById("wSubCloudCnt");
+        const nmInp = document.getElementById("wSubNetInp");
+        const waInp = document.getElementById("wSubWaInp");
+        const cpInp = document.getElementById("wSubCallInp");
+        if (pill && code) pill.textContent = `${code}  •  اضغط للنسخ`;
+        if (cEl) cEl.textContent = String(cnt);
+        if (nmInp && !nmInp.value && nm) nmInp.value = nm;
+        if (waInp && !waInp.value && wa) waInp.value = wa;
+        if (cpInp && !cpInp.value && cp) cpInp.value = cp;
+      }
+    } catch (_) {}
+  };
   let _subTabRenderedOnce = false;
   let _lastSubReqItems = [];
   let _wSubRenewCtx = null;
@@ -1856,7 +1902,15 @@
         })
       });
       const res = await r.json().catch(() => ({}));
-      if (res && res.ok) setDockReqBadge(res.pendingCount || 0);
+      if (res && res.ok) {
+        setDockReqBadge(res.pendingCount || 0);
+        if (res.agentCode) {
+          const ac = String(res.agentCode).trim();
+          localStorage.setItem(K_CODE, ac);
+          const pill = document.getElementById("wSubCodePill");
+          if (pill) pill.textContent = `${ac}  •  اضغط للنسخ`;
+        }
+      }
       renderWebSubRequestsList(res);
     } catch (_) {
       const host = document.getElementById("wSubReqsListHost");
@@ -2245,6 +2299,7 @@
       if (sb && !sb.disabled) sb.textContent = `مزامنة المشتركين الآن (${subs.length})`;
     }
 
+    window.__wSubFetchInfo(forceFetch);
     window.__wSubFetchRequests(forceFetch);
   }
   window.renderEmbeddedWebSubAppTab = renderEmbeddedWebSubAppTab;
