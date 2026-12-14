@@ -364,7 +364,7 @@ const Sas4License = (() => {
     const picture = (extra && extra.picture !== undefined) ? extra.picture : (prev.picture || "");
     await LicVault.set(cloudMetaKey, JSON.stringify({
       activeDevices: Number(activeDevices || 1),
-      maxDevices: Number(maxDevices || 2),
+      maxDevices: Number(maxDevices || 5),
       email,
       picture,
       updatedAt: Date.now()
@@ -397,7 +397,7 @@ const Sas4License = (() => {
         const name = cp.name || info.name || phone || "مستخدم سحابي";
         const exp = cp.expiry;
         const left = daysBetween(now, exp);
-        const maxDev = Number(cp.maxDevices || info.meta.maxDevices || (isTrial ? 1 : 2));
+        const maxDev = Math.max(5, Number(cp.maxDevices || info.meta.maxDevices || 5));
         const actDev = Number(info.meta.activeDevices || 1);
         const allowed = left >= 0;
         const state = allowed ? (isTrial ? "trial" : "licensed") : "expired";
@@ -484,7 +484,7 @@ const Sas4License = (() => {
         const parsed = await verifyCloudToken(resp.token, dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع التوكن السحابي" };
         const actDev = Number(resp.activeDevices || 1);
-        const maxDev = Number(resp.maxDevices || parsed.maxDevices || (parsed.isTrial ? 1 : 2));
+        const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
         await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || "", actDev, maxDev, {
           email: resp.email || parsed.email || undefined,
@@ -514,7 +514,7 @@ const Sas4License = (() => {
           message: errMsg,
           deviceLimitReached: true,
           activeDevices: Number(resp.activeDevices || 2),
-          maxDevices: Number(resp.maxDevices || 2),
+          maxDevices: Number(resp.maxDevices || 5),
           devicesSummary: names.join(" ، ")
         };
       }
@@ -566,7 +566,7 @@ const Sas4License = (() => {
           }
         }
         const actDev = Number(resp.activeDevices || 1);
-        const maxDev = Number(resp.maxDevices || parsed.maxDevices || 2);
+        const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const accId = resp.phone || parsed.phone || resp.email || "";
         const holderName = resp.name || parsed.name || resp.email || accId;
         await saveCloudState(resp.token, accId, holderName, resp.key || parsed.key || "", actDev, maxDev, {
@@ -596,7 +596,7 @@ const Sas4License = (() => {
           message: errMsg,
           deviceLimitReached: true,
           activeDevices: Number(resp.activeDevices || 2),
-          maxDevices: Number(resp.maxDevices || 2),
+          maxDevices: Number(resp.maxDevices || 5),
           devicesSummary: names.join(" ، "),
           email: resp.email || "",
           name: resp.name || "",
@@ -641,7 +641,7 @@ const Sas4License = (() => {
         const parsed = await verifyCloudToken(resp.token, dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة" };
         const actDev = Number(resp.activeDevices || 1);
-        const maxDev = Number(resp.maxDevices || parsed.maxDevices || 2);
+        const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = resp.name || parsed.name || phone;
         await saveCloudState(resp.token, resp.phone || phone, holderName, key || resp.key || "", actDev, maxDev, {
           email: resp.email || parsed.email || "",
@@ -662,7 +662,7 @@ const Sas4License = (() => {
         return {
           ok: false, code: errCode, message: resp.error || "تم بلوغ الحد الأقصى للأجهزة",
           deviceLimitReached: true, activeDevices: Number(resp.activeDevices || 2),
-          maxDevices: Number(resp.maxDevices || 2), devicesSummary: names.join(" ، ")
+          maxDevices: Number(resp.maxDevices || 5), devicesSummary: names.join(" ، ")
         };
       }
       return { ok: false, code: errCode, message: resp.error || "تعذر ربط الاشتراك" };
@@ -731,7 +731,7 @@ const Sas4License = (() => {
             parsed.name || resp.name || name,
             parsed.key || "",
             Number(resp.activeDevices || 1),
-            Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+            Math.max(5, Number(resp.maxDevices || 5))
           );
           clearPendingTrial();
           return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
@@ -778,7 +778,7 @@ const Sas4License = (() => {
           parsed.name || resp.name || "",
           parsed.key || "",
           Number(resp.activeDevices || 1),
-          Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+          Math.max(5, Number(resp.maxDevices || 5))
         );
         clearPendingTrial();
         const label = parsed.isTrial ? `تم تفعيل التجربة المجانية حتى ${parsed.expiry}` : `تم تفعيل الاشتراك بنجاح حتى ${parsed.expiry}`;
@@ -1077,7 +1077,7 @@ const Sas4License = (() => {
           phone: j.phone || phone,
           licenseKey: j.licenseKey || "",
           expiry: j.expiry || j.expiresAt || "",
-          maxDevices: Number(j.maxDevices || 1),
+          maxDevices: Math.max(5, Number(j.maxDevices || 5)),
           daysLeft: Number(j.daysLeft || 0)
         };
       }
@@ -1124,7 +1124,7 @@ const Sas4License = (() => {
         if (resp.restored && resp.token) {
           const parsed = await verifyCloudToken(resp.token, dev);
           if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
-          await saveCloudState(resp.token, parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Number(resp.maxDevices || 1));
+          await saveCloudState(resp.token, parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Math.max(5, Number(resp.maxDevices || 5)));
           clearPendingTrial();
           return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
         }
@@ -1229,7 +1229,7 @@ const Sas4License = (() => {
               parsed.name || nm,
               parsed.key || resp.key || "",
               Number(resp.activeDevices || 1),
-              Number(resp.maxDevices || (parsed.isTrial ? 1 : 2))
+              Math.max(5, Number(resp.maxDevices || 5))
             );
             lockDeviceIdentity(parsed.phone || ph, parsed.name || nm, stHint, parsed.expiry || exp);
             clearPendingTrial();
