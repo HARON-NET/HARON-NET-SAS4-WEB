@@ -71,9 +71,14 @@ function elExtractError(doc, rawHtml = "") {
     '[id*="ErrorMsg" i]', '.alert-danger', 'span[style*="color:red" i]', 'span[style*="color: red" i]'
   ];
   for (const s of sels) {
-    const el = doc.querySelector(s);
-    const t = el ? el.textContent.trim() : "";
-    if (t && t !== "*" && !/success/i.test(t)) return t;
+    const els = doc.querySelectorAll(s);
+    for (const el of els) {
+      if (!el || el.hasAttribute("hidden")) continue;
+      const st = el.getAttribute("style") || "";
+      if (/visibility\s*:\s*hidden|display\s*:\s*none/i.test(st)) continue;
+      const t = (el.textContent || "").trim();
+      if (t && t !== "*" && !/success/i.test(t)) return t;
+    }
   }
   const m = String(rawHtml || "").match(/radalert\s*\(\s*['"]([^'"]{3,220})['"]/i);
   if (m && !/success/i.test(m[1])) return m[1].trim();
@@ -793,16 +798,38 @@ async function elSaveUserEdit(uid, updates, postTarget = "") {
   const doc0 = elParseHtml(r0.body);
   const pfx = "ctl00$ctl00$MainContentPlaceHolder$MainContentPlaceHolder$";
   const form = elHiddenInputs(doc0);
-  const readVal = (n) => doc0.querySelector(`input[name*="${n}" i]`)?.value || "";
+  doc0.querySelectorAll("input[name], textarea[name], select[name]").forEach((el) => {
+    if (el.disabled) return;
+    const nm = el.getAttribute("name");
+    if (!nm || Object.prototype.hasOwnProperty.call(form, nm)) return;
+    const tag = el.tagName.toLowerCase();
+    const tp = (el.getAttribute("type") || "text").toLowerCase();
+    if (tag === "input" && ["submit", "button", "image", "reset", "file", "password", "hidden"].includes(tp)) return;
+    if (tag === "input" && (tp === "checkbox" || tp === "radio")) {
+      if (el.checked) form[nm] = el.value || "on";
+      return;
+    }
+    form[nm] = el.value || "";
+  });
+  const findEl = (n) => doc0.querySelector(`input[name*="${n}" i], textarea[name*="${n}" i]`);
+  const fieldKey = (n) => findEl(n)?.getAttribute("name") || (pfx + n);
+  const readVal = (n) => findEl(n)?.value || "";
+  const userEl = findEl("UserNameTextBox");
+  if (userEl && !userEl.disabled && userEl.value) {
+    form[fieldKey("UserNameTextBox")] = userEl.value;
+  } else {
+    delete form[fieldKey("UserNameTextBox")];
+    delete form[pfx + "UserNameTextBox"];
+  }
   const curChk = doc0.querySelector('input[name*="UserActiveManageCheckBox" i]');
-  form[pfx + "UserNameTextBox"] = readVal("UserNameTextBox");
-  form[pfx + "ArabicName"] = updates.arabicName !== undefined ? updates.arabicName : readVal("ArabicName");
-  form[pfx + "MacTextBox"] = updates.mac !== undefined ? updates.mac : readVal("MacTextBox");
-  form[pfx + "UserNotes"] = updates.notes !== undefined ? updates.notes : readVal("UserNotes");
-  form[pfx + "RouterIp"] = updates.routerIp !== undefined ? updates.routerIp : readVal("RouterIp");
+  form[fieldKey("ArabicName")] = updates.arabicName !== undefined ? updates.arabicName : readVal("ArabicName");
+  form[fieldKey("MacTextBox")] = updates.mac !== undefined ? updates.mac : readVal("MacTextBox");
+  form[fieldKey("UserNotes")] = updates.notes !== undefined ? updates.notes : readVal("UserNotes");
+  form[fieldKey("RouterIp")] = updates.routerIp !== undefined ? updates.routerIp : readVal("RouterIp");
+  const activeKey = curChk?.getAttribute("name") || (pfx + "UserActiveManageCheckBox");
   const isAct = updates.enabled !== undefined ? !!updates.enabled : (curChk ? curChk.checked : true);
-  if (isAct) form[pfx + "UserActiveManageCheckBox"] = "on";
-  else delete form[pfx + "UserActiveManageCheckBox"];
+  if (isAct) form[activeKey] = "on";
+  else delete form[activeKey];
   if (postTarget) {
     form["__EVENTTARGET"] = postTarget;
     form["__EVENTARGUMENT"] = "";
