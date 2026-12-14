@@ -163,7 +163,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
-  <link rel="stylesheet" href="./web_responsive.css?v=20261214r5">
+  <link rel="stylesheet" href="./web_responsive.css?v=20261214r9">
   <link rel="stylesheet" href="./web_polish.css?v=20261212pro14">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
@@ -242,6 +242,29 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .wsub-stat-tile.teal{background:rgba(52,211,153,0.14)}.wsub-stat-tile.teal b{color:var(--m-green)}
 :root[data-theme="light"] .wsub-stat-tile.blue{background:#E0F2FE}
 :root[data-theme="light"] .wsub-stat-tile.teal{background:#DCFCE7}
+</style>
+<style id="haronHomePortalRailCss">
+.m3-home-portals-rail{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px 0 11px;margin:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.m3-home-portals-rail::-webkit-scrollbar{display:none}
+.m3-hp-chip{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;min-height:42px;padding:7px 13px 7px 11px;border-radius:18px;background:var(--m-card,#121926);border:1px solid var(--m-border,rgba(148,163,184,0.16));color:var(--m-text-sub,#CBD5E1);font-family:inherit;cursor:pointer;transition:transform .14s ease,border-radius .2s ease,background-color .18s ease}
+.m3-hp-chip:active{transform:scale(.95)}
+.m3-hp-chip.active{border-radius:999px;background:var(--m3-tile-blue,rgba(56,189,248,0.15));border-color:rgba(56,189,248,0.45);color:var(--m-sky,#38BDF8)}
+:root[data-theme="light"] .m3-hp-chip.active{background:#E0F2FE;border-color:#7DD3FC;color:#0284C7}
+.m3-hp-dot{width:8px;height:8px;border-radius:999px;background:var(--m-green,#34D399);flex-shrink:0;animation:m3HpPulse 1.5s ease-in-out infinite}
+@keyframes m3HpPulse{0%,100%{opacity:1}50%{opacity:.32}}
+.m3-hp-mono{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0}
+.m3-hp-mono.sas4{background:var(--m3-tile-blue,rgba(56,189,248,0.15));color:var(--m-sky,#38BDF8)}
+.m3-hp-mono.ftth{background:var(--m3-tile-teal,rgba(52,211,153,0.15));color:var(--m-green,#34D399)}
+.m3-hp-mono.earthlink{background:rgba(192,132,252,0.16);color:#C084FC}
+:root[data-theme="light"] .m3-hp-mono.sas4{background:#E0F2FE;color:#0284C7}
+:root[data-theme="light"] .m3-hp-mono.ftth{background:#DCFCE7;color:#0F766E}
+:root[data-theme="light"] .m3-hp-mono.earthlink{background:#F3E8FF;color:#7E22CE}
+.m3-hp-txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.m3-hp-txt b{font-size:13.5px;font-weight:800;white-space:nowrap}
+.m3-hp-chip:not(.active) .m3-hp-txt b{font-weight:700;color:var(--m-text,#F1F5F9)}
+.m3-hp-txt small{font-size:10.5px;font-weight:600;color:var(--m-muted,#94A3B8);margin-top:2px;white-space:nowrap}
+.m3-hp-add{width:40px;height:40px;flex-shrink:0;border-radius:999px;background:var(--m-card,#121926);border:1px solid var(--m-border,rgba(148,163,184,0.16));color:var(--m-muted,#94A3B8);font-size:19px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .14s ease}
+.m3-hp-add:active{transform:scale(.93)}
 </style>
 </head>
 <body>
@@ -393,6 +416,9 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 
         <!-- بطاقة أدوات وتقارير SAS4 + الإيداع المالي الذاتي (مطابقة للتطبيق) -->
         
+
+        <!-- شريط تبديل الشركات الحي (Material 3 Expressive Tonal Dock) -->
+        <div id="bentoHomePortalStrip" class="m3-home-portals-rail" style="display:none" aria-label="الشركات المسجلة"></div>
 
         <!-- بطاقة أدوات وتقارير Earthlink الكاملة (مطابقة للتطبيق) -->
         <div id="bentoEarthlinkToolsCard" class="card" style="display:none;padding:13px 14px;margin-bottom:12px;border-radius:22px">
@@ -862,7 +888,7 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_bento_ui.js?v=20261214r8"></script>
+  <script src="./web_bento_ui.js?v=20261214r9"></script>
   <script src="./web_tools_parity.js?v=20261214r7"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>

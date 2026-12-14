@@ -948,3 +948,22 @@
   }
 }
 /* === HARON_WEB_REORG_GRID_FIX_END === */
+
+/* === HARON_HOME_PORTAL_RAIL_GRID_START === */
+@media (min-width: 768px) {
+  .bento-home-grid > #bentoHomePortalStrip {
+    grid-column: span 10 !important;
+    order: 3 !important;
+    padding: 0 !important;
+  }
+  .bento-home-grid > .bento-stats-3 { order: 4 !important; }
+  .bento-home-grid > .bento-stats-2 { order: 5 !important; }
+  .bento-home-grid > #ftthDashChrome,
+  .bento-home-grid > #elDashChrome,
+  .bento-home-grid > #hproRadarAlertSlot,
+  .bento-home-grid > #hproHomeHubCard { order: 6 !important; }
+  .bento-home-grid > #bentoWaHomeCard { order: 7 !important; }
+  .bento-home-grid > #debtCard { order: 8 !important; }
+  :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard { order: 9 !important; }
+}
+/* === HARON_HOME_PORTAL_RAIL_GRID_END === */

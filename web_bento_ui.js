@@ -860,6 +860,7 @@
       }
       if (window.HaronPortalIsolation) window.HaronPortalIsolation.sync();
       renderEmbeddedPagesTab();
+      renderHomePortalSwitcher();
       if (typeof window.switchWebTab === "function") window.switchWebTab(0);
     };
 
@@ -876,6 +877,133 @@
     };
   }
   window.renderEmbeddedPagesTab = renderEmbeddedPagesTab;
+
+  // === HARON_HOME_PORTAL_SWITCHER_START ===
+  function readSavedPagesSafe() {
+    let list = [];
+    try {
+      if (typeof window.getSavedPages === "function") {
+        list = window.getSavedPages() || [];
+      } else {
+        const raw = localStorage.getItem("sas4_saved_pages") || localStorage.getItem("sas4_saved_pages_v1") || "[]";
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch (_) {}
+    const curUser = (localStorage.getItem("sas4_user") || "").trim();
+    const curUrl = (localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "").trim();
+    const curType = (localStorage.getItem("sas4_portal_type") || "sas4").trim();
+    if (curUser && curUrl && !list.length) {
+      list = [{ loginUrl: curUrl, username: curUser, portalType: curType }];
+    }
+    return list;
+  }
+
+  function renderHomePortalSwitcher() {
+    const strip = document.getElementById("bentoHomePortalStrip");
+    if (!strip) return;
+    const pages = readSavedPagesSafe();
+    if (!pages.length) {
+      strip.style.display = "none";
+      strip.innerHTML = "";
+      return;
+    }
+
+    const curUser = (localStorage.getItem("sas4_user") || "").trim().toLowerCase();
+    const curType = (localStorage.getItem("sas4_portal_type") || "sas4").trim().toLowerCase();
+    const curUrl = (localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "").trim().toLowerCase();
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const metaList = pages.map((p) => {
+      const pUrl = String(p.loginUrl || p.apiBase || "");
+      const pType = String(p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : "sas4")).toLowerCase();
+      const pr = matchIspPreset(pUrl, pType);
+      const pHost = pUrl.replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
+      const compName = (pr && pr.name) || (pType === "ftth" ? "الوطني FTTH" : pType === "earthlink" ? "إيرثلنك" : pHost || "SAS4");
+      const badge = (pr && pr.badge) || (pType === "ftth" ? "و" : pType === "earthlink" ? "EL" : compName.slice(0, 2).toUpperCase());
+      const pUser = String(p.username || p.user || p.name || "");
+      const isCur = pUser.toLowerCase() === curUser && (pType === curType || (pHost && curUrl.includes(pHost.toLowerCase())));
+      return { p, pUrl, pType, compName, badge, pUser, isCur };
+    });
+
+    const freq = {};
+    metaList.forEach((m) => {
+      const k = m.compName.toLowerCase();
+      freq[k] = (freq[k] || 0) + 1;
+    });
+
+    strip.style.display = "flex";
+    strip.innerHTML = metaList.map((m, idx) => `
+      <button type="button" class="m3-hp-chip${m.isCur ? " active" : ""}" onclick="window.__haronHomeSwitchPage(${idx}, this)">
+        ${m.isCur ? '<span class="m3-hp-dot"></span>' : `<span class="m3-hp-mono ${esc(m.pType)}">${esc(m.badge.slice(0, 2))}</span>`}
+        <span class="m3-hp-txt">
+          <b>${esc(m.compName)}</b>
+          ${freq[m.compName.toLowerCase()] > 1 ? `<small dir="ltr">${esc(m.pUser)}</small>` : ""}
+        </span>
+      </button>
+    `).join("") + `<button type="button" class="m3-hp-add" title="إضافة شركة جديدة" onclick="window.__haronHomeAddPage()">+</button>`;
+  }
+  window.renderHomePortalSwitcher = renderHomePortalSwitcher;
+
+  window.__haronHomeSwitchPage = async function (idx, btnEl) {
+    const pages = readSavedPagesSafe();
+    const p = pages[idx];
+    if (!p) return;
+    if (btnEl && btnEl.classList.contains("active")) return;
+    if (btnEl) {
+      const b = btnEl.querySelector("b");
+      if (b) b.textContent = "جاري التبديل...";
+      btnEl.style.opacity = "0.7";
+    }
+    const targetUrl = p.loginUrl || p.apiBase || "";
+    const targetUser = p.username || p.user || "";
+    const targetPass = p.password || p.pass || "";
+    const targetType = p.portalType || p.type || (window.HaronPortalIsolation ? window.HaronPortalIsolation.detectMode(targetUrl) : "sas4");
+
+    localStorage.setItem("sas4_portal_type", targetType);
+    if (window.HaronPortalIsolation) {
+      window.HaronPortalIsolation.reset(targetType);
+      window.HaronPortalIsolation.sync(targetType);
+    }
+    try {
+      if (typeof window.switchToSavedPage === "function" && p.id) {
+        await window.switchToSavedPage(p.id);
+      } else {
+        const loginUrlEl = document.getElementById("loginUrl");
+        const userEl = document.getElementById("username");
+        const passEl = document.getElementById("password");
+        if (loginUrlEl) loginUrlEl.value = targetUrl;
+        if (userEl) userEl.value = targetUser;
+        if (passEl) passEl.value = targetPass;
+        if (typeof window.doLogin === "function") await window.doLogin(false);
+      }
+    } catch (_) {}
+    if (window.HaronPortalIsolation) window.HaronPortalIsolation.sync();
+    renderHomePortalSwitcher();
+    renderEmbeddedPagesTab();
+  };
+
+  window.__haronHomeAddPage = function () {
+    if (typeof window.haronSwitchTab === "function") window.haronSwitchTab(2);
+    else if (typeof window.switchWebTab === "function") window.switchWebTab(2);
+    setTimeout(() => {
+      if (typeof window.__haronPagesToggleComposer === "function") window.__haronPagesToggleComposer(true);
+    }, 140);
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(renderHomePortalSwitcher, 250);
+    setTimeout(renderHomePortalSwitcher, 1500);
+    const origSwitch = window.haronSwitchTab;
+    if (typeof origSwitch === "function") {
+      window.haronSwitchTab = function (tabIdx) {
+        const out = origSwitch.apply(this, arguments);
+        if (Number(tabIdx) === 0) setTimeout(renderHomePortalSwitcher, 60);
+        return out;
+      };
+    }
+  });
+  // === HARON_HOME_PORTAL_SWITCHER_END ===
 
   // === تبويب 3: المساعد الذكي AI المدمج + دليل مفتاح Google AI Studio ===
   function getWebAiKey() {
