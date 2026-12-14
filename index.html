@@ -283,6 +283,37 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .m3-hmb-toggle{border:none;border-radius:999px;padding:6px 12px;background:rgba(7,32,56,0.14);color:var(--m3-hero-ink,#072038);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;width:100%}
 :root[data-theme="light"] .m3-hmb-toggle{background:rgba(255,255,255,0.20)}
 </style>
+<style id="haronMultiPickerModalCss">
+.m3-hp-chip.in-multi{border-color:rgba(56,189,248,0.40);color:var(--m-sky,#38BDF8)}
+.m3-hp-chip.in-multi .m3-hp-txt b{color:var(--m-sky,#38BDF8);font-weight:800}
+:root[data-theme="light"] .m3-hp-chip.in-multi .m3-hp-txt b{color:#0284C7}
+.m3-mp-sheet{width:100%;max-width:430px;padding:16px !important;border-radius:26px !important}
+.m3-mp-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.m3-mp-hd b{display:block;font-size:16.5px;font-weight:800;color:var(--m-text,#F1F5F9)}
+.m3-mp-hd small{display:block;font-size:11.5px;color:var(--m-muted,#94A3B8);margin-top:2px}
+.m3-mp-allbtn{border:none;border-radius:999px;padding:6px 12px;background:var(--m3-tile-blue,rgba(56,189,248,0.16));color:var(--m-sky,#38BDF8);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+:root[data-theme="light"] .m3-mp-allbtn{background:#E0F2FE;color:#0284C7}
+.m3-mp-list{display:flex;flex-direction:column;gap:7px;max-height:52vh;overflow-y:auto;margin-bottom:10px}
+.m3-mp-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:18px;border:1px solid var(--m-border,rgba(148,163,184,0.16));background:var(--m-card,#121926);color:var(--m-text,#F1F5F9);font-family:inherit;text-align:right;cursor:pointer;transition:transform .14s ease,background-color .16s ease}
+.m3-mp-row:active{transform:scale(.98)}
+.m3-mp-row.on{background:var(--m3-tile-blue,rgba(56,189,248,0.15));border-color:rgba(56,189,248,0.45)}
+:root[data-theme="light"] .m3-mp-row.on{background:#E0F2FE;border-color:#7DD3FC}
+.m3-mp-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.m3-mp-top{display:flex;align-items:center;gap:6px}
+.m3-mp-top b{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m3-mp-info small{font-size:11px;color:var(--m-muted,#94A3B8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m3-mp-tag{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--m-muted,#94A3B8)}
+.m3-mp-tag.sas4{background:var(--m3-tile-blue,rgba(56,189,248,0.16));color:var(--m-sky,#38BDF8)}
+.m3-mp-tag.ftth{background:var(--m3-tile-teal,rgba(52,211,153,0.16));color:var(--m-green,#34D399)}
+.m3-mp-tag.earthlink{background:rgba(192,132,252,0.16);color:#C084FC}
+.m3-mp-chk{width:26px;height:26px;border-radius:999px;border:1px solid var(--m-border,rgba(148,163,184,0.22));display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0;color:var(--m-bg,#090E17)}
+.m3-mp-chk.on{background:var(--m-sky,#38BDF8);border-color:transparent;color:#072038}
+.m3-mp-addbtn{width:100%;border-radius:999px;padding:10px 14px;border:1px solid var(--m-border,rgba(148,163,184,0.18));background:var(--m-card,#121926);color:var(--m-text,#F1F5F9);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;margin-bottom:8px}
+.m3-mp-foot{display:flex;gap:8px}
+.m3-mp-done{flex:1.4;border:none;border-radius:999px;padding:11px 14px;background:var(--m-sky,#38BDF8);color:#072038;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.m3-mp-done:disabled{opacity:.45;cursor:not-allowed}
+.m3-mp-cancel{flex:.75;border-radius:999px;padding:11px 14px;border:1px solid var(--m-border,rgba(148,163,184,0.18));background:var(--m-card,#121926);color:var(--m-muted,#94A3B8);font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+</style>
 </head>
 <body>
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
@@ -479,7 +510,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
           <div id="fc-expired" class="stat-card bento-stat-card" onclick="haronHomeFilter('expired')"><b id="mExpired" style="color:var(--m-red)">—</b><small>منتهي</small></div>
           <div id="fc-expiring" class="stat-card bento-stat-card" onclick="haronHomeFilter('expiring')"><b id="mExpiring" style="color:var(--m-amber)">—</b><small>قرب الانتهاء</small></div>
         </div>
-        <!-- حفظ عنصر الفعالين مخفياً لتوافق app.js و earthlink.js?v=20261214r6 دون تغيير شبكة 3+2 -->
+        <!-- حفظ عنصر الفعالين مخفياً لتوافق app.js?v=20261214m3 و earthlink.js?v=20261214r6 دون تغيير شبكة 3+2 -->
         <div id="fc-active" style="display:none"><b id="mActive">—</b></div>
 
         <!-- أشرطة FTTH وإيرثلنك المخصصة عند تفعيلها -->
@@ -883,7 +914,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 <script>if(location.search)try{history.replaceState(null,"",location.pathname);}catch(_){}</script>
   <script src="./ftth.js?v=20261214r6"></script>
   <script src="./earthlink.js?v=20261214r6"></script>
-  <script src="./app.js?v=20261212safe1"></script>
+  <script src="./app.js?v=20261214m3"></script>
   <script src="./license.js?v=20261211fix7"></script>
   <script src="./details.js?v=20261211fix7"></script>
   <script src="./manager_theme.js?v=20261211fix7"></script>
@@ -905,8 +936,8 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261211pro"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261201i"></script>
-  <script src="./web_multi_portal.js?v=20261214m2"></script>
-<script src="./web_bento_ui.js?v=20261214r9"></script>
+  <script src="./web_multi_portal.js?v=20261214m3"></script>
+<script src="./web_bento_ui.js?v=20261214m3"></script>
   <script src="./web_tools_parity.js?v=20261214r7"></script>
   <script src="./web_responsive.js?v=20261211m4"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>

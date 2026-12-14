@@ -352,6 +352,7 @@ function startLiveLoop() {
   const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode())) ? 20000 : 5000;
   liveTimer = setInterval(async () => {
     if (liveBusy || document.hidden) return;
+    if (window.HaronMultiPortal && window.HaronMultiPortal.getState().enabled) return;
     if (!gs("sas4_token")) return;
     liveBusy = true;
     try {
@@ -535,7 +536,7 @@ function renderList() {
       if (isF && selFatKey && normalizeFatKeyJS(s.fat || "") !== selFatKey) return false;
       return true;
     }
-    return [s.fullName, s.phone, s.username, String(s.id || ""), s.rad ? String(s.rad) : "", s.onuSerial, s.profile, s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration].some(fieldMatches);
+    return [s.fullName, s.phone, s.username, s.sourceCompanyName, String(s.id || ""), s.rad ? String(s.rad) : "", s.onuSerial, s.profile, s.nas, s.fat, s.fdt, s.pole, s.address, s.ip, s.mac, s.expiration].some(fieldMatches);
   });
 
   const cmpName = (a, b) => {
@@ -612,9 +613,11 @@ function renderList() {
     const phoneDigits = phoneClean.replace(/\D/g, "");
     const waNum = (typeof normalizeWebWaPhone === "function") ? normalizeWebWaPhone(phoneClean) : (phoneDigits.length >= 7 ? phoneDigits : "");
 
-    const sublineText = isF
+    const isSubF = s.sourcePortalType ? (s.sourcePortalType === "ftth") : isF;
+    const compPref = s.sourceCompanyName ? `${s.sourceCompanyName} · ` : "";
+    const sublineText = compPref + (isSubF
       ? (phoneClean || s.username || "—")
-      : ((s.username || phoneClean || "—") + (s.nas ? ` · ${s.nas}` : ""));
+      : ((s.username || phoneClean || "—") + (s.nas ? ` · ${s.nas}` : "")));
 
     const midLbl = isF ? "منفذ FAT" : "السرعة الحية";
     const midValHtml = isF
@@ -638,7 +641,8 @@ function renderList() {
     const pctBar = s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0;
     const copyVal = String(isF ? (phoneClean || s.username || "") : (s.username || "")).replace(/'/g, "\\'");
 
-    return `<div class="sub-card m3-sub-card${!s.isActive ? " is-expired" : ""}" onclick="openDetails(${s.id})">
+    const srcPidArg = String(s.sourcePageId || "").replace(/'/g, "\\'");
+    return `<div class="sub-card m3-sub-card${!s.isActive ? " is-expired" : ""}" onclick="window.__haronOpenSubSmart ? window.__haronOpenSubSmart(${s.id}, '${srcPidArg}') : openDetails(${s.id})">
       <div class="mgr-sub-top">
         <div class="mgr-sub-id">
           <div class="m3-sub-av-wrap">

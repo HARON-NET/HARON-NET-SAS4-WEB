@@ -932,24 +932,46 @@
       freq[k] = (freq[k] || 0) + 1;
     });
 
+    const mpState = (window.HaronMultiPortal && window.HaronMultiPortal.getState) ? window.HaronMultiPortal.getState() : { enabled: false, pageIds: [] };
+    const multiOn = !!(mpState.enabled && pages.length >= 2);
+    const selSet = new Set(multiOn ? (mpState.pageIds || []).map((x) => String(x || "").toLowerCase()) : []);
+    const allChipHtml = `
+      <button type="button" class="m3-hp-chip${multiOn ? " active" : ""}" onclick="window.HaronMultiPortal && window.HaronMultiPortal.openMultiPickerModal()">
+        ${multiOn ? '<span class="m3-hp-dot"></span>' : '<span class="m3-hp-mono sas4">⊞</span>'}
+        <span class="m3-hp-txt"><b>${multiOn ? `عرض الكل · ${selSet.size}` : "عرض الكل"}</b></span>
+      </button>`;
+
     strip.style.display = "flex";
-    strip.innerHTML = metaList.map((m, idx) => `
-      <button type="button" class="m3-hp-chip${m.isCur ? " active" : ""}" onclick="window.__haronHomeSwitchPage(${idx}, this)">
-        ${m.isCur ? '<span class="m3-hp-dot"></span>' : `<span class="m3-hp-mono ${esc(m.pType)}">${esc(m.badge.slice(0, 2))}</span>`}
+    strip.innerHTML = allChipHtml + metaList.map((m, idx) => {
+      const pid = String(m.p.id || (window.HaronMultiPortal ? window.HaronMultiPortal.pageIdOf(m.pUrl, m.pUser) : "")).toLowerCase();
+      const inMulti = multiOn && selSet.has(pid);
+      const isSingleActive = !multiOn && m.isCur;
+      return `
+      <button type="button" class="m3-hp-chip${isSingleActive ? " active" : ""}${inMulti ? " in-multi" : ""}" onclick="window.__haronHomeSwitchPage(${idx}, this)">
+        ${isSingleActive ? '<span class="m3-hp-dot"></span>' : `<span class="m3-hp-mono ${esc(m.pType)}">${esc(m.badge.slice(0, 2))}</span>`}
         <span class="m3-hp-txt">
-          <b>${esc(m.compName)}</b>
+          <b>${inMulti ? "✓ " : ""}${esc(m.compName)}</b>
           ${freq[m.compName.toLowerCase()] > 1 ? `<small dir="ltr">${esc(m.pUser)}</small>` : ""}
         </span>
-      </button>
-    `).join("") + `<button type="button" class="m3-hp-add" title="إضافة شركة جديدة" onclick="window.__haronHomeAddPage()">+</button>`;
+      </button>`;
+    }).join("") + `<button type="button" class="m3-hp-add" title="إضافة شركة جديدة" onclick="window.__haronHomeAddPage()">+</button>`;
   }
+  window.__haronResolveCompanyName = function (url, pType) {
+    const pr = matchIspPreset(url, pType);
+    if (pr && pr.name) return pr.name;
+    return pType === "ftth" ? "الوطني FTTH" : (pType === "earthlink" ? "إيرثلنك" : (String(url || "").replace(/^https?:\/\//i, "").split("/")[0] || "SAS4"));
+  };
   window.renderHomePortalSwitcher = renderHomePortalSwitcher;
 
   window.__haronHomeSwitchPage = async function (idx, btnEl) {
     const pages = readSavedPagesSafe();
     const p = pages[idx];
     if (!p) return;
-    if (btnEl && btnEl.classList.contains("active")) return;
+    if (window.HaronMultiPortal && window.HaronMultiPortal.getState().enabled) {
+      window.HaronMultiPortal.exitMultiMode();
+    } else if (btnEl && btnEl.classList.contains("active")) {
+      return;
+    }
     if (btnEl) {
       const b = btnEl.querySelector("b");
       if (b) b.textContent = "جاري التبديل...";
