@@ -13,6 +13,83 @@ let _sasLiveEpSupport = {};
 let _cpeByteSnap = {};
 let _detCpeLiveInfo = null;
 
+function ensureDetailParityStyles() {
+  if (typeof document === "undefined" || document.getElementById("haronDet1to1Css")) return;
+  const st = document.createElement("style");
+  st.id = "haronDet1to1Css";
+  st.textContent = `
+    #subDetailView { max-width: 560px !important; margin: 0 auto !important; padding-bottom: 28px !important; }
+    #subDetailView #detTabBody { display: block !important; grid-template-columns: none !important; }
+    #subDetailView .hpro-det-receipt-btn, #subDetailView #haronSasActionsBar, #subDetailView #haronInlineEditCard { display: none !important; }
+    .hdet-cta-main {
+      width: 100%; min-height: 50px; border: none; border-radius: 999px;
+      background: var(--m-green, #10B981); color: #042F2E;
+      font-family: inherit; font-size: 15px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; margin-top: 12px; transition: transform .12s ease, opacity .15s ease;
+    }
+    .hdet-cta-main:active { transform: scale(0.97); }
+    .hdet-cta-main:disabled { opacity: .6; cursor: wait; }
+    .hdet-sub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    .hdet-sub-btn {
+      min-height: 44px; border: none; border-radius: 999px;
+      font-family: inherit; font-size: 13.5px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform .12s ease;
+    }
+    .hdet-sub-btn:active { transform: scale(0.96); }
+    .hdet-sub-btn.blue { background: rgba(56,189,248,0.14); color: #38BDF8; }
+    .hdet-sub-btn.amber { background: rgba(245,158,11,0.15); color: #FBBF24; }
+    .hdet-sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .hdet-sec-head .m3-det-sec-title { margin: 0 !important; }
+    .hdet-mini-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 10px; }
+    .hdet-mini-tile {
+      background: var(--m-surface, rgba(15,23,42,.55));
+      border: 1px solid var(--m-border, rgba(148,163,184,.14));
+      border-radius: 15px; padding: 10px 12px;
+    }
+    .hdet-mini-tile span { display: block; font-size: 11px; font-weight: 700; color: var(--m-muted); margin-bottom: 4px; }
+    .hdet-mini-tile b { display: block; font-size: 14.5px; font-weight: 800; color: var(--m-text); }
+    .hdet-inline-tile {
+      background: var(--m-surface, rgba(15,23,42,.55));
+      border: 1px solid var(--m-border, rgba(148,163,184,.14));
+      border-radius: 16px; padding: 10px 12px;
+    }
+    .hdet-save-pill {
+      display: none; align-items: center; border: none;
+      background: var(--m-green, #10B981); color: #042F2E;
+      border-radius: 999px; padding: 4px 11px;
+      font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    .hdet-ios-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--m-surface, rgba(15,23,42,.6));
+      border: 1px solid var(--m-border); border-radius: 16px;
+      padding: 12px 13px; margin-bottom: 12px; cursor: pointer;
+    }
+    .hdet-ios-sw {
+      width: 52px; height: 30px; border-radius: 999px; position: relative; flex-shrink: 0;
+      background: rgba(148,163,184,.35); transition: background .2s ease;
+    }
+    .hdet-ios-sw.on { background: var(--m-green, #10B981); }
+    .hdet-ios-sw::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+      border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35);
+      transition: transform .2s ease;
+    }
+    .hdet-ios-sw.on::after { transform: translateX(22px); }
+    .hdet-prof-item {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; margin-bottom: 7px; border-radius: 14px;
+      border: 1px solid var(--m-border); background: var(--m-surface, rgba(15,23,42,.5));
+      color: var(--m-text); font-family: inherit; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; text-align: right;
+    }
+    .hdet-prof-item.cur { border-color: var(--m-green, #10B981); background: rgba(16,185,129,.12); color: #34D399; }
+  `;
+  document.head.appendChild(st);
+}
+
 function detailToast(msg, ok = true) {
   if (typeof window.elToast === "function") return window.elToast(msg);
   let el = document.getElementById("haronDetToast");
@@ -54,9 +131,7 @@ function closeSubDetail() {
 }
 
 window.addEventListener("popstate", () => {
-  if (activeDetailUid !== null) {
-    hideSubDetailUI();
-  }
+  if (activeDetailUid !== null) hideSubDetailUI();
 });
 
 function escDet(s) {
@@ -124,7 +199,6 @@ function extractSasLiveSpeed(json) {
     return n;
   };
 
-  // حقول صريحة بالـ download / upload
   let dnRaw = numOf(d.download ?? d.down ?? d.dl ?? d.tx_bits_per_second ?? d.tx_bps ?? d.tx_rate ?? d.tx);
   let upRaw = numOf(d.upload ?? d.up ?? d.ul ?? d.rx_bits_per_second ?? d.rx_bps ?? d.rx_rate ?? d.rx);
   if (dnRaw === null && upRaw === null) return null;
@@ -136,10 +210,7 @@ function extractSasLiveSpeed(json) {
     return v;
   };
   const isBits = ("tx_bits_per_second" in d) || ("rx_bits_per_second" in d) || ("tx_bps" in d) || ("rx_bps" in d) || ("tx" in d) || ("rx" in d);
-  return {
-    dn: toMbps(dnRaw, isBits),
-    up: toMbps(upRaw, isBits)
-  };
+  return { dn: toMbps(dnRaw, isBits), up: toMbps(upRaw, isBits) };
 }
 
 function copyField(txt, el) {
@@ -149,7 +220,7 @@ function copyField(txt, el) {
     detailToast("✓ تم النسخ إلى الحافظة");
     if (el) {
       const old = el.textContent;
-      el.textContent = "✓ تم النسخ";
+      el.textContent = "✓";
       setTimeout(() => { el.textContent = old; }, 900);
     }
   }).catch(() => {});
@@ -164,9 +235,7 @@ function switchDetailTab(tab) {
     tDev.className = "det-tab" + (tab === "device" ? " on" : "");
   }
   renderDetailBody();
-  if (activeDetailUid) {
-    pollActiveSubscriberLive(activeDetailUid);
-  }
+  if (activeDetailUid) pollActiveSubscriberLive(activeDetailUid);
 }
 
 function loadSavedDevCfg(uid) {
@@ -190,6 +259,92 @@ function saveDevCfg(uid) {
     }
   } catch (e) {}
 }
+
+/* === تخزين وإدارة السكتر / AP المتصل (مطابق للأندرويد) === */
+function _sectorScopeKey() {
+  const host = String(localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "default").replace(/[^a-z0-9]/gi, "_");
+  const usr = String(localStorage.getItem("sas4_user") || "u").replace(/[^a-z0-9]/gi, "_");
+  return `${host}_${usr}`;
+}
+function _loadSectorMap() {
+  try { return JSON.parse(localStorage.getItem("haron_sub_sector_map_" + _sectorScopeKey()) || "{}") || {}; } catch (_) { return {}; }
+}
+function _saveSectorMap(m) {
+  try { localStorage.setItem("haron_sub_sector_map_" + _sectorScopeKey(), JSON.stringify(m || {})); } catch (_) {}
+}
+function _loadSectorList() {
+  try {
+    const arr = JSON.parse(localStorage.getItem("haron_sector_list_" + _sectorScopeKey()) || "[]");
+    if (Array.isArray(arr) && arr.length) return arr;
+  } catch (_) {}
+  return ["SECTOR A", "SECTOR B", "SECTOR C", "SECTOR D"];
+}
+function _saveSectorList(list) {
+  const uniq = Array.from(new Set((list || []).map(x => String(x || "").trim()).filter(Boolean)));
+  try { localStorage.setItem("haron_sector_list_" + _sectorScopeKey(), JSON.stringify(uniq)); } catch (_) {}
+}
+function getSubscriberSector(username) {
+  const key = String(username || "").trim().toLowerCase();
+  if (!key) return "";
+  return String(_loadSectorMap()[key] || "").trim();
+}
+function setSubscriberSector(username, secName) {
+  const key = String(username || "").trim().toLowerCase();
+  if (!key) return;
+  const map = _loadSectorMap();
+  const clean = String(secName || "").trim();
+  if (clean) {
+    map[key] = clean;
+    const list = _loadSectorList();
+    if (!list.includes(clean)) { list.push(clean); _saveSectorList(list); }
+  } else {
+    delete map[key];
+  }
+  _saveSectorMap(map);
+}
+
+window.openWebSectorPickerModal = function(uid) {
+  const s = allSubs.find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  const cur = getSubscriberSector(s.username);
+  const list = _loadSectorList();
+  let m = document.getElementById("haronSectorPickerModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronSectorPickerModal";
+    m.className = "modal-bg";
+    m.style.zIndex = "10080";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+  m.style.display = "flex";
+  m.innerHTML = `
+    <div class="card m3-sheet-box" style="width:100%;max-width:420px;max-height:84vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b style="font-size:16px;color:var(--m-text)">اختيار السكتر / AP المتصل</b>
+        <button type="button" class="m3-circle-x" onclick="document.getElementById('haronSectorPickerModal').style.display='none'">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--m-muted);margin-bottom:10px">${escDet(s.fullName || s.username)}</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <input id="haronNewSectorInp" type="text" placeholder="أضف سكتر جديد (مثل SECTOR A)..." style="flex:1;margin:0;border-radius:14px">
+        <button type="button" class="m3-tonal-pill primary" style="padding:0 14px" onclick="window.__haronPickSectorVal(${uid}, document.getElementById('haronNewSectorInp')?.value || '')">حفظ</button>
+      </div>
+      <div>
+        ${list.map(sec => `<button type="button" class="hdet-prof-item ${sec === cur ? "cur" : ""}" onclick="window.__haronPickSectorVal(${uid}, '${escDet(sec)}')"><span>${escDet(sec)}</span><span>${sec === cur ? "✓" : "‹"}</span></button>`).join("")}
+      </div>
+      ${cur ? `<button type="button" class="btn btn-sm btn-ghost" style="margin-top:6px;color:#F87171;border-color:rgba(239,68,68,.4)" onclick="window.__haronPickSectorVal(${uid}, '')">إلغاء ربط المشترك بالسكتر</button>` : ""}
+    </div>`;
+};
+window.__haronPickSectorVal = function(uid, val) {
+  const s = allSubs.find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  const clean = String(val || "").trim();
+  setSubscriberSector(s.username, clean);
+  const m = document.getElementById("haronSectorPickerModal");
+  if (m) m.style.display = "none";
+  detailToast(clean ? `✓ تم ربط المشترك بـ ${clean}` : "تم إلغاء ربط المشترك بالسكتر");
+  if (activeDetailUid === uid) renderDetailBody();
+};
 
 /* === Unified Subscriber Phone & Smart WhatsApp Engine (1:1 Android Parity) === */
 function _webPhoneStoreKey() {
@@ -229,7 +384,7 @@ window.openWebPhoneModal = function(uid, afterAction) {
     m = document.createElement("div");
     m.id = "haronPhoneQuickModal";
     m.className = "modal-bg";
-    m.style.zIndex = "10060";
+    m.style.zIndex = "10080";
     m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
     document.body.appendChild(m);
   }
@@ -256,10 +411,7 @@ window.openWebPhoneModal = function(uid, afterAction) {
 window.saveWebSubscriberPhone = async function(uid, afterAction) {
   const inp = document.getElementById("haronPhoneQuickInp");
   const clean = String(inp?.value || "").trim().replace(/[^0-9+]/g, "");
-  if (clean.replace(/\D/g, "").length < 7) {
-    detailToast("أدخل رقم هاتف صحيح (7 أرقام فأكثر)", false);
-    return;
-  }
+  if (clean.replace(/\D/g, "").length < 7) { detailToast("أدخل رقم هاتف صحيح (7 أرقام فأكثر)", false); return; }
   const map = _loadWebPhoneMap();
   map[String(uid)] = clean;
   _saveWebPhoneMap(map);
@@ -297,7 +449,7 @@ window.openWebWhatsAppMenu = function(uid) {
     m = document.createElement("div");
     m.id = "haronWaMenuModal";
     m.className = "modal-bg";
-    m.style.zIndex = "10060";
+    m.style.zIndex = "10080";
     m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
     document.body.appendChild(m);
   }
@@ -325,6 +477,261 @@ window.openWebWhatsAppMenu = function(uid) {
     </div>`;
 };
 
+/* === نافذة تأكيد التفعيل المطابقة 1:1 لتطبيق الأندرويد (تستبدل renewModal القديمة) === */
+window._haronActModalState = { uid: 0, isPaid: true, apiPrice: 0, realIqd: 0, priceTxt: "—", profileName: "—" };
+
+window.openWebActivationConfirmModal = async function(uid) {
+  const s = (window.allSubs || []).find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  ensureDetailParityStyles();
+
+  let ac = detailCache[uid]?.ac;
+  if (!ac || (!ac.unit_price && !ac.user_price)) {
+    detailToast("جاري جلب بيانات التفعيل...");
+    const ra = await sasReq("GET", "user/activationData/" + uid);
+    if (ra && ra.ok && ra.json && ra.json.data) {
+      ac = ra.json.data;
+      detailCache[uid] = Object.assign({ ov: {}, extId: 24, extName: "TEST" }, detailCache[uid] || {}, { ac });
+    } else {
+      ac = {};
+    }
+  }
+  const pInfo = parseSasPriceInfo(ac);
+  const defDebtIqd = window.HaronSmartAmount
+    ? window.HaronSmartAmount.resolveDefaultDebtIqd(pInfo.apiPrice, pInfo.displayTxt)
+    : (pInfo.realIqd >= 1000 ? pInfo.realIqd : 35000);
+
+  window._haronActModalState = {
+    uid,
+    isPaid: true,
+    apiPrice: pInfo.apiPrice,
+    realIqd: pInfo.realIqd || defDebtIqd,
+    priceTxt: pInfo.displayTxt,
+    profileName: ac.profile_name || s.profile || "—"
+  };
+
+  let m = document.getElementById("haronActConfirmModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronActConfirmModal";
+    m.className = "modal-bg";
+    m.style.zIndex = "10090";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+
+  const debtPickerHtml = window.HaronSmartAmount
+    ? window.HaronSmartAmount.renderHtml("hActDebtAmt", ["25", "35", "45", "50", "60", "75"], defDebtIqd, "اختر مبلغ الدين السريع (بالآلاف) أو اكتبه يدوياً:")
+    : `<input id="hActDebtAmt" type="text" inputmode="decimal" dir="ltr" value="${Math.round(defDebtIqd / 1000)}" placeholder="35">`;
+
+  m.style.display = "flex";
+  m.innerHTML = `
+    <div class="card m3-sheet-box" style="width:min(94vw,430px);max-height:88vh;overflow-y:auto">
+      <div style="font-size:17px;font-weight:800;color:var(--m-text);margin-bottom:8px">⚡ تأكيد تفعيل المشترك</div>
+      <div style="font-size:13.5px;color:var(--m-muted);line-height:1.75;margin-bottom:13px">
+        المشترك: <b style="color:var(--m-text)">${escDet(s.fullName || s.username)}</b><br>
+        الباقة: <b style="color:var(--m-text)" dir="ltr">${escDet(window._haronActModalState.profileName)}</b><br>
+        السعر: <b style="color:var(--m-text)" dir="ltr">${escDet(pInfo.displayTxt)}</b>
+      </div>
+
+      <div class="hdet-ios-card" onclick="window.__haronToggleActPaidSwitch()">
+        <div style="min-width:0;flex:1">
+          <div id="hActPaidStatus" style="font-size:13.5px;font-weight:800;color:var(--m-green,#34D399)">✓ مدفوع (واصل)</div>
+          <div id="hActPaidHint" style="font-size:11.5px;color:var(--m-muted);margin-top:2px">لن يُضاف مبلغ إلى بطاقة الديون</div>
+        </div>
+        <div id="hActPaidSwitch" class="hdet-ios-sw on"></div>
+      </div>
+
+      <div id="hActDebtWrap" style="display:none;margin-bottom:12px">${debtPickerHtml}</div>
+
+      <div style="display:grid;grid-template-columns:1.4fr 0.65fr;gap:8px;margin-top:4px">
+        <button id="hActConfirmBtn" type="button" class="btn m3-pill-btn green" style="margin:0" onclick="window.__haronSubmitActConfirm()">✓ تأكيد التفعيل</button>
+        <button type="button" class="btn btn-ghost" style="margin:0;border-radius:999px" onclick="document.getElementById('haronActConfirmModal').style.display='none'">إلغاء</button>
+      </div>
+    </div>`;
+
+  const inp = document.getElementById("hActDebtAmt");
+  if (inp) {
+    inp.addEventListener("input", () => window.__haronSyncActDebtUi());
+  }
+  const wrap = document.getElementById("hActDebtWrap");
+  if (wrap) {
+    wrap.addEventListener("click", () => setTimeout(() => window.__haronSyncActDebtUi(), 10));
+  }
+  if (window.HaronSmartAmount) window.HaronSmartAmount.sync("hActDebtAmt");
+};
+
+window.__haronSyncActDebtUi = function() {
+  const st = window._haronActModalState;
+  const hint = document.getElementById("hActPaidHint");
+  const btn = document.getElementById("hActConfirmBtn");
+  if (!st || st.isPaid) return;
+  const raw = document.getElementById("hActDebtAmt")?.value || "";
+  const iqd = window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(raw) : (Math.abs(parseFloat(raw) || 0) * 1000);
+  if (iqd > 0) {
+    if (hint) hint.textContent = `سيُضاف +${iqd.toLocaleString("en-US")} IQD تلقائياً للديون`;
+    if (btn) btn.textContent = `✓ تأكيد (+${iqd.toLocaleString("en-US")} دين)`;
+  } else {
+    if (hint) hint.textContent = "اختر أو اكتب مبلغ الدين بالآلاف";
+    if (btn) btn.textContent = "✓ تأكيد التفعيل";
+  }
+};
+
+window.__haronToggleActPaidSwitch = function() {
+  const st = window._haronActModalState;
+  st.isPaid = !st.isPaid;
+  const sw = document.getElementById("hActPaidSwitch");
+  const ttl = document.getElementById("hActPaidStatus");
+  const hint = document.getElementById("hActPaidHint");
+  const wrap = document.getElementById("hActDebtWrap");
+  const btn = document.getElementById("hActConfirmBtn");
+  if (sw) sw.className = "hdet-ios-sw" + (st.isPaid ? " on" : "");
+  if (st.isPaid) {
+    if (ttl) { ttl.textContent = "✓ مدفوع (واصل)"; ttl.style.color = "var(--m-green,#34D399)"; }
+    if (hint) hint.textContent = "لن يُضاف مبلغ إلى بطاقة الديون";
+    if (wrap) wrap.style.display = "none";
+    if (btn) { btn.textContent = "✓ تأكيد التفعيل"; btn.className = "btn m3-pill-btn green"; }
+  } else {
+    if (ttl) { ttl.textContent = "⚠ غير مدفوع (دين)"; ttl.style.color = "#F87171"; }
+    if (wrap) wrap.style.display = "block";
+    if (btn) btn.className = "btn m3-pill-btn amber";
+    if (window.HaronSmartAmount) window.HaronSmartAmount.sync("hActDebtAmt");
+    window.__haronSyncActDebtUi();
+  }
+};
+
+window.__haronSubmitActConfirm = async function() {
+  const st = window._haronActModalState;
+  if (!st || !st.uid) return;
+  let chosenDebt = 0;
+  if (!st.isPaid) {
+    const raw = document.getElementById("hActDebtAmt")?.value || "";
+    chosenDebt = window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(raw) : (Math.abs(parseFloat(raw) || 0) * 1000);
+    if (!chosenDebt || chosenDebt <= 0) {
+      detailToast("يرجى اختيار أو إدخال مبلغ الدين بالآلاف", false);
+      return;
+    }
+  }
+  const btn = document.getElementById("hActConfirmBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "جاري التفعيل..."; }
+
+  const r = await sasReq("POST", "user/activate", {
+    method: "credit",
+    pin: "",
+    user_id: String(st.uid),
+    money_collected: st.isPaid ? 1 : 0,
+    comments: null,
+    user_price: Number(st.apiPrice || 0),
+    issue_invoice: 0,
+    transaction_id: uuid(),
+    activation_units: 1
+  });
+
+  if (btn) btn.disabled = false;
+  if (r.ok && r.json && Number(r.json.status) === 200) {
+    const modal = document.getElementById("haronActConfirmModal");
+    if (modal) modal.style.display = "none";
+    detailToast("✓ تم تفعيل اشتراك المشترك بنجاح");
+
+    const _sObj = (window.allSubs || []).find(x => Number(x.id) === Number(st.uid)) || {};
+    if (!st.isPaid && chosenDebt > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
+      try { await window.HaronDebtEngine.adjustUserDebt(st.uid, chosenDebt, `تفعيل اشتراك غير مدفوع (${st.profileName})`); } catch (_) {}
+    }
+    const _effDebt = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? window.HaronDebtEngine.resolveEffectiveDebt(st.uid, Number(_sObj.loan || 0))
+      : (Number(_sObj.loan || 0) + (!st.isPaid ? chosenDebt : 0));
+    const _ph = (typeof getEffectiveWebPhone === "function") ? getEffectiveWebPhone(_sObj) : (_sObj.phone || "");
+    const _comp = _sObj.sourceCompanyName || (typeof window.__haronResolveCompanyName === "function" ? window.__haronResolveCompanyName(localStorage.getItem("sas4_login_url") || "", "sas4") : "SAS4");
+    const _exp = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const _recAmt = st.isPaid ? st.realIqd : chosenDebt;
+
+    if (typeof window.openWebActivationExportModal === "function") {
+      window.openWebActivationExportModal({
+        subscriberName: _sObj.fullName || _sObj.username || String(st.uid),
+        username: _sObj.username || String(st.uid),
+        phone: _ph,
+        portalName: _comp,
+        planName: st.profileName || _sObj.profile || "—",
+        amount: _recAmt,
+        isPaid: st.isPaid,
+        addedDebt: !st.isPaid ? chosenDebt : 0,
+        totalDebt: _effDebt,
+        expiryDate: _exp
+      });
+    }
+    if (typeof refreshAll === "function") refreshAll();
+    if (activeDetailUid === st.uid) setTimeout(() => openDetails(st.uid), 650);
+  } else {
+    if (btn) btn.textContent = "✓ تأكيد التفعيل";
+    detailToast("✗ " + ((typeof trMsg === "function" ? trMsg(r.json && r.json.message) : (r.json && r.json.message)) || "فشل التفعيل"), false);
+  }
+};
+
+// توحيد زر «تجديد» في قائمة المشتركين ليفتح نفس نافذة التطبيق الحديثة بدل renewModal القديمة
+window.openRenew = function(uid) {
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode() && typeof elOpenRefill === "function") {
+    const s = (window.allSubs || []).find(x => Number(x.id) === Number(uid));
+    if (s) return elOpenRefill(s.username);
+  }
+  return window.openWebActivationConfirmModal(uid);
+};
+
+/* === نافذة تغيير الباقة النظيفة (مطابقة للتطبيق) === */
+window.openWebChangeProfileModal = async function(uid) {
+  const s = (window.allSubs || []).find(x => Number(x.id) === Number(uid));
+  if (!s) return;
+  if (!Array.isArray(window.profilesCache) || !window.profilesCache.length) {
+    const rp = await sasReq("GET", "list/profile/0");
+    if (rp.ok && rp.json && Array.isArray(rp.json.data)) window.profilesCache = rp.json.data;
+  }
+  const list = Array.isArray(window.profilesCache) ? window.profilesCache : [];
+  if (!list.length) { detailToast("تعذر تحميل قائمة الباقات", false); return; }
+  const curPid = Number(detailCache[uid]?.ac?.profile_id || 0);
+
+  let m = document.getElementById("haronChangeProfModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "haronChangeProfModal";
+    m.className = "modal-bg";
+    m.style.zIndex = "10085";
+    m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+    document.body.appendChild(m);
+  }
+  m.style.display = "flex";
+  m.innerHTML = `
+    <div class="card m3-sheet-box" style="width:min(94vw,420px);max-height:82vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b style="font-size:16px;color:var(--m-text)">تغيير الباقة فوراً</b>
+        <button type="button" class="m3-circle-x" onclick="document.getElementById('haronChangeProfModal').style.display='none'">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--m-muted);margin-bottom:10px">${escDet(s.fullName || s.username)} · الباقة الحالية: <b dir="ltr">${escDet(s.profile || "—")}</b></div>
+      <div>
+        ${list.map(p => {
+          const isCur = Number(p.id) === curPid || String(p.name || "").toLowerCase() === String(s.profile || "").toLowerCase();
+          return `<button type="button" class="hdet-prof-item ${isCur ? "cur" : ""}" onclick="window.__haronApplyProfilePick(${uid}, ${Number(p.id)}, '${escDet(p.name)}')">
+            <span dir="ltr">${escDet(p.name)}</span>
+            <span>${isCur ? "✓ الحالية" : "تغيير ‹"}</span>
+          </button>`;
+        }).join("")}
+      </div>
+    </div>`;
+};
+
+window.__haronApplyProfilePick = async function(uid, pid, pname) {
+  if (!confirm(`تأكيد تغيير الباقة فوراً إلى (${pname})؟`)) return;
+  const m = document.getElementById("haronChangeProfModal");
+  if (m) m.style.display = "none";
+  detailToast("جاري تغيير الباقة فوراً...");
+  const r = await sasReq("POST", "user/changeProfile", { user_id: String(uid), profile_id: Number(pid), change_type: "immediate" });
+  if (r.ok && r.json && Number(r.json.status) === 200) {
+    detailToast("✓ تم تغيير الباقة بنجاح");
+    if (typeof refreshAll === "function") refreshAll();
+    if (activeDetailUid === uid) setTimeout(() => openDetails(uid), 600);
+  } else {
+    detailToast("✗ " + ((typeof trMsg === "function" ? trMsg(r.json && r.json.message) : (r.json && r.json.message)) || "فشل تغيير الباقة"), false);
+  }
+};
+
 /* === محرّك السرعة الحية المباشر لصفحة المشترك وقسم الجهاز === */
 function pushSpeedSample(uid, dn, up) {
   if (!_detSpeedHistory[uid]) _detSpeedHistory[uid] = [];
@@ -342,7 +749,6 @@ function drawLiveSpeedSparkline(uid) {
   ctx.clearRect(0, 0, w, h);
 
   const hist = _detSpeedHistory[uid] || [];
-  // خطوط شبكية خفيفة
   ctx.strokeStyle = "rgba(148,163,184,0.14)";
   ctx.lineWidth = 1;
   for (let i = 1; i <= 3; i++) {
@@ -364,17 +770,11 @@ function drawLiveSpeedSparkline(uid) {
     hist.forEach((pt, idx) => {
       const x = idx * step;
       const y = h - 6 - ((pt[key] / maxV) * (h - 14));
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = strokeCol;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fillStyle = fillCol;
-    ctx.fill();
+    ctx.strokeStyle = strokeCol; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    ctx.fillStyle = fillCol; ctx.fill();
   };
   drawCurve("dn", "#34D399", "rgba(52,211,153,0.14)");
   drawCurve("up", "#38BDF8", "rgba(56,189,248,0.10)");
@@ -428,7 +828,6 @@ async function pollActiveSubscriberLive(uid) {
     let gotLive = false;
     const nowSec = Date.now() / 1000;
 
-    // 1) إذا كان الجسر المحلي لجهاز CPE مفعّلاً وفي تبويب الجهاز -> سحب سرعة لحظية حقيقية من الجهاز نفسه
     const ip = devCfg.autoIp ? (s.ip || "") : (devCfg.manualIp || "");
     if (activeDetailTab === "device" && ip && devCfg.proxyUrl) {
       try {
@@ -460,7 +859,6 @@ async function pollActiveSubscriberLive(uid) {
       } catch (_) {}
     }
 
-    // 2) تجربة بث SAS4/MikroTik الحي (user/liveTraffic/{uid}) وتخزين الدعم تلقائياً
     const baseKey = localStorage.getItem("sas4_api_base") || "default";
     if (!gotLive && s.isOnline && _sasLiveEpSupport[baseKey] !== false && !(typeof isFtthMode === "function" && isFtthMode()) && !(typeof isEarthlinkMode === "function" && isEarthlinkMode())) {
       try {
@@ -469,8 +867,7 @@ async function pollActiveSubscriberLive(uid) {
           const sp = extractSasLiveSpeed(rLt.json);
           if (sp) {
             _sasLiveEpSupport[baseKey] = true;
-            s.dn = sp.dn;
-            s.up = sp.up;
+            s.dn = sp.dn; s.up = sp.up;
             _detLiveSourceLabel = "بث حي MikroTik";
             gotLive = true;
           } else if (Number(rLt.json.status || rLt.status) === 404 || Number(rLt.json.status || rLt.status) === 405) {
@@ -482,7 +879,6 @@ async function pollActiveSubscriberLive(uid) {
       } catch (_) {}
     }
 
-    // 3) استعلام موجّه لجلسة المشترك النشطة (index/online) لحساب عدّادات 64-بت بدقة
     if (!gotLive && !(typeof isFtthMode === "function" && isFtthMode()) && !(typeof isEarthlinkMode === "function" && isEarthlinkMode())) {
       const ro = await sasReq("POST", "index/online", {
         page: 1, count: 20, sortBy: null, direction: "asc",
@@ -501,15 +897,11 @@ async function pollActiveSubscriberLive(uid) {
           if (hit.callingstationid) s.mac = hit.callingstationid;
           if (hit.nas_details && hit.nas_details.shortname) s.nas = hit.nas_details.shortname;
           if (Number(hit.acctsessiontime || 0) > 0) s.uptime = Number(hit.acctsessiontime);
-          s.inBytes = inB;
-          s.outBytes = outB;
-          s.dn = Number(rt.dn || 0);
-          s.up = Number(rt.up || 0);
+          s.inBytes = inB; s.outBytes = outB;
+          s.dn = Number(rt.dn || 0); s.up = Number(rt.up || 0);
           _detLiveSourceLabel = (s.dn > 0 || s.up > 0) ? "بث حي RADIUS" : "متصل · بانتظار نبضة السيرفر";
         } else {
-          s.isOnline = false;
-          s.dn = 0;
-          s.up = 0;
+          s.isOnline = false; s.dn = 0; s.up = 0;
           _detLiveSourceLabel = "غير متصل";
         }
       }
@@ -585,7 +977,7 @@ window.onDetPassFocus = function() {
 
 window.saveDetailInlineField = async function(uid, field) {
   const cfgMap = {
-    fullName: { inp: "detInlineNameInp", btn: "detSaveNameBtn", okMsg: "✓ تم حفظ اسم المشترك بنجاح" },
+    fullName: { inp: "detInlineNameInp", btn: "detSaveNameBtn", okMsg: "✓ تم حفظ الاسم بنجاح" },
     address: { inp: "detInlineAddrInp", btn: "detSaveAddrBtn", okMsg: "✓ تم حفظ العنوان بنجاح" },
     password: { inp: "detInlinePassInp", btn: "detSavePassBtn", okMsg: "✓ تم حفظ كلمة السر بنجاح" }
   };
@@ -596,7 +988,7 @@ window.saveDetailInlineField = async function(uid, field) {
   if (!inp) return;
   const val = inp.value.trim();
   if (field === "fullName" && !val) { detailToast("الاسم لا يمكن أن يكون فارغاً", false); return; }
-  if (field === "password" && !val) { detailToast("كلمة السر لا يمكن أن تكون فارغة", false); return; }
+  if (field === "password" && !val) { detailToast("أدخل كلمة السر الجديدة", false); return; }
 
   if (btn) { btn.disabled = true; btn.textContent = "..."; }
   try {
@@ -621,10 +1013,7 @@ window.saveDetailInlineField = async function(uid, field) {
 
     const rPut = await sasReq("PUT", "user/" + uid, payload);
     const ok = rPut && rPut.ok && (!rPut.json || Number(rPut.json.status || 200) <= 201);
-    if (!ok) {
-      const errMsg = (rPut && rPut.json && (rPut.json.message || rPut.json.error)) || "فشل الحفظ على السيرفر";
-      throw new Error(errMsg);
-    }
+    if (!ok) throw new Error((rPut && rPut.json && (rPut.json.message || rPut.json.error)) || "فشل الحفظ على السيرفر");
 
     inp.setAttribute("data-orig", val);
     if (btn) { btn.disabled = false; btn.textContent = "حفظ"; btn.style.display = "none"; }
@@ -655,6 +1044,7 @@ window.saveDetailInlineField = async function(uid, field) {
 window.openDetails = async function(uid) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode() && typeof elOpenDetails === "function") return elOpenDetails(uid);
   if (typeof isFtthMode === "function" && isFtthMode() && typeof ftthOpenDetails === "function") return ftthOpenDetails(uid);
+  ensureDetailParityStyles();
   if (!(history.state && history.state.subDetail)) {
     history.pushState({ subDetail: uid }, "");
   }
@@ -704,10 +1094,10 @@ window.openDetails = async function(uid) {
   if (rp.ok && rp.json && Array.isArray(rp.json.data)) profilesCache = rp.json.data;
   const ov = (ro.ok && ro.json && ro.json.data) ? ro.json.data : {};
   const ac = (ra.ok && ra.json && ra.json.data) ? ra.json.data : {};
-  let extId = 24, extName = "TEST";
+  let extId = 24, extName = "Test";
   if (rl.ok && rl.json && Array.isArray(rl.json.data) && rl.json.data.length) {
     extId = Number(rl.json.data[0].id || 24);
-    extName = String(rl.json.data[0].name || "TEST").toUpperCase();
+    extName = String(rl.json.data[0].name || "Test");
   }
   detailCache[uid] = { ov, ac, extId, extName };
   if (activeDetailUid === uid) renderDetailBody();
@@ -726,11 +1116,10 @@ function renderDetailBody() {
     return;
   }
 
-  const cached = detailCache[uid] || { ov: {}, ac: {}, extId: 24, extName: "TEST" };
+  const cached = detailCache[uid] || { ov: {}, ac: {}, extId: 24, extName: "Test" };
   const ov = cached.ov || {};
   const ac = cached.ac || {};
   const pInfo = parseSasPriceInfo(ac);
-  const price = pInfo.apiPrice;
   const priceTxt = pInfo.displayTxt;
   const tone = !s.isActive ? "red" : (Number(s.days) <= 5 ? "amber" : (s.isOnline ? "green" : "red"));
   const stTxt = s.isOnline ? "● متصل الآن" : (s.isActive ? "● غير متصل" : "● منتهي");
@@ -745,17 +1134,14 @@ function renderDetailBody() {
 
   const effPh = getEffectiveWebPhone(s);
   const hasPh = effPh.replace(/\D/g, "").length >= 7;
-  const curProfId = Number(ac.profile_id || 0);
-  const profOpts = profilesCache.length
-    ? profilesCache.map(p => `<option value="${p.id}" ${Number(p.id) === curProfId ? "selected" : ""}>${escDet(p.name)}</option>`).join("")
-    : `<option value="">${escDet(s.profile || "—")}</option>`;
-
   const cleanName = (s.fullName && s.fullName !== "—") ? s.fullName : (s.username || "");
   const cleanAddr = (ov.address && ov.address !== "—" && ov.address !== "null") ? ov.address : (s.address || "");
   const cleanPass = (ov.password && ov.password !== "—" && ov.password !== "null") ? String(ov.password) : "";
+  const linkedSec = getSubscriberSector(s.username);
+  const actBtnTxt = priceTxt !== "—" ? `تفعيل المشترك · ${priceTxt}` : "تفعيل / تجديد المشترك";
 
   box.innerHTML = `
-    <!-- 1. بطاقة البطل التفاعلية وشريط الهاتف الموحّد -->
+    <!-- 1. بطاقة البطل الكاملة (مطابقة 1:1 للتطبيق) -->
     <div class="card m3-det-hero">
       <div class="m3-det-hero-top">
         <div style="display:flex;align-items:center;gap:11px;min-width:0">
@@ -764,7 +1150,7 @@ function renderDetailBody() {
             <span class="m3-sub-dot ${tone}"></span>
           </div>
           <div style="min-width:0">
-            <div id="detHeroName" onclick="focusInlineNameEdit()" title="اضغط لتعديل الاسم" style="font-size:17px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">${escDet(cleanName)} <span style="font-size:11px;color:var(--m-muted);font-weight:600">✎</span></div>
+            <div id="detHeroName" onclick="focusInlineNameEdit()" title="اضغط لتعديل الاسم" style="font-size:17px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">${escDet(cleanName)}</div>
             <div style="font-size:12px;color:var(--m-muted);margin-top:2px;cursor:pointer" dir="ltr" onclick="copyField('${escDet(s.username)}', this)">${escDet(s.username)}</div>
           </div>
         </div>
@@ -785,30 +1171,45 @@ function renderDetailBody() {
         <div class="m3-days-track" style="height:6px;margin:8px 0 0"><div class="m3-days-fill ${tone}" style="width:${daysPct}%"></div></div>
       </div>
 
-      <!-- شريط التواصل والهاتف الذكي -->
+      <!-- شريط التواصل والهاتف -->
       <div class="m3-det-comm">
         <div style="min-width:0;flex:1">
           <div style="font-size:10px;color:var(--m-muted);font-weight:700">هاتف المشترك</div>
-          <div style="font-size:13.5px;font-weight:800;color:${hasPh ? "var(--m-text)" : "var(--m-muted)"}" dir="ltr">${hasPh ? escDet(effPh) : "لا يوجد رقم مسجّل"}</div>
+          <div style="font-size:13.5px;font-weight:800;color:${hasPh ? "var(--m-text)" : "var(--m-muted)"}" dir="ltr">${hasPh ? escDet(effPh) : "لا يوجد رقم هاتف مسجّل"}</div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0">
           ${hasPh ? `<button type="button" class="m3-tonal-pill wa" onclick="openWebWhatsAppMenu(${uid})">واتساب</button>
           <a class="m3-tonal-pill call" href="tel:${escDet(effPh)}">اتصال</a>
           <button type="button" class="m3-tonal-pill neutral" onclick="openWebPhoneModal(${uid})">تعديل</button>`
-          : `<button type="button" class="m3-tonal-pill primary" onclick="openWebPhoneModal(${uid})">+ إضافة هاتف</button>`}
+          : `<button type="button" class="m3-tonal-pill primary" onclick="openWebPhoneModal(${uid})">+ إضافة رقم هاتف</button>`}
         </div>
       </div>
+
+      <!-- زر التفعيل الأساسي وصف تغيير الباقة والتمديد (داخل بطاقة البطل تماماً مثل التطبيق) -->
+      <button id="detActBtn" type="button" class="hdet-cta-main" onclick="openWebActivationConfirmModal(${uid})">${escDet(actBtnTxt)}</button>
+      <div class="hdet-sub-row">
+        <button id="detProfBtn" type="button" class="hdet-sub-btn blue" onclick="openWebChangeProfileModal(${uid})">تغيير الباقة</button>
+        <button id="detExtBtn" type="button" class="hdet-sub-btn amber" onclick="detailDoExtend(${uid}, ${cached.extId})">تمديد مؤقت (${escDet(cached.extName)})</button>
+      </div>
+      <div id="detActMsg" class="status" style="display:none;margin-top:8px"></div>
     </div>
 
-    <!-- 2. شبكة Bento 2×2 تونالية تفاعلية (مثل الأندرويد) -->
+    <!-- 2. شبكة Bento 2×2 تونالية تفاعلية -->
     <div class="m3-det-kpi-grid">
-      <div class="m3-det-kpi blue"><span>الاستهلاك اليومي</span><b id="detLiveTraffic" dir="ltr">${fmtBytes(s.traffic)}</b></div>
-      <div class="m3-det-kpi plum" style="cursor:pointer" onclick="const el=document.getElementById('detProfSel');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}">
+      <div class="m3-det-kpi blue">
+        <span>الاستهلاك اليومي</span>
+        <b id="detLiveTraffic" dir="ltr">${fmtBytes(s.traffic)}</b>
+        <small style="font-size:10.5px;opacity:.7;margin-top:2px;display:block">اليوم</small>
+      </div>
+      <div class="m3-det-kpi plum" style="cursor:pointer" onclick="openWebChangeProfileModal(${uid})">
         <span>الباقة الحالية</span>
         <b dir="ltr">${escDet(s.profile || "—")}</b>
         <small style="font-size:10.5px;opacity:.75;margin-top:2px;display:block">اضغط للتغيير ‹</small>
       </div>
-      <div class="m3-det-kpi slate"><span>سعر التجديد · 30 يوم</span><b dir="ltr">${escDet(priceTxt)}</b></div>
+      <div class="m3-det-kpi slate">
+        <span>سعر التجديد · 30 يوم</span>
+        <b dir="ltr">${escDet(priceTxt)}</b>
+      </div>
       <div class="m3-det-kpi ${debtVal > 0 ? "amber" : "teal"}" style="cursor:pointer" onclick="window.__haronDebtModal && window.__haronDebtModal(${uid})">
         <span>الدين المسجل</span>
         <b dir="ltr">${debtVal.toLocaleString("en-US")} IQD</b>
@@ -816,32 +1217,38 @@ function renderDetailBody() {
       </div>
     </div>
 
-    <!-- 3. الشبكة والجلسة الحية -->
+    <!-- 3. الشبكة والجلسة الحية (مطابقة 1:1 للتطبيق) -->
     <div class="card m3-det-card">
-      <div class="m3-det-sec-title">الشبكة والجلسة الحية</div>
+      <div class="hdet-sec-head">
+        <div class="m3-det-sec-title">الشبكة والجلسة الحية</div>
+        <span class="mgr-pill ${stCls}" style="font-size:11px;padding:3px 10px">${s.isOnline ? "● متصل" : "● غير متصل"}</span>
+      </div>
       <div class="m3-det-ip-box" onclick="copyField('${escDet(s.ip || "")}', this)">
-        <span>عنوان الآيبي (اضغط للنسخ)</span>
+        <span>عنوان الآيبي (IP · اضغط للنسخ)</span>
         <b id="detLiveIpVal" dir="ltr">${escDet(s.ip || "—")}</b>
       </div>
       <div class="m3-det-speed-row">
         <div class="m3-det-spd dl"><span>⬇ التحميل الآن</span><b id="detLiveDn" dir="ltr">${fmtSpeedVal(s.dn)}</b></div>
         <div class="m3-det-spd ul"><span>⬆ الرفع الآن</span><b id="detLiveUp" dir="ltr">${fmtSpeedVal(s.up)}</b></div>
       </div>
-      <div class="kv-row"><span>مدة الجلسة</span><b id="detLiveUptime" dir="ltr">${fmtSessionHMS(s.uptime)}</b></div>
+      <div class="hdet-mini-grid2">
+        <div class="hdet-mini-tile"><span>مدة الجلسة</span><b id="detLiveUptime" dir="ltr">${fmtSessionHMS(s.uptime)}</b></div>
+        <div class="hdet-mini-tile"><span>الخدمة</span><b dir="ltr">PPPoE</b></div>
+      </div>
       <div class="kv-row"><span>سيرفر NAS</span><b dir="ltr">${escDet(s.nas || "—")}</b></div>
       <div class="kv-row" style="border:none;padding-bottom:0"><span>Caller-ID / MAC</span><b id="detLiveMacVal" dir="ltr" style="cursor:pointer" onclick="copyField('${escDet(s.mac || "")}', this)">${escDet(s.mac || "—")}</b></div>
       ${s.isOnline && s.rad ? `<button type="button" class="m3-det-danger-btn" onclick="detailDoDisconnect(${uid}, ${s.rad})">فصل اتصال المشترك (DISCONNECT)</button>` : ""}
     </div>
 
-    <!-- 4. بيانات الحساب مع التعديل المباشر بالضغط (الاسم + العنوان + الباسورد مثل الأندرويد تماماً) -->
+    <!-- 4. بيانات الحساب والتعديل المباشر + السكتر/AP المتصل (مطابقة 1:1 للتطبيق) -->
     <div class="card m3-det-card">
-      <div class="m3-det-sec-title">بيانات الحساب <small style="font-size:10.5px;font-weight:600;color:var(--m-muted);margin-right:4px">(اضغط على الاسم أو كلمة السر للتعديل)</small></div>
+      <div class="m3-det-sec-title">بيانات الحساب</div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-        <div style="background:var(--m-surface,rgba(15,23,42,.55));border:1px solid var(--m-border);border-radius:15px;padding:10px 11px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;min-height:24px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px">
+        <div class="hdet-inline-tile" onclick="document.getElementById('detInlineNameInp')?.focus()">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;min-height:22px">
             <span style="font-size:11px;font-weight:700;color:var(--m-muted)">اسم المشترك</span>
-            <button id="detSaveNameBtn" type="button" onclick="saveDetailInlineField(${uid}, 'fullName')" style="display:none;align-items:center;border:none;background:var(--m-green,#10B981);color:#042F2E;border-radius:999px;padding:3px 10px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer">حفظ</button>
+            <button id="detSaveNameBtn" type="button" class="hdet-save-pill" onclick="event.stopPropagation();saveDetailInlineField(${uid}, 'fullName')">حفظ</button>
           </div>
           <input id="detInlineNameInp" type="text" value="${escDet(cleanName)}" data-orig="${escDet(cleanName)}" placeholder="اكتب الاسم..."
             onfocus="onDetInlineFieldInput('fullName')" oninput="onDetInlineFieldInput('fullName')"
@@ -849,10 +1256,10 @@ function renderDetailBody() {
             style="width:100%;border:none;outline:none;background:transparent;color:var(--m-text);font-size:14.5px;font-weight:800;padding:2px 0;margin:0;box-shadow:none">
         </div>
 
-        <div style="background:var(--m-surface,rgba(15,23,42,.55));border:1px solid var(--m-border);border-radius:15px;padding:10px 11px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;min-height:24px">
+        <div class="hdet-inline-tile" onclick="document.getElementById('detInlineAddrInp')?.focus()">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;min-height:22px">
             <span style="font-size:11px;font-weight:700;color:var(--m-muted)">العنوان</span>
-            <button id="detSaveAddrBtn" type="button" onclick="saveDetailInlineField(${uid}, 'address')" style="display:none;align-items:center;border:none;background:var(--m-green,#10B981);color:#042F2E;border-radius:999px;padding:3px 10px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer">حفظ</button>
+            <button id="detSaveAddrBtn" type="button" class="hdet-save-pill" onclick="event.stopPropagation();saveDetailInlineField(${uid}, 'address')">حفظ</button>
           </div>
           <input id="detInlineAddrInp" type="text" value="${escDet(cleanAddr)}" data-orig="${escDet(cleanAddr)}" placeholder="اكتب العنوان..."
             onfocus="onDetInlineFieldInput('address')" oninput="onDetInlineFieldInput('address')"
@@ -861,94 +1268,35 @@ function renderDetailBody() {
         </div>
       </div>
 
-      <!-- صندوق كلمة السر مع إظهار + نسخ + تعديل مباشر مع زر حفظ -->
-      <div style="display:flex;align-items:center;gap:6px;background:var(--m-surface,rgba(15,23,42,.55));border:1px solid var(--m-border);border-radius:15px;padding:9px 12px;margin-bottom:10px">
+      <!-- صندوق كلمة السر -->
+      <div class="hdet-inline-tile" style="display:flex;align-items:center;gap:6px;margin-bottom:9px" onclick="document.getElementById('detInlinePassInp')?.focus()">
         <div style="flex:1;min-width:0">
           <div style="font-size:11px;font-weight:700;color:var(--m-muted);margin-bottom:2px">كلمة السر</div>
-          <input id="detInlinePassInp" type="password" dir="ltr" value="${escDet(cleanPass)}" data-orig="${escDet(cleanPass)}" data-pass="${escDet(cleanPass)}" placeholder="اضغط لتعديل كلمة السر..."
+          <input id="detInlinePassInp" type="password" dir="ltr" value="${escDet(cleanPass)}" data-orig="${escDet(cleanPass)}" data-pass="${escDet(cleanPass)}" placeholder="••••••"
             onfocus="onDetPassFocus()" oninput="onDetInlineFieldInput('password')"
             onkeydown="if(event.key==='Enter'){event.preventDefault();saveDetailInlineField(${uid},'password');}"
-            style="width:100%;border:none;outline:none;background:transparent;color:var(--m-text);font-size:14.5px;font-weight:800;text-align:left;padding:2px 0;margin:0;box-shadow:none">
+            style="width:100%;border:none;outline:none;background:transparent;color:var(--m-text);font-size:15px;font-weight:800;text-align:right;padding:2px 0;margin:0;box-shadow:none">
         </div>
-        <button id="detSavePassBtn" type="button" onclick="saveDetailInlineField(${uid}, 'password')" style="display:none;align-items:center;border:none;background:var(--m-green,#10B981);color:#042F2E;border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0">حفظ</button>
-        <button id="detPassToggleBtn" type="button" class="m3-tonal-pill call" style="flex-shrink:0" onclick="toggleDetPass(this)">إظهار</button>
-        <button type="button" class="m3-tonal-pill neutral" style="flex-shrink:0" onclick="copyField(document.getElementById('detInlinePassInp')?.value || '', this)">نسخ</button>
+        <button id="detSavePassBtn" type="button" class="hdet-save-pill" style="padding:6px 12px" onclick="event.stopPropagation();saveDetailInlineField(${uid}, 'password')">حفظ</button>
+        <button type="button" class="m3-tonal-pill neutral" style="flex-shrink:0" onclick="event.stopPropagation();copyField(document.getElementById('detInlinePassInp')?.value || '', this)">نسخ</button>
+        <button id="detPassToggleBtn" type="button" class="m3-tonal-pill call" style="flex-shrink:0" onclick="event.stopPropagation();toggleDetPass(this)">إظهار</button>
       </div>
 
-      <div class="kv-row"><span>اسم المستخدم</span><b dir="ltr" style="cursor:pointer" onclick="copyField('${escDet(s.username)}', this)">${escDet(s.username)}</b></div>
+      <!-- صندوق السكتر / AP المتصل (مطابق للأندرويد) -->
+      <div class="hdet-inline-tile" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer" onclick="openWebSectorPickerModal(${uid})">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:var(--m-muted);margin-bottom:2px">السكتر / AP المتصل</div>
+          <div style="font-size:14px;font-weight:800;color:${linkedSec ? "var(--m-text)" : "var(--m-muted)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${linkedSec ? escDet(linkedSec) : "غير محدد · اضغط لاختيار السكتر"}</div>
+        </div>
+        <span class="m3-tonal-pill ${linkedSec ? "call" : "primary"}" style="flex-shrink:0">${linkedSec ? "تغيير" : "اختيار"}</span>
+      </div>
+
       <div class="kv-row"><span>آخر ظهور</span><b dir="ltr">${escDet(ov.last_online || "—")}</b></div>
       <div class="kv-row"><span>تاريخ الإنشاء</span><b dir="ltr">${escDet(ov.created_at || "—")}</b></div>
       <div class="kv-row" style="border:none;padding-bottom:0"><span>أنشئ بواسطة</span><b dir="ltr">${escDet(ov.created_by || "—")}</b></div>
     </div>
-
-    <!-- 5. العمليات الفورية -->
-    <div class="card m3-det-card">
-      <div class="m3-det-sec-title">إدارة الاشتراك والعمليات الفورية</div>
-      <label class="m3-det-check-row">
-        <input id="detMoneyCollected" type="checkbox" checked onchange="window.__haronToggleDetActDebt(${price}, '${escDet(priceTxt)}')">
-        <span>تم استلام المبلغ (واصل) — ألغِ التحديد لتسجيله كدين</span>
-      </label>
-      <div id="detActDebtWrap" style="display:none;margin:8px 0 10px"></div>
-      <button id="detActBtn" type="button" class="btn m3-pill-btn green" onclick="detailDoActivate(${uid}, ${price}, '${escDet(priceTxt)}')">تفعيل الاشتراك بالرصيد (${escDet(priceTxt)})</button>
-      <button id="detExtBtn" type="button" class="btn m3-pill-btn amber" style="margin-top:8px" onclick="detailDoExtend(${uid}, ${cached.extId})">تمديد مؤقت بالنقاط (${escDet(cached.extName)})</button>
-      <label style="margin:12px 0 6px;display:block">تغيير الباقة فوراً</label>
-      <div style="display:flex;gap:8px;align-items:center">
-        <select id="detProfSel" dir="ltr" style="margin:0;flex:1;border-radius:16px">${profOpts}</select>
-        <button id="detProfBtn" type="button" class="m3-tonal-pill primary" style="padding:11px 16px" onclick="detailDoProfile(${uid})">تغيير</button>
-      </div>
-      <div id="detActMsg" class="status" style="display:none;margin-top:10px"></div>
-    </div>
-
-    <!-- 6. أدوات إدارة المشترك الكاملة (مطابقة للأندرويد) -->
-    <div id="haronNativeActionsCard" class="card m3-det-card">
-      <div class="m3-det-sec-title">🛠️ إدارة المشترك والأدوات</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-amber,#FBBF24);border-color:rgba(245,158,11,.42)" onclick="window.__haronDebtModal && window.__haronDebtModal(${uid})">🧾 إضافة / تسديد دين</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-green,#4ADE80);border-color:rgba(16,185,129,.42)" onclick="window.__haronDepositModal && window.__haronDepositModal(${uid})">💰 إيداع رصيد</button>
-        <button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronToggleEnable && window.__haronToggleEnable(${uid})">⚡ تفعيل / تعطيل</button>
-        <button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronResetMac && window.__haronResetMac(${uid})">🔄 تصفير MAC</button>
-      </div>
-      <button type="button" class="btn btn-sm btn-ghost hpro-det-receipt-btn" style="margin-top:8px;color:var(--m-green,#34D399);border-color:rgba(16,185,129,.45)" onclick="openSubscriberQuickReceipt(${uid})">📄 إصدار وصل (PDF / Excel / واتساب)</button>
-      <button type="button" class="btn btn-sm btn-ghost" style="margin-top:8px;color:#F87171;border-color:rgba(239,68,68,.42)" onclick="window.__haronDeleteUser && window.__haronDeleteUser(${uid})">🗑️ حذف المشترك نهائياً</button>
-    </div>
   `;
 }
-
-window.openSubscriberQuickReceipt = function(uid) {
-  const s = allSubs.find(x => Number(x.id) === Number(uid));
-  if (!s) return;
-  const cached = detailCache[uid] || { ac: {} };
-  const pInfo = parseSasPriceInfo(cached.ac || {});
-  const debtVal = Math.round(
-    (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
-      ? window.HaronDebtEngine.resolveEffectiveDebt(uid, Number(s.loan || 0))
-      : Number(s.loan || 0)
-  );
-  if (typeof window.openWebActivationExportModal === "function") {
-    window.openWebActivationExportModal({
-      subscriberName: s.fullName || s.username,
-      username: s.username,
-      phone: getEffectiveWebPhone(s),
-      portalName: s.sourceCompanyName || (typeof window.__haronResolveCompanyName === "function" ? window.__haronResolveCompanyName(localStorage.getItem("sas4_login_url") || "", "sas4") : "SAS4"),
-      planName: s.profile || "—",
-      amount: pInfo.realIqd || (debtVal > 0 ? debtVal : 35000),
-      isPaid: debtVal <= 0,
-      addedDebt: 0,
-      totalDebt: debtVal,
-      expiryDate: String(s.expiration || "—").slice(0, 10)
-    });
-  } else if (window.HaronProSuite && typeof window.HaronProSuite.openReceiptModal === "function") {
-    window.HaronProSuite.openReceiptModal({
-      username: s.username,
-      fullName: s.fullName,
-      phone: getEffectiveWebPhone(s),
-      profile: s.profile,
-      expiration: s.expiration,
-      amount: debtVal > 0 ? debtVal : (pInfo.realIqd || 35000),
-      payType: debtVal > 0 ? "دين" : "كاش"
-    });
-  }
-};
 
 function toggleDetPass(btn) {
   const el = document.getElementById("detInlinePassInp");
@@ -966,77 +1314,6 @@ function setDetActionMsg(txt, ok) {
   el.textContent = txt;
 }
 
-window.__haronToggleDetActDebt = function(pr, priceTxt) {
-  const paidEl = document.getElementById("detMoneyCollected");
-  const wrap = document.getElementById("detActDebtWrap");
-  if (!wrap) return;
-  const isPaid = paidEl ? !!paidEl.checked : true;
-  if (isPaid) {
-    wrap.style.display = "none";
-    return;
-  }
-  wrap.style.display = "block";
-  if (!document.getElementById("detActDebtAmt")) {
-    const defIqd = window.HaronSmartAmount ? window.HaronSmartAmount.resolveDefaultDebtIqd(pr, priceTxt) : (Number(pr) >= 1000 ? Number(pr) : 35000);
-    wrap.innerHTML = window.HaronSmartAmount
-      ? window.HaronSmartAmount.renderHtml("detActDebtAmt", ["25", "35", "45", "50", "60", "75"], defIqd, "اختر مبلغ الدين السريع (بالآلاف) أو اكتبه يدوياً:")
-      : `<input id="detActDebtAmt" type="text" inputmode="decimal" dir="ltr" value="${Math.round(defIqd / 1000)}" placeholder="35">`;
-    if (window.HaronSmartAmount) window.HaronSmartAmount.sync("detActDebtAmt");
-  }
-};
-
-async function detailDoActivate(uid, pr, priceTxt) {
-  const paidEl = document.getElementById("detMoneyCollected");
-  const isPaid = paidEl ? !!paidEl.checked : true;
-  let chosenDebt = 0;
-  if (!isPaid) {
-    const rawDebt = document.getElementById("detActDebtAmt")?.value || "";
-    chosenDebt = window.HaronSmartAmount
-      ? window.HaronSmartAmount.parseIqd(rawDebt)
-      : (Math.abs(parseFloat(rawDebt) || 0) * (Math.abs(parseFloat(rawDebt) || 0) < 1000 ? 1000 : 1));
-    if (!chosenDebt || chosenDebt <= 0) {
-      setDetActionMsg("يرجى اختيار أو إدخال مبلغ الدين بالآلاف أولاً", false);
-      return;
-    }
-  }
-  const confirmLbl = isPaid ? "واصل · مدفوع" : `دين · +${chosenDebt.toLocaleString("en-US")} IQD`;
-  if (!confirm(`تأكيد تفعيل اشتراك المشترك بالرصيد (${confirmLbl})؟`)) return;
-  const b = document.getElementById("detActBtn"); if (b) b.disabled = true;
-  setDetActionMsg("جاري تفعيل الاشتراك...", true);
-  const r = await sasReq("POST", "user/activate", { method: "credit", pin: "", user_id: String(uid), money_collected: isPaid ? 1 : 0, comments: null, user_price: Number(pr || 0), issue_invoice: 0, transaction_id: uuid(), activation_units: 1 });
-  if (b) b.disabled = false;
-  if (r.ok && r.json && Number(r.json.status) === 200) {
-    setDetActionMsg("تم تفعيل اشتراك المشترك بنجاح ✓", true);
-    const _sObj = (window.allSubs || []).find(x => Number(x.id) === Number(uid)) || {};
-    if (!isPaid && chosenDebt > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
-      try { await window.HaronDebtEngine.adjustUserDebt(uid, chosenDebt, `تفعيل اشتراك غير مدفوع (${_sObj.profile || ""})`); } catch (_) {}
-    }
-    const _effDebt = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
-      ? window.HaronDebtEngine.resolveEffectiveDebt(uid, Number(_sObj.loan || 0))
-      : (Number(_sObj.loan || 0) + (!isPaid ? chosenDebt : 0));
-    const _ph = (typeof getEffectiveWebPhone === "function") ? getEffectiveWebPhone(_sObj) : (_sObj.phone || "");
-    const _comp = _sObj.sourceCompanyName || (typeof window.__haronResolveCompanyName === "function" ? window.__haronResolveCompanyName(localStorage.getItem("sas4_login_url") || "", "sas4") : "SAS4");
-    const _exp = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-    const _recAmt = isPaid ? (window.HaronSmartAmount ? window.HaronSmartAmount.resolveDefaultDebtIqd(pr, priceTxt) : Number(pr || 0)) : chosenDebt;
-    if (typeof window.openWebActivationExportModal === "function") {
-      window.openWebActivationExportModal({
-        subscriberName: _sObj.fullName || _sObj.username || String(uid),
-        username: _sObj.username || String(uid),
-        phone: _ph,
-        portalName: _comp,
-        planName: _sObj.profile || "—",
-        amount: _recAmt,
-        isPaid,
-        addedDebt: !isPaid ? chosenDebt : 0,
-        totalDebt: _effDebt,
-        expiryDate: _exp
-      });
-    }
-    refreshAll();
-    setTimeout(() => openDetails(uid), 700);
-  } else setDetActionMsg(trMsg(r.json && r.json.message), false);
-}
-
 async function detailDoExtend(uid, eid) {
   if (!confirm("تأكيد التمديد المؤقت بالنقاط؟")) return;
   const b = document.getElementById("detExtBtn"); if (b) b.disabled = true;
@@ -1045,23 +1322,12 @@ async function detailDoExtend(uid, eid) {
   if (b) b.disabled = false;
   if (r.ok && r.json && Number(r.json.status) === 200) {
     setDetActionMsg("تم تمديد الاشتراك بنجاح ✓", true);
-    refreshAll();
+    detailToast("✓ تم تمديد الاشتراك بنجاح");
+    if (typeof refreshAll === "function") refreshAll();
     setTimeout(() => openDetails(uid), 700);
-  } else setDetActionMsg(trMsg(r.json && r.json.message), false);
-}
-
-async function detailDoProfile(uid) {
-  const pid = Number(document.getElementById("detProfSel").value);
-  if (!pid) return;
-  const b = document.getElementById("detProfBtn"); if (b) b.disabled = true;
-  setDetActionMsg("جاري تغيير الباقة فوراً...", true);
-  const r = await sasReq("POST", "user/changeProfile", { user_id: String(uid), profile_id: pid, change_type: "immediate" });
-  if (b) b.disabled = false;
-  if (r.ok && r.json && Number(r.json.status) === 200) {
-    setDetActionMsg("تم تغيير الباقة فوراً بنجاح ✓", true);
-    refreshAll();
-    setTimeout(() => openDetails(uid), 700);
-  } else setDetActionMsg(trMsg(r.json && r.json.message), false);
+  } else {
+    setDetActionMsg((typeof trMsg === "function" ? trMsg(r.json && r.json.message) : (r.json && r.json.message)) || "فشل التمديد", false);
+  }
 }
 
 async function detailDoDisconnect(uid, rad) {
@@ -1069,7 +1335,8 @@ async function detailDoDisconnect(uid, rad) {
   setDetActionMsg("جاري فصل الاتصال...", true);
   await sasReq("GET", "user/disconnect/acctid/" + rad);
   setDetActionMsg("تم فصل اتصال المشترك", true);
-  loadSubs(true);
+  detailToast("✓ تم فصل اتصال المشترك");
+  if (typeof loadSubs === "function") loadSubs(true);
   setTimeout(() => openDetails(uid), 800);
 }
 
@@ -1093,7 +1360,6 @@ function renderDeviceTab(box, s) {
         </div>
       </div>
 
-      <!-- لوحة السرعة الحية المباشرة مع مخطط بياني لحظي -->
       <div style="background:var(--m-surface,rgba(15,23,42,.55));border:1px solid var(--m-border);border-radius:16px;padding:11px;margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <span style="font-size:11.5px;font-weight:800;color:var(--m-text)">السرعة الحية للمشترك</span>
@@ -1139,7 +1405,7 @@ function renderDeviceTab(box, s) {
 
       <details style="margin:6px 0 10px;background:var(--m-surface,rgba(15,23,42,.4));border:1px solid var(--m-border);border-radius:12px;padding:8px 10px">
         <summary style="font-size:11.5px;font-weight:700;color:var(--m-muted);cursor:pointer">⚡ جسر محلي لقراءة الإشارة من المتصفح (اختياري)</summary>
-        <div style="font-size:11px;color:var(--m-muted);margin:6px 0;line-height:1.6">إذا شغّلت وكيل شبكة محلي (Local CPE Proxy) على راوترك أو Termux داخل نفس الشبكة، أدخل عنوانه هنا لقراءة Signal / Noise / CCQ وسرعة الجهاز مباشرةً:</div>
+        <div style="font-size:11px;color:var(--m-muted);margin:6px 0;line-height:1.6">أدخل عنوان وكيل الشبكة المحلي (Local CPE Proxy) داخل نفس الشبكة لقراءة الإشارة والضوضاء وسرعة الجهاز مباشرةً:</div>
         <input id="devProxyUrlInp" type="url" dir="ltr" value="${escDet(devCfg.proxyUrl || "")}" placeholder="http://192.168.1.10:8787" style="margin:0;padding:8px 10px;border-radius:10px">
       </details>
 
@@ -1151,22 +1417,11 @@ function renderDeviceTab(box, s) {
 
 function setDevType(t) {
   devCfg.type = t;
-  if (!devCfg.user || devCfg.user === "ubnt" || devCfg.user === "admin") {
-    devCfg.user = (t === "mimosa") ? "admin" : "ubnt";
-  }
+  if (!devCfg.user || devCfg.user === "ubnt" || devCfg.user === "admin") devCfg.user = (t === "mimosa") ? "admin" : "ubnt";
   renderDetailBody();
 }
-
-function setDevProto(p) {
-  devCfg.proto = p;
-  renderDetailBody();
-}
-
-function toggleDevAutoIp() {
-  devCfg.autoIp = !devCfg.autoIp;
-  renderDetailBody();
-}
-
+function setDevProto(p) { devCfg.proto = p; renderDetailBody(); }
+function toggleDevAutoIp() { devCfg.autoIp = !devCfg.autoIp; renderDetailBody(); }
 function toggleDevPassInp(btn) {
   const inp = document.getElementById("devPassInp");
   if (!inp) return;
@@ -1174,7 +1429,6 @@ function toggleDevPassInp(btn) {
   inp.type = isPwd ? "text" : "password";
   btn.textContent = isPwd ? "إخفاء" : "إظهار";
 }
-
 function switchDevSubTab(tab) {
   activeDevSubTab = tab;
   document.querySelectorAll(".dev4-tab").forEach(b => b.classList.remove("on"));
@@ -1268,5 +1522,4 @@ async function connectSubscriberDevice(uid) {
   `;
 }
 
-// تصدير دوال التحقق والاختبار
 window.__haronDetHelpers = { parseSasPriceInfo, extractSasLiveSpeed, fmtSpeedVal };

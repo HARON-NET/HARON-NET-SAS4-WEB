@@ -1548,7 +1548,7 @@
     const sub = getSubs().find((s) => Number(s.id) === Number(uid));
     if (!sub) return;
     setTimeout(() => {
-      const targets = [document.getElementById("detTabBody"), document.getElementById("ftthModalBody")].filter(Boolean);
+      const targets = [document.getElementById("ftthModalBody")].filter(Boolean);
       targets.forEach((box) => {
         if (!box.innerHTML.trim() || box.querySelector(".hpro-det-receipt-btn")) return;
         const btn = document.createElement("button");

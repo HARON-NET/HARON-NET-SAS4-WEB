@@ -218,17 +218,7 @@
     btn.onclick = () => window.openCreateSasUserModal();
     setBtn.parentElement.insertBefore(btn, setBtn);
   }
-  function injectActionsBarIntoDetails(uid) {
-    if (isFtthActive() || isElActive() || !uid) return;
-    if (document.getElementById("haronNativeActionsCard")) return;
-    const body = document.getElementById("detTabBody") || document.getElementById("modalBody");
-    if (!body) return;
-    const old = document.getElementById("haronSasActionsBar"); if (old) old.remove();
-    const bar = document.createElement("div"); bar.id = "haronSasActionsBar";
-    bar.style.cssText = "margin-top:10px;padding:10px;background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;";
-    bar.innerHTML = `<div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:8px">🛠️ إدارة المشترك</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronToggleEnable(${uid})">⚡ تفعيل / تعطيل</button><button type="button" class="btn btn-sm btn-ghost" onclick="window.__haronResetMac(${uid})">🔄 تصفير MAC</button><button type="button" class="btn btn-sm btn-ghost" style="color:#4ADE80;border-color:#10B98155" onclick="window.__haronDepositModal(${uid})">💰 إيداع رصيد</button><button type="button" class="btn btn-sm btn-ghost" style="color:#FBBF24;border-color:#F59E0B55" onclick="window.__haronDebtModal(${uid})">🧾 الديون</button></div><button type="button" class="btn btn-sm btn-ghost" style="margin-top:6px;color:#F87171;border-color:#EF444455" onclick="window.__haronDeleteUser(${uid})">🗑️ حذف المشترك نهائياً</button>`;
-    body.appendChild(bar);
-  }
+  function injectActionsBarIntoDetails() { /* removed: 1:1 Android parity */ }
 
   window.addEventListener("DOMContentLoaded", () => {
     injectTopbarAddButton();
