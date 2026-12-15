@@ -131,10 +131,22 @@
   };
 
   window.__haronDebtModal = function (uid) {
-    ensureModal("haronDebtModal", "🧾 إدارة الديون (متزامنة سحابياً)", `<input id="db_amt" type="number" dir="ltr" placeholder="المبلغ (IQD)" style="width:100%;margin-bottom:8px"><input id="db_note" type="text" placeholder="ملاحظة" style="width:100%;margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn btn-amber" onclick="window.__haronApplyDebt(${uid},1)">➕ إضافة دين</button><button type="button" class="btn btn-green" onclick="window.__haronApplyDebt(${uid},-1)">✅ تسديد دين</button></div>`);
+    const sub = Array.isArray(window.allSubs) ? window.allSubs.find(x => Number(x.id) === Number(uid)) : null;
+    const curDebt = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? window.HaronDebtEngine.resolveEffectiveDebt(uid, Number(sub ? (sub.loan || 0) : 0))
+      : Number(sub ? (sub.loan || 0) : 0);
+    const widget = window.HaronSmartAmount
+      ? window.HaronSmartAmount.renderHtml("db_amt", ["5", "10", "15", "25", "35", "45"], 0, "اختر المبلغ بالآلاف أو اكتبه (تظهر الأصفار تلقائياً):")
+      : `<input id="db_amt" type="text" inputmode="decimal" dir="ltr" placeholder="35" style="width:100%;margin-bottom:8px">`;
+    const payAllBtn = curDebt > 0
+      ? `<button type="button" class="btn btn-sm btn-ghost" style="margin-bottom:8px;color:#4ADE80;border-color:#10B98155" onclick="window.HaronSmartAmount&&window.HaronSmartAmount.setIqd('db_amt',${Math.round(curDebt)})">✓ تعبئة كامل الدين (${Math.round(curDebt).toLocaleString("en-US")} IQD)</button>`
+      : "";
+    ensureModal("haronDebtModal", "🧾 إدارة الديون (متزامنة سحابياً)", `<div style="font-size:13px;font-weight:800;color:${curDebt > 0 ? "#FBBF24" : "#4ADE80"};margin-bottom:8px">الدين الحالي: ${Math.round(curDebt).toLocaleString("en-US")} IQD</div>${widget}${payAllBtn}<input id="db_note" type="text" placeholder="ملاحظة (اختياري)" style="width:100%;margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn btn-amber" onclick="window.__haronApplyDebt(${uid},1)">➕ إضافة دين</button><button type="button" class="btn btn-green" onclick="window.__haronApplyDebt(${uid},-1)">✅ تسديد دين</button></div>`);
+    if (window.HaronSmartAmount) window.HaronSmartAmount.sync("db_amt");
   };
   window.__haronApplyDebt = async function (uid, sign) {
-    const amt = Math.abs(parseFloat(document.getElementById("db_amt")?.value || "0"));
+    const rawVal = document.getElementById("db_amt")?.value || "0";
+    const amt = window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(rawVal) : Math.abs(parseFloat(rawVal) || 0);
     const note = (document.getElementById("db_note")?.value || "").trim();
     if (!amt || amt <= 0) { toast("أدخل مبلغاً صحيحاً"); return; }
     const u = (document.getElementById("username")?.value || localStorage.getItem("sas4_user") || "").trim().toLowerCase();

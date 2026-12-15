@@ -397,10 +397,11 @@ function renderDetailBody() {
     <div class="card m3-det-card">
       <div class="m3-det-sec-title">إدارة الاشتراك والعمليات الفورية</div>
       <label class="m3-det-check-row">
-        <input id="detMoneyCollected" type="checkbox" checked>
+        <input id="detMoneyCollected" type="checkbox" checked onchange="window.__haronToggleDetActDebt(${price}, '${String(priceTxt || "").replace(/'/g, "")}')">
         <span>تم استلام المبلغ (واصل) — ألغِ التحديد لتسجيله كدين</span>
       </label>
-      <button id="detActBtn" type="button" class="btn m3-pill-btn green" onclick="detailDoActivate(${uid}, ${price})">تفعيل الاشتراك بالرصيد (${priceTxt})</button>
+      <div id="detActDebtWrap" style="display:none;margin:8px 0 10px"></div>
+      <button id="detActBtn" type="button" class="btn m3-pill-btn green" onclick="detailDoActivate(${uid}, ${price}, '${String(priceTxt || "").replace(/'/g, "")}')">تفعيل الاشتراك بالرصيد (${priceTxt})</button>
       <button id="detExtBtn" type="button" class="btn m3-pill-btn amber" style="margin-top:8px" onclick="detailDoExtend(${uid}, ${cached.extId})">تمديد مؤقت بالنقاط (${cached.extName})</button>
       <label style="margin:12px 0 6px;display:block">تغيير الباقة فوراً</label>
       <div style="display:flex;gap:8px;align-items:center">
@@ -437,10 +438,41 @@ function setDetActionMsg(txt, ok) {
   el.textContent = txt;
 }
 
-async function detailDoActivate(uid, pr) {
+window.__haronToggleDetActDebt = function(pr, priceTxt) {
+  const paidEl = document.getElementById("detMoneyCollected");
+  const wrap = document.getElementById("detActDebtWrap");
+  if (!wrap) return;
+  const isPaid = paidEl ? !!paidEl.checked : true;
+  if (isPaid) {
+    wrap.style.display = "none";
+    return;
+  }
+  wrap.style.display = "block";
+  if (!document.getElementById("detActDebtAmt")) {
+    const defIqd = window.HaronSmartAmount ? window.HaronSmartAmount.resolveDefaultDebtIqd(pr, priceTxt) : (Number(pr) >= 1000 ? Number(pr) : 35000);
+    wrap.innerHTML = window.HaronSmartAmount
+      ? window.HaronSmartAmount.renderHtml("detActDebtAmt", ["25", "35", "45", "50", "60", "75"], defIqd, "اختر مبلغ الدين السريع (بالآلاف) أو اكتبه يدوياً:")
+      : `<input id="detActDebtAmt" type="text" inputmode="decimal" dir="ltr" value="${Math.round(defIqd / 1000)}" placeholder="35">`;
+    if (window.HaronSmartAmount) window.HaronSmartAmount.sync("detActDebtAmt");
+  }
+};
+
+async function detailDoActivate(uid, pr, priceTxt) {
   const paidEl = document.getElementById("detMoneyCollected");
   const isPaid = paidEl ? !!paidEl.checked : true;
-  if (!confirm(`تأكيد تفعيل اشتراك المشترك بالرصيد (${isPaid ? "واصل · مدفوع" : "دين · غير مدفوع"})؟`)) return;
+  let chosenDebt = 0;
+  if (!isPaid) {
+    const rawDebt = document.getElementById("detActDebtAmt")?.value || "";
+    chosenDebt = window.HaronSmartAmount
+      ? window.HaronSmartAmount.parseIqd(rawDebt)
+      : (Math.abs(parseFloat(rawDebt) || 0) * (Math.abs(parseFloat(rawDebt) || 0) < 1000 ? 1000 : 1));
+    if (!chosenDebt || chosenDebt <= 0) {
+      setDetActionMsg("يرجى اختيار أو إدخال مبلغ الدين بالآلاف أولاً", false);
+      return;
+    }
+  }
+  const confirmLbl = isPaid ? "واصل · مدفوع" : `دين · +${chosenDebt.toLocaleString("en-US")} IQD`;
+  if (!confirm(`تأكيد تفعيل اشتراك المشترك بالرصيد (${confirmLbl})؟`)) return;
   const b = document.getElementById("detActBtn"); if (b) b.disabled = true;
   setDetActionMsg("جاري تفعيل الاشتراك...", true);
   const r = await sasReq("POST", "user/activate", { method: "credit", pin: "", user_id: String(uid), money_collected: isPaid ? 1 : 0, comments: null, user_price: pr, issue_invoice: 0, transaction_id: uuid(), activation_units: 1 });
@@ -448,15 +480,16 @@ async function detailDoActivate(uid, pr) {
   if (r.ok && r.json && Number(r.json.status) === 200) {
     setDetActionMsg("تم تفعيل اشتراك المشترك بنجاح ✓", true);
     const _sObj = (window.allSubs || []).find(x => Number(x.id) === Number(uid)) || {};
-    if (!isPaid && Number(pr) > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
-      try { await window.HaronDebtEngine.adjustUserDebt(uid, Number(pr), `تفعيل اشتراك غير مدفوع (${_sObj.profile || ""})`); } catch (_) {}
+    if (!isPaid && chosenDebt > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
+      try { await window.HaronDebtEngine.adjustUserDebt(uid, chosenDebt, `تفعيل اشتراك غير مدفوع (${_sObj.profile || ""})`); } catch (_) {}
     }
     const _effDebt = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
       ? window.HaronDebtEngine.resolveEffectiveDebt(uid, Number(_sObj.loan || 0))
-      : (Number(_sObj.loan || 0) + (!isPaid ? Number(pr || 0) : 0));
+      : (Number(_sObj.loan || 0) + (!isPaid ? chosenDebt : 0));
     const _ph = (typeof getEffectiveWebPhone === "function") ? getEffectiveWebPhone(_sObj) : (_sObj.phone || "");
     const _comp = _sObj.sourceCompanyName || (typeof window.__haronResolveCompanyName === "function" ? window.__haronResolveCompanyName(localStorage.getItem("sas4_login_url") || "", "sas4") : "SAS4");
     const _exp = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const _recAmt = isPaid ? (window.HaronSmartAmount ? window.HaronSmartAmount.resolveDefaultDebtIqd(pr, priceTxt) : Number(pr || 0)) : chosenDebt;
     if (typeof window.openWebActivationExportModal === "function") {
       window.openWebActivationExportModal({
         subscriberName: _sObj.fullName || _sObj.username || String(uid),
@@ -464,9 +497,9 @@ async function detailDoActivate(uid, pr) {
         phone: _ph,
         portalName: _comp,
         planName: _sObj.profile || "—",
-        amount: Number(pr || 0),
+        amount: _recAmt,
         isPaid,
-        addedDebt: !isPaid ? Number(pr || 0) : 0,
+        addedDebt: !isPaid ? chosenDebt : 0,
         totalDebt: _effDebt,
         expiryDate: _exp
       });

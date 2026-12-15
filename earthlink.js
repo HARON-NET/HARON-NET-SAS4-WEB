@@ -591,14 +591,13 @@ async function elOpenRefillModal(intId) {
       <input id="elRefPin" type="text" dir="ltr" placeholder="••••••••">
     </div>
     <label>حالة دفع المشترك</label>
-    <select id="elRefPayMode" onchange="const w=document.getElementById('elRefDebtWrap');if(w)w.style.display=this.value==='userwillpayradio'?'block':'none'">
+    <select id="elRefPayMode" onchange="const w=document.getElementById('elRefDebtWrap');if(w)w.style.display=this.value==='userwillpayradio'?'block':'none';if(this.value==='userwillpayradio'&&window.HaronSmartAmount)window.HaronSmartAmount.sync('elRefDebtAmt')">
       <option value="userpaidradio">مدفوع ✓</option>
       <option value="userwillpayradio">آجل / دين</option>
       <option value="nopayment">بدون تسجيل</option>
     </select>
-    <div id="elRefDebtWrap" style="display:none">
-      <label>مبلغ الدين المضاف لسجل الديون (IQD)</label>
-      <input id="elRefDebtAmt" type="number" dir="ltr" placeholder="مثال: 35000">
+    <div id="elRefDebtWrap" style="display:none;margin-top:6px">
+      ${window.HaronSmartAmount ? window.HaronSmartAmount.renderHtml("elRefDebtAmt", ["25", "35", "45", "50", "60", "75"], 35000, "اختر مبلغ الدين بالآلاف أو اكتبه (تظهر الأصفار تلقائياً):") : '<label>مبلغ الدين (بالآلاف)</label><input id="elRefDebtAmt" type="text" inputmode="decimal" dir="ltr" value="35" placeholder="35">'}
     </div>
     <label>ملاحظة (اختياري)</label>
     <input id="elRefNotes" type="text" placeholder="ملاحظة الدفع">
@@ -695,7 +694,7 @@ async function elSubmitRefill(uid) {
     const _subObj = (window.allSubs || []).find((x) => String(x.username || "").toLowerCase() === String(uid).toLowerCase());
     let _debtLbl = "";
     if (!_isPaid) {
-      const _amt = parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0;
+      const _amt = (window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(document.getElementById("elRefDebtAmt")?.value || "0") : (parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0));
       if (_amt > 0) {
         _debtLbl = Math.round(_amt).toLocaleString("en-US") + " IQD";
         const _dFn = window.HaronDebtEngine && (window.HaronDebtEngine.adjustUserDebt || window.HaronDebtEngine.adjustDebt);
@@ -720,7 +719,7 @@ async function elSubmitRefill(uid) {
     showMsg(`تم تجديد اشتراك (${uid}) بنجاح ✓`, true);
     elToast(`تم تجديد (${uid}) بنجاح ✓`);
     if (typeof window.openWebActivationExportModal === "function") {
-      const _amtDebt = !_isPaid ? (parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0) : 0;
+      const _amtDebt = !_isPaid ? ((window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(document.getElementById("elRefDebtAmt")?.value || "0") : (parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0))) : 0;
       const _totD = (_subObj && window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
         ? window.HaronDebtEngine.resolveEffectiveDebt(_subObj.id, Number(_subObj.loan || 0))
         : (Number((_subObj && _subObj.loan) || 0) + _amtDebt);

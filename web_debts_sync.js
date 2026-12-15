@@ -222,11 +222,110 @@
     getClockOffset: () => debtClockOffsetMs,
   };
 
-  // ربط دالة الديون في نافذة المشترك بالمحرك الموحد
+
+  // === محرّك إدخال الآلاف الذكي الموحّد للويب (25 -> 25,000 IQD) ===
+  function normArDigits(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06F0))
+      .replace(/[\u066B\u060C]/g, ".");
+  }
+  function parseSmartIqd(raw) {
+    const cleaned = normArDigits(raw).replace(/[,\s]/g, "").trim();
+    if (!cleaned) return 0;
+    const v = parseFloat(cleaned);
+    if (!Number.isFinite(v) || v <= 0) return 0;
+    return v >= 1000 ? Math.round(v) : Math.round(v * 1000);
+  }
+  function toSmartInput(iqd) {
+    const n = Math.round(Number(iqd || 0));
+    if (!Number.isFinite(n) || n <= 0) return "";
+    if (n >= 1000 && n % 1000 === 0) return String(n / 1000);
+    if (n >= 1000 && (n * 10) % 1000 === 0) return (n / 1000).toFixed(1);
+    if (n >= 1000) return String(n);
+    return (n / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+  }
+  function resolveDefaultDebtIqd(priceNum, priceLabel) {
+    const p = Number(priceNum || 0);
+    if (Number.isFinite(p) && p >= 1000) return Math.round(p);
+    const norm = normArDigits(priceLabel || "").replace(/,/g, "");
+    const ms = norm.match(/\d+(?:\.\d+)?/g) || [];
+    const big = ms.map(Number).filter((x) => Number.isFinite(x) && x >= 1000);
+    if (big.length) return Math.round(Math.max(...big));
+    return 35000;
+  }
+  function syncSmartWidget(inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return 0;
+    const raw = normArDigits(inp.value).replace(/[,\s]/g, "").trim();
+    const num = parseFloat(raw);
+    const showZeros = !raw || (!raw.includes(".") && Number.isFinite(num) && num < 1000);
+    const zEl = document.getElementById(inputId + "_zeros");
+    const pEl = document.getElementById(inputId + "_prev");
+    if (zEl) {
+      zEl.style.display = showZeros ? "inline" : "none";
+      zEl.style.opacity = raw ? "1" : "0.42";
+    }
+    const iqd = parseSmartIqd(raw);
+    if (pEl) {
+      pEl.textContent = iqd > 0
+        ? ("المبلغ الفعلي: " + iqd.toLocaleString("en-US") + " IQD")
+        : "اكتب الرقم بالآلاف (مثلاً 25 ← 25,000 IQD)";
+      pEl.style.color = iqd > 0 ? "var(--m-amber,#FBBF24)" : "var(--m-muted,#94A3B8)";
+    }
+    const wrap = inp.closest("[data-smart-k-wrap]");
+    if (wrap) {
+      wrap.querySelectorAll("[data-smart-k]").forEach((b) => {
+        const kv = b.getAttribute("data-smart-k");
+        const active = raw === kv || (iqd > 0 && iqd === Number(kv) * 1000);
+        b.style.borderColor = active ? "var(--m-amber,#F59E0B)" : "var(--m-border,#2A3548)";
+        b.style.background = active ? "rgba(245,158,11,0.18)" : "var(--m-card,#121926)";
+        b.style.color = active ? "var(--m-amber,#FBBF24)" : "var(--m-text,#E2E8F0)";
+      });
+    }
+    return iqd;
+  }
+  function renderSmartWidgetHtml(inputId, presets, initialIqd, extraHint) {
+    const initVal = initialIqd > 0 ? toSmartInput(initialIqd) : "";
+    const chipsHtml = (presets || ["25", "35", "45", "50", "60", "75"]).map((k) =>
+      `<button type="button" data-smart-k="${k}" onclick="window.HaronSmartAmount.pick('${inputId}','${k}')" style="border:1px solid var(--m-border,#2A3548);background:var(--m-card,#121926);color:var(--m-text,#E2E8F0);border-radius:10px;padding:7px 4px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer" dir="ltr">${k},000</button>`
+    ).join("");
+    return `<div data-smart-k-wrap="1" style="background:var(--m-surface,rgba(15,23,42,0.55));border:1px solid var(--m-border,#2A3548);border-radius:14px;padding:10px;margin-bottom:10px">
+      ${extraHint ? `<div style="font-size:11.5px;font-weight:700;color:var(--m-amber,#FBBF24);margin-bottom:7px">${extraHint}</div>` : ""}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">${chipsHtml}</div>
+      <div dir="ltr" onclick="const i=document.getElementById('${inputId}');if(i)i.focus();" style="display:flex;align-items:center;justify-content:center;gap:2px;background:var(--m-card,#0F172A);border:1.5px solid var(--m-border,#334155);border-radius:12px;padding:8px 12px;cursor:text">
+        <input id="${inputId}" type="text" inputmode="decimal" dir="ltr" value="${initVal}" placeholder="35" oninput="window.HaronSmartAmount.sync('${inputId}')" style="width:74px;min-width:44px;border:none;outline:none;background:transparent;color:var(--m-text,#F8FAFC);font-size:21px;font-weight:800;text-align:right;padding:0;margin:0;box-shadow:none">
+        <span id="${inputId}_zeros" style="font-size:21px;font-weight:800;color:var(--m-amber,#FBBF24);user-select:none">,000</span>
+        <span style="font-size:12px;font-weight:800;color:var(--m-muted,#94A3B8);margin-left:5px;user-select:none">IQD</span>
+      </div>
+      <div id="${inputId}_prev" style="font-size:11.5px;font-weight:700;text-align:center;margin-top:6px;color:var(--m-muted,#94A3B8)"></div>
+    </div>`;
+  }
+  window.HaronSmartAmount = {
+    parseIqd: parseSmartIqd,
+    toInput: toSmartInput,
+    resolveDefaultDebtIqd,
+    renderHtml: renderSmartWidgetHtml,
+    sync: syncSmartWidget,
+    pick: function (inputId, kVal) {
+      const inp = document.getElementById(inputId);
+      if (inp) { inp.value = String(kVal); syncSmartWidget(inputId); }
+    },
+    setIqd: function (inputId, iqd) {
+      const inp = document.getElementById(inputId);
+      if (inp) { inp.value = toSmartInput(iqd); syncSmartWidget(inputId); }
+    }
+  };
+
+  // ربط دالة الديون في نافذة المشترك بالمحرك الموحد (مع دعم الآلاف التلقائي)
   window.__haronApplyDebt = async function (uid, sign) {
-    const amt = Math.abs(parseFloat(document.getElementById("db_amt")?.value || "0"));
+    const raw = document.getElementById("db_amt")?.value || "0";
+    const amt = parseSmartIqd(raw);
     const note = (document.getElementById("db_note")?.value || "").trim();
-    if (!amt || amt <= 0) return;
+    if (!amt || amt <= 0) {
+      if (typeof window.elToast === "function") window.elToast("أدخل مبلغاً صحيحاً بالآلاف");
+      return;
+    }
     await adjustUserDebt(uid, sign * amt, note);
     const m = document.getElementById("haronDebtModal");
     if (m) m.style.display = "none";
