@@ -329,6 +329,8 @@
     await adjustUserDebt(uid, sign * amt, note);
     const m = document.getElementById("haronDebtModal");
     if (m) m.style.display = "none";
+    if (typeof window.elToast === "function") window.elToast(sign > 0 ? "✓ تم تسجيل الدين ومزامنته" : "✓ تم تسديد الدين ومزامنته");
+    if (typeof window.renderDetailBody === "function") window.renderDetailBody();
   };
 
   window.addEventListener("DOMContentLoaded", () => {

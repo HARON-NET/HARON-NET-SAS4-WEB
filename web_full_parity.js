@@ -621,7 +621,7 @@
 
   // ==================== 5. التعديل الفوري داخل تفاصيل مشترك SAS4 ====================
   function injectInlineSas4EditCard(uid) {
-    if (isFtth() || !uid) return;
+    if (isFtth() || !uid || document.getElementById("detInlineNameInp")) return;
     const body = document.getElementById("modalBody");
     if (!body || document.getElementById("haronInlineEditCard")) return;
     const card = document.createElement("div");
@@ -670,7 +670,7 @@
     if (field === "password" && !val) { toast("أدخل كلمة السر الجديدة"); return; }
     try {
       const r = await window.sasReq("GET", "user/" + uid);
-      const payload = Object.assign({}, (r && r.data) || r || { id: uid });
+      const payload = Object.assign({}, (r && r.json && r.json.data) || (r && r.data) || { id: uid });
       if (field === "fullName") {
         const pts = val.split(/\s+/).filter(Boolean);
         payload.firstname = pts[0] || "";

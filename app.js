@@ -272,6 +272,12 @@ async function loadMetrics() {
   if (get(6) !== null) document.getElementById("mExpiring").textContent = get(6);
 }
 
+function parseOctet64(oct, giga) {
+  const o = Number(String(oct == null ? 0 : oct).replace(/,/g, "")) || 0;
+  const g = Number(String(giga == null ? 0 : giga).replace(/,/g, "")) || 0;
+  return o + (g > 0 ? g * 4294967296 : 0);
+}
+
 function computeRates(uid, inB, outB, now) {
   let dn = 0, up = 0, prev = octetSnaps[uid];
   if (prev) {
@@ -282,28 +288,43 @@ function computeRates(uid, inB, outB, now) {
         dn = dOut >= 0 ? (dOut * 8) / (dt * 1e6) : 0;
         up = dIn >= 0 ? (dIn * 8) / (dt * 1e6) : 0;
         octetSnaps[uid] = { i: inB, o: outB, t: now, dn, up };
-      } else if (dt < 15) { dn = prev.dn; up = prev.up; }
-      else octetSnaps[uid] = { i: inB, o: outB, t: now, dn: 0, up: 0 };
+      } else if (dt < 65) {
+        dn = prev.dn; up = prev.up;
+      } else {
+        octetSnaps[uid] = { i: inB, o: outB, t: now, dn: 0, up: 0 };
+      }
     } else { dn = prev.dn; up = prev.up; }
-  } else octetSnaps[uid] = { i: inB, o: outB, t: now, dn: 0, up: 0 };
+  } else {
+    octetSnaps[uid] = { i: inB, o: outB, t: now, dn: 0, up: 0 };
+  }
   return { dn, up };
 }
 
 async function fetchOnlineMap() {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elFetchOnlineMap();
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthFetchOnlineMap();
-  const ro = await sasReq("POST", "index/online", { page: 1, count: 500, sortBy: null, direction: "asc", search: "", columns: ["id","username","framedipaddress","callingstationid","acctsessiontime","acctinputoctets","acctoutputoctets"] });
+  const ro = await sasReq("POST", "index/online", { page: 1, count: 500, sortBy: null, direction: "asc", search: "", columns: ["id","username","framedipaddress","callingstationid","acctsessiontime","acctinputoctets","acctoutputoctets","acctinputgigawords","acctoutputgigawords"] });
   const om = {}, now = Date.now() / 1000;
   if (!ro.ok || !ro.json || !Array.isArray(ro.json.data)) return { _failed: true };
-  if (ro.ok && ro.json && Array.isArray(ro.json.data)) {
-    ro.json.data.forEach(x => {
-      const id = x.user_details && Number(x.user_details.id);
-      if (id > 0) {
-        const rt = computeRates(id, Number(x.acctinputoctets || 0), Number(x.acctoutputoctets || 0), now);
-        om[id] = { rad: x.radacctid || x.id || 0, ip: x.framedipaddress || "", mac: x.callingstationid || "", nas: (x.nas_details && x.nas_details.shortname) || "", uptime: Number(x.acctsessiontime || 0), dn: rt.dn, up: rt.up };
-      }
-    });
-  }
+  ro.json.data.forEach(x => {
+    const id = x.user_details && Number(x.user_details.id);
+    if (id > 0) {
+      const inB = parseOctet64(x.acctinputoctets, x.acctinputgigawords);
+      const outB = parseOctet64(x.acctoutputoctets, x.acctoutputgigawords);
+      const rt = computeRates(id, inB, outB, now);
+      om[id] = {
+        rad: x.radacctid || x.id || 0,
+        ip: x.framedipaddress || "",
+        mac: x.callingstationid || "",
+        nas: (x.nas_details && x.nas_details.shortname) || "",
+        uptime: Number(x.acctsessiontime || 0),
+        dn: rt.dn,
+        up: rt.up,
+        inBytes: inB,
+        outBytes: outB
+      };
+    }
+  });
   return om;
 }
 
@@ -383,11 +404,10 @@ function startLiveLoop() {
       const _modalOpen = document.documentElement.classList.contains("haron-modal-open");
       const _scrolling = Date.now() < (window.__haronTouchScrollUntil || 0);
       if (!_modalOpen && !_scrolling && (!_subsPane || _subsPane.classList.contains("is-active"))) renderList();
-      if (typeof activeDetailUid !== "undefined" && activeDetailUid && typeof renderDetailBody === "function") {
-        const _tab = (typeof activeDetailTab !== "undefined") ? activeDetailTab : "info";
-        const _ae = document.activeElement;
-        const _editing = _ae && (_ae.tagName === "INPUT" || _ae.tagName === "SELECT" || _ae.tagName === "TEXTAREA");
-        if (_tab === "info" && !_editing) renderDetailBody();
+      if (typeof activeDetailUid !== "undefined" && activeDetailUid) {
+        if (typeof window.updateDetailLiveDom === "function") {
+          window.updateDetailLiveDom(activeDetailUid);
+        }
       }
     } catch (_) {
     } finally {

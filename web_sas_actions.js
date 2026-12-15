@@ -1,38 +1,65 @@
 (function () {
   function isFtthActive() { return (localStorage.getItem("sas4_portal_type") || "sas4") === "ftth"; }
+  function isElActive() { return (localStorage.getItem("sas4_portal_type") || "sas4") === "earthlink"; }
   function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
   function toast(msg) {
     let el = document.getElementById("haronWebToast");
     if (!el) {
       el = document.createElement("div"); el.id = "haronWebToast";
-      el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--m-card);color:var(--m-text);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;";
+      el.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:10120;background:var(--m-card,#0F172A);color:var(--m-text,#F8FAFC);border:1px solid #38BDF8;padding:9px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .2s;max-width:92vw;text-align:center;";
       document.body.appendChild(el);
     }
     el.textContent = msg; el.style.opacity = "1";
     clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = "0"; }, 2800);
   }
-  function extractErr(r, fb) { return !r ? fb : typeof r === "string" ? (r || fb) : (r.message || r.error || r.data?.message || fb); }
+  function unwrap(r) {
+    if (!r || typeof r !== "object") return { ok: false, status: 0, body: null, data: null };
+    const body = (r.json && typeof r.json === "object") ? r.json : r;
+    const st = Number((body && body.status) || r.status || 0);
+    const ok = (r.ok !== false) && (st === 0 || (st >= 200 && st <= 201));
+    const data = (body && body.data !== undefined) ? body.data : body;
+    return { ok, status: st, body, data };
+  }
+  function extractErr(r, fb) {
+    if (!r) return fb;
+    if (typeof r === "string") return r || fb;
+    const b = (r.json && typeof r.json === "object") ? r.json : r;
+    return b.message || b.error || b.data?.message || r.text || fb;
+  }
   async function sasCall(m, p, o = null) { return await window.sasReq(m, p, o); }
 
   async function fetchRawUser(uid) {
-    const r = await sasCall("GET", "user/" + uid);
-    const d = (r && r.data) ? r.data : r;
+    const r = unwrap(await sasCall("GET", "user/" + uid));
+    const d = (r.data && typeof r.data === "object") ? r.data : { id: uid };
     if (d && d.parent_id) localStorage.setItem("sas4_cached_manager_id", String(d.parent_id));
-    return d || { id: uid };
+    return d;
   }
   async function resolveManagerId() {
     const s = parseInt(localStorage.getItem("sas4_cached_manager_id") || "0", 10);
     if (s > 0) return s;
     try {
-      const r = await sasCall("GET", "auth/user");
-      const id = parseInt((r?.data || r?.user || r || {}).id || "0", 10);
+      const r = unwrap(await sasCall("GET", "auth/user"));
+      const d = r.data || r.body?.user || {};
+      const id = parseInt(d.id || "0", 10);
       if (id > 0) { localStorage.setItem("sas4_cached_manager_id", String(id)); return id; }
     } catch {}
     return 0;
   }
   async function fetchProfilesList() {
-    try { const r = await sasCall("GET", "index/profile"); const a = r?.data || r?.profiles || (Array.isArray(r) ? r : []); if (a.length) return a; } catch {}
-    try { const r = await sasCall("POST", "index/profile", { page: 1, count: 100 }); return r?.data || r?.profiles || []; } catch {}
+    if (Array.isArray(window.profilesCache) && window.profilesCache.length) return window.profilesCache;
+    try {
+      const r0 = unwrap(await sasCall("GET", "list/profile/0"));
+      if (Array.isArray(r0.data) && r0.data.length) return r0.data;
+    } catch {}
+    try {
+      const r = unwrap(await sasCall("GET", "index/profile"));
+      const a = Array.isArray(r.data) ? r.data : (r.body?.profiles || []);
+      if (a.length) return a;
+    } catch {}
+    try {
+      const r = unwrap(await sasCall("POST", "index/profile", { page: 1, count: 100 }));
+      return Array.isArray(r.data) ? r.data : (r.body?.profiles || []);
+    } catch {}
     return [];
   }
   async function updateUserFields(uid, updates) {
@@ -48,13 +75,14 @@
       } else payload[k] = v;
     }
     if (!("password" in updates) && payload.password && !payload.confirm_password) payload.confirm_password = payload.password;
-    const r = await sasCall("PUT", "user/" + uid, payload);
-    return Number(r?.status || 200) <= 201 ? { ok: true } : { ok: false, error: extractErr(r, "تعذر التحديث") };
+    const res = await sasCall("PUT", "user/" + uid, payload);
+    const u = unwrap(res);
+    return u.ok ? { ok: true } : { ok: false, error: extractErr(res, "تعذر التحديث") };
   }
   function ensureModal(id, title, bodyHtml) {
     let m = document.getElementById(id);
     if (!m) {
-      m = document.createElement("div"); m.id = id; m.className = "modal-bg"; m.style.zIndex = "90";
+      m = document.createElement("div"); m.id = id; m.className = "modal-bg"; m.style.zIndex = "10070";
       m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
       document.body.appendChild(m);
     }
@@ -63,7 +91,7 @@
   }
 
   window.openCreateSasUserModal = async function () {
-    if (isFtthActive()) { toast("هذه الميزة مخصصة لبوابات SAS4"); return; }
+    if (isFtthActive() || isElActive()) { toast("هذه الميزة مخصصة لبوابات SAS4"); return; }
     ensureModal("haronAddUserModal", "➕ إضافة مشترك جديد (SAS4)", `
       <label style="font-size:12px;color:var(--m-muted)">اسم المستخدم *</label><input id="nu_user" type="text" dir="ltr" placeholder="ali123" style="width:100%;margin-bottom:8px">
       <label style="font-size:12px;color:var(--m-muted)">كلمة المرور *</label><input id="nu_pass" type="text" dir="ltr" placeholder="123456" style="width:100%;margin-bottom:8px">
@@ -94,7 +122,8 @@
       const payload = { username, password, confirm_password: password, profile_id: profileId, firstname: pts[0] || username, lastname: pts.length > 1 ? pts.slice(1).join(" ") : "", phone: (document.getElementById("nu_phone")?.value || "").trim(), email: "", address: (document.getElementById("nu_addr")?.value || "").trim(), company: "", national_id: "", contract_id: "", notes: (document.getElementById("nu_notes")?.value || "").trim(), enabled: document.getElementById("nu_en")?.checked ? 1 : 0, simultaneous_sessions: 1, static_ip: (document.getElementById("nu_ip")?.value || "").trim() };
       if (pid > 0) payload.parent_id = pid;
       const r = await sasCall("POST", "user", payload);
-      if (Number(r?.status || 200) <= 201) { document.getElementById("haronAddUserModal").style.display = "none"; toast("✓ تم إنشاء المشترك (" + username + ")"); if (window.refreshAll) window.refreshAll(); }
+      const u = unwrap(r);
+      if (u.ok) { document.getElementById("haronAddUserModal").style.display = "none"; toast("✓ تم إنشاء المشترك (" + username + ")"); if (window.refreshAll) window.refreshAll(); }
       else throw new Error(extractErr(r, "تعذر إنشاء المشترك"));
     } catch (e) { if (errEl) { errEl.textContent = e.message; errEl.style.display = "block"; } }
     finally { if (btn) { btn.disabled = false; btn.textContent = "✓ إنشاء المشترك"; } }
@@ -113,20 +142,28 @@
 
   window.__haronResetMac = async function (uid) {
     if (!confirm("تصفير عنوان MAC لهذا المشترك؟")) return;
-    try { const r = await sasCall("GET", "user/resetMac/" + uid); if (Number(r?.status || 200) === 200) { toast("✓ تم تصفير MAC"); return; } } catch {}
+    try {
+      const r = await sasCall("GET", "user/resetMac/" + uid);
+      if (unwrap(r).ok) { toast("✓ تم تصفير MAC بنجاح"); return; }
+    } catch {}
     const res = await updateUserFields(uid, { mac: "" });
-    toast(res.ok ? "✓ تم مسح MAC" : "✗ " + res.error);
+    toast(res.ok ? "✓ تم مسح MAC بنجاح" : "✗ " + res.error);
   };
 
   window.__haronDepositModal = function (uid) {
-    ensureModal("haronDepModal", "💰 إيداع رصيد", `<input id="dep_amt" type="number" dir="ltr" placeholder="المبلغ (IQD)" style="width:100%;margin-bottom:8px"><input id="dep_note" type="text" placeholder="ملاحظة (اختياري)" style="width:100%;margin-bottom:12px"><button id="dep_btn" type="button" class="btn btn-green" onclick="window.__haronSubmitDeposit(${uid})">✓ تأكيد الإيداع</button>`);
+    const widget = window.HaronSmartAmount
+      ? window.HaronSmartAmount.renderHtml("dep_amt", ["5", "10", "15", "25", "35", "45"], 0, "اختر مبلغ الإيداع بالآلاف أو اكتبه (تظهر الأصفار تلقائياً):")
+      : `<input id="dep_amt" type="text" inputmode="decimal" dir="ltr" placeholder="35" style="width:100%;margin-bottom:8px">`;
+    ensureModal("haronDepModal", "💰 إيداع رصيد للمشترك", `${widget}<input id="dep_note" type="text" placeholder="ملاحظة (اختياري)" style="width:100%;margin-bottom:12px"><button id="dep_btn" type="button" class="btn btn-green" onclick="window.__haronSubmitDeposit(${uid})">✓ تأكيد الإيداع</button>`);
+    if (window.HaronSmartAmount) window.HaronSmartAmount.sync("dep_amt");
   };
   window.__haronSubmitDeposit = async function (uid) {
-    const amt = parseFloat(document.getElementById("dep_amt")?.value || "0");
-    if (!amt || amt <= 0) { toast("أدخل مبلغاً صحيحاً"); return; }
+    const raw = document.getElementById("dep_amt")?.value || "0";
+    const amt = window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(raw) : Math.abs(parseFloat(raw) || 0);
+    if (!amt || amt <= 0) { toast("أدخل مبلغاً صحيحاً بالآلاف"); return; }
     const txId = crypto?.randomUUID ? crypto.randomUUID() : ("tx_" + Date.now());
     const r = await sasCall("POST", "user/deposit", { user_id: String(uid), amount: amt, comments: (document.getElementById("dep_note")?.value || "").trim(), transaction_id: txId });
-    if (Number(r?.status || 200) === 200) { document.getElementById("haronDepModal").style.display = "none"; toast("✓ تم الإيداع بنجاح"); if (window.refreshAll) window.refreshAll(); }
+    if (unwrap(r).ok) { document.getElementById("haronDepModal").style.display = "none"; toast("✓ تم الإيداع بنجاح (" + amt.toLocaleString("en-US") + " IQD)"); if (window.refreshAll) window.refreshAll(); }
     else toast("✗ " + extractErr(r, "فشل الإيداع"));
   };
 
@@ -148,29 +185,26 @@
     const rawVal = document.getElementById("db_amt")?.value || "0";
     const amt = window.HaronSmartAmount ? window.HaronSmartAmount.parseIqd(rawVal) : Math.abs(parseFloat(rawVal) || 0);
     const note = (document.getElementById("db_note")?.value || "").trim();
-    if (!amt || amt <= 0) { toast("أدخل مبلغاً صحيحاً"); return; }
-    const u = (document.getElementById("username")?.value || localStorage.getItem("sas4_user") || "").trim().toLowerCase();
-    const host = (document.getElementById("loginUrl")?.value || localStorage.getItem("sas4_login_url") || "").trim().toLowerCase().replace(/^https?:\/\//,"").split(/[/?#]/)[0];
-    const pk = (host && u) ? (host + "_" + u).replace(/[^a-z0-9._:@-]/g, "_") : "";
-    if (pk) {
-      const sk = "cloud_debts_lww_" + pk; let map = {}; try { map = JSON.parse(localStorage.getItem(sk) || "{}"); } catch {}
-      const prev = map[String(uid)] || { amount: 0, updatedAt: 0 };
-      const off = window.HaronWebDebts?.getClockOffset ? window.HaronWebDebts.getClockOffset() : 0;
-      map[String(uid)] = { amount: Math.max(0, Number(prev.amount || 0) + sign * amt), updatedAt: Math.max(Date.now() + off, Number(prev.updatedAt || 0) + 1), note };
-      localStorage.setItem(sk, JSON.stringify(map));
+    if (!amt || amt <= 0) { toast("أدخل مبلغاً صحيحاً بالآلاف"); return; }
+    if (window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
+      await window.HaronDebtEngine.adjustUserDebt(uid, sign * amt, note);
     }
-    if (!isFtthActive()) { try { await sasCall("POST", sign < 0 ? "user/payLoan" : "user/loan", { user_id: String(uid), amount: amt, comments: note }); } catch {} }
-    if (window.HaronWebDebts?.sync) window.HaronWebDebts.sync();
-    document.getElementById("haronDebtModal").style.display = "none";
+    const m = document.getElementById("haronDebtModal");
+    if (m) m.style.display = "none";
     toast(sign > 0 ? "✓ تم تسجيل الدين ومزامنته" : "✓ تم تسديد الدين ومزامنته");
+    if (typeof window.renderDetailBody === "function") window.renderDetailBody();
     if (window.refreshAll) window.refreshAll();
   };
 
   window.__haronDeleteUser = async function (uid) {
-    if (!confirm("⚠️ حذف هذا المشترك نهائياً؟")) return;
+    if (!confirm("⚠️ حذف هذا المشترك نهائياً؟ لا يمكن التراجع!")) return;
     const r = await sasCall("DELETE", "user/" + uid);
-    if (Number(r?.status || 200) === 200) { const dm = document.getElementById("detailModal"); if (dm) dm.style.display = "none"; toast("✓ تم حذف المشترك"); if (window.refreshAll) window.refreshAll(); }
-    else toast("✗ " + extractErr(r, "تعذر الحذف"));
+    if (unwrap(r).ok) {
+      const dm = document.getElementById("detailModal"); if (dm) dm.style.display = "none";
+      if (typeof window.closeSubDetail === "function") window.closeSubDetail();
+      toast("✓ تم حذف المشترك نهائياً");
+      if (window.refreshAll) window.refreshAll();
+    } else toast("✗ " + extractErr(r, "تعذر الحذف"));
   };
 
   function injectTopbarAddButton() {
@@ -185,8 +219,10 @@
     setBtn.parentElement.insertBefore(btn, setBtn);
   }
   function injectActionsBarIntoDetails(uid) {
-    if (isFtthActive() || !uid) return;
-    const body = document.getElementById("modalBody"); if (!body) return;
+    if (isFtthActive() || isElActive() || !uid) return;
+    if (document.getElementById("haronNativeActionsCard")) return;
+    const body = document.getElementById("detTabBody") || document.getElementById("modalBody");
+    if (!body) return;
     const old = document.getElementById("haronSasActionsBar"); if (old) old.remove();
     const bar = document.createElement("div"); bar.id = "haronSasActionsBar";
     bar.style.cssText = "margin-top:10px;padding:10px;background:var(--m-card);border:1px solid var(--m-border);border-radius:14px;";
@@ -201,7 +237,6 @@
       window.openDetails = async function (uid, ...rest) {
         const out = await orig.call(this, uid, ...rest);
         setTimeout(() => injectActionsBarIntoDetails(uid), 350);
-        setTimeout(() => injectActionsBarIntoDetails(uid), 1100);
         return out;
       };
     }
