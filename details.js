@@ -1041,6 +1041,52 @@ window.saveDetailInlineField = async function(uid, field) {
   }
 };
 
+window.__haronOpenDetailShell = function(opts) {
+  const o = opts || {};
+  ensureDetailParityStyles();
+  stopDetailLiveMonitor();
+  const fm = document.getElementById("ftthModal");
+  if (fm) fm.style.display = "none";
+  if (!(history.state && history.state.subDetail)) {
+    history.pushState({ subDetail: o.uid }, "");
+  }
+  activeDetailUid = o.uid;
+  activeDetailTab = "info";
+  loadSavedDevCfg(o.uid);
+
+  let view = document.getElementById("subDetailView");
+  if (!view) {
+    view = document.createElement("div");
+    view.id = "subDetailView";
+    view.className = "wrap";
+    document.body.appendChild(view);
+  }
+  const app = document.getElementById("appView");
+  if (app) app.style.display = "none";
+  view.style.display = "block";
+  window.scrollTo(0, 0);
+
+  const infoLbl = o.infoLabel || "بيانات المشترك";
+  const devLbl = o.devLabel || "جهاز المشترك";
+  const tabFn = o.tabHandler || "switchDetailTab";
+
+  view.innerHTML = `
+    <div class="m3-det-header">
+      <button type="button" class="m3-det-back" onclick="closeSubDetail()">›</button>
+      <div class="m3-det-hmeta">
+        <b id="detHeaderName">${escDet(o.title || "")}</b>
+        <small dir="ltr">${escDet(o.subtitle || "")}</small>
+      </div>
+    </div>
+    <div class="det-tabs m3-det-tabs">
+      <button id="tabBtnInfo" type="button" class="det-tab on" onclick="${tabFn}('info')">${escDet(infoLbl)}</button>
+      <button id="tabBtnDev" type="button" class="det-tab" onclick="${tabFn}('device')">${escDet(devLbl)}</button>
+    </div>
+    <div id="detTabBody"></div>
+  `;
+  return document.getElementById("detTabBody");
+};
+
 window.openDetails = async function(uid) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode() && typeof elOpenDetails === "function") return elOpenDetails(uid);
   if (typeof isFtthMode === "function" && isFtthMode() && typeof ftthOpenDetails === "function") return ftthOpenDetails(uid);
@@ -1107,6 +1153,23 @@ function renderDetailBody() {
   const uid = activeDetailUid;
   const box = document.getElementById("detTabBody");
   if (!box || !uid) return;
+  if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) {
+    const sEl = allSubs.find(x => Number(x.id) === Number(uid));
+    if (activeDetailTab === "device") {
+      if (sEl) { renderDeviceTab(box, sEl); drawLiveSpeedSparkline(uid); }
+      return;
+    }
+    if (typeof window.__haronRenderElDetail === "function") {
+      window.__haronRenderElDetail();
+      return;
+    }
+  }
+  if (typeof isFtthMode === "function" && isFtthMode()) {
+    if (typeof window.__haronRenderFtthDetail === "function") {
+      window.__haronRenderFtthDetail();
+      return;
+    }
+  }
   const s = allSubs.find(x => Number(x.id) === Number(uid));
   if (!s) return;
 

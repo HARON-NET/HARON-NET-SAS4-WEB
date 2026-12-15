@@ -1080,8 +1080,14 @@ function _setFtthDetSyncMsg(txt) {
   else { bar.style.display = "block"; bar.textContent = txt; }
 }
 
+window.__haronRenderFtthDetail = function () {
+  if (!_ftthDetState) return;
+  if (_ftthDetState.tab === "device") renderFtthDeviceTab();
+  else renderFtthInfoTab();
+};
+
 async function ftthOpenDetails(uid) {
-  const s = allSubs.find(x => x.id === uid) || { id: uid, fullName: String(uid), username: String(uid) };
+  const s = allSubs.find(x => Number(x.id) === Number(uid)) || { id: uid, fullName: String(uid), username: String(uid) };
   const cached = _ftthDetCache[uid];
   const hasCache = !!(cached && cached.data);
   const isFresh = hasCache && (Date.now() - cached.ts < FTTH_DET_CACHE_TTL);
@@ -1095,14 +1101,33 @@ async function ftthOpenDetails(uid) {
     dev: null, sig: null
   };
 
-  openFtthSheet(s.fullName, `@${s.username} • ${s.nas || "FTTH"}`, `
-    <div class="det-tabs" style="margin-bottom:10px">
-      <button id="ftthTabInfo" type="button" class="det-tab on" onclick="switchFtthDetTab('info')">المعلومات والاشتراك</button>
-      <button id="ftthTabDev" type="button" class="det-tab" onclick="switchFtthDetTab('device')">جهاز ONT والإشارة</button>
-    </div>
-    <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:4px 8px;margin-bottom:8px;background:#0B1E2E;border:1px solid var(--m-border);border-radius:8px"></div>
-    <div id="ftthDetBody"></div>
-  `);
+  const zoneTitle = ftthZoneMap[uid] || s.nas || "FTTH";
+  const hostBox = (typeof window.__haronOpenDetailShell === "function")
+    ? window.__haronOpenDetailShell({
+        uid,
+        title: s.fullName || s.username,
+        subtitle: `@${s.username} · ${zoneTitle}`,
+        infoLabel: "بيانات المشترك",
+        devLabel: "جهاز ONT والإشارة",
+        tabHandler: "switchFtthDetTab"
+      })
+    : null;
+
+  if (hostBox) {
+    hostBox.innerHTML = `
+      <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:6px 10px;margin-bottom:10px;background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.28);border-radius:12px;font-weight:700"></div>
+      <div id="ftthDetBody"></div>
+    `;
+  } else {
+    openFtthSheet(s.fullName, `@${s.username} • ${zoneTitle}`, `
+      <div class="det-tabs" style="margin-bottom:10px">
+        <button id="ftthTabInfo" type="button" class="det-tab on" onclick="switchFtthDetTab('info')">المعلومات والاشتراك</button>
+        <button id="ftthTabDev" type="button" class="det-tab" onclick="switchFtthDetTab('device')">جهاز ONT والإشارة</button>
+      </div>
+      <div id="ftthDetSyncBar" style="display:none;font-size:11.5px;color:#38BDF8;text-align:center;padding:4px 8px;margin-bottom:8px;background:#0B1E2E;border:1px solid var(--m-border);border-radius:8px"></div>
+      <div id="ftthDetBody"></div>
+    `);
+  }
 
   renderFtthInfoTab();
   if (!isFresh) {
@@ -1114,6 +1139,9 @@ async function ftthOpenDetails(uid) {
 function switchFtthDetTab(tab) {
   if (!_ftthDetState) return;
   _ftthDetState.tab = tab;
+  if (typeof activeDetailTab !== "undefined") activeDetailTab = tab;
+  document.getElementById("tabBtnInfo")?.classList.toggle("on", tab === "info");
+  document.getElementById("tabBtnDev")?.classList.toggle("on", tab === "device");
   document.getElementById("ftthTabInfo")?.classList.toggle("on", tab === "info");
   document.getElementById("ftthTabDev")?.classList.toggle("on", tab === "device");
   if (tab === "info") renderFtthInfoTab();
@@ -1125,7 +1153,6 @@ async function loadFtthFullDetailData() {
   if (!st) return;
   const uid = st.uid;
 
-  // المرحلة 1: البيانات الأساسية السريعة فقط (3 طلبات)
   const [rCust, rSubs, rWal] = await Promise.all([
     ftthApiGet("customers/" + uid),
     ftthApiGet("customers/subscriptions?customerId=" + uid),
@@ -1138,8 +1165,13 @@ async function loadFtthFullDetailData() {
   const subId = st.subId || (mainSub.self && mainSub.self.id) || "";
   if (subId) { st.subId = String(subId); ftthSubIdMap[uid] = String(subId); }
 
+  const custObj = (rCust.ok && rCust.json && rCust.json.model) || st.data.cust || {};
+  const pc = custObj.primaryContact || {};
+  const apiPhone = String(pc.mobile || custObj.primaryPhone || custObj.phone || "").trim();
+  if (apiPhone && st.s && !st.s.phone) st.s.phone = apiPhone;
+
   st.data = Object.assign(_ftthEmptyDetData(), st.data, {
-    cust: (rCust.ok && rCust.json && rCust.json.model) || st.data.cust || {},
+    cust: custObj,
     subs: subsArr,
     mainSub,
     wallet: (rWal.ok && rWal.json && rWal.json.model) || st.data.wallet || {}
@@ -1151,7 +1183,6 @@ async function loadFtthFullDetailData() {
   if (st.tab === "info") renderFtthInfoTab();
   else renderFtthDeviceTab();
 
-  // المرحلة 2: السجلات والمهام والتذاكر بالخلفية بدون تعطيل الشاشة
   Promise.all([
     ftthApiGet("customers/" + uid + "/tasks"),
     ftthApiGet("customers/" + uid + "/subscriptions/scheduled-changes"),
@@ -1186,31 +1217,33 @@ function renderFtthInfoTab() {
   const st = _ftthDetState;
   const box = document.getElementById("ftthDetBody");
   if (!st || !box) return;
-  const { s, subId, data } = st;
+  const { subId, data } = st;
+  const s = (window.allSubs || []).find(x => Number(x.id) === Number(st.uid)) || st.s;
   const c = data.cust || {}, ms = data.mainSub || {}, w = data.wallet || {};
   const pc = c.primaryContact || {};
   const mobile = pc.mobile || c.primaryPhone || c.phone || "";
+  if (mobile && !s.phone) s.phone = String(mobile).trim();
   const secPh = pc.secondaryPhone || "";
   const email = pc.email || "";
-  const cleanPh = String(mobile).replace(/[^0-9+]/g, "");
-  const wa = cleanPh ? "https://wa.me/" + cleanPh.replace(/^0/, "964").replace(/^\+/, "") : "";
+
+  const effPh = (typeof window.getEffectiveWebPhone === "function") ? window.getEffectiveWebPhone(s) : String(mobile || s.phone || "").trim();
+  const hasPh = String(effPh).replace(/\D/g, "").length >= 7;
+
   const subStatus = ms.status || (s.isActive ? "Active" : "Expired");
   const isSuspended = String(subStatus).toLowerCase().includes("suspend");
   const zone = ftthZoneMap[st.uid] || (ms.zone && ms.zone.displayValue) || s.nas || "—";
   const addr = (c.address && (c.address.displayValue || c.address.address)) || c.addressText || "—";
+  const tone = !s.isActive ? "red" : (Number(s.days) <= 5 ? "amber" : (s.isOnline ? "green" : "red"));
+  const stTxt = s.isOnline ? "● متصل الآن" : (isSuspended ? "● معلّق" : (s.isActive ? "● غير متصل" : "● منتهي"));
+  const stCls = s.isOnline ? "green" : (isSuspended ? "amber" : "red");
+  const daysNum = s.isActive ? Math.max(0, Number(s.days || 0)) : 0;
+  const daysPct = s.isActive ? Math.max(6, Math.min(100, Math.round((daysNum / 30) * 100))) : 0;
 
-  const actRow = `
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-      <button type="button" class="btn btn-sm btn-green" onclick="openFtthPurchaseModal(${st.uid})">⚡ تفعيل / تجديد / تغيير باقة</button>
-      ${subId ? `<button type="button" class="btn btn-sm btn-red" onclick="ftthSubQuickAction('${escHtml(subId)}','disconnect')">فصل الاتصال</button>` : ""}
-      ${subId ? `<button type="button" class="btn btn-sm btn-amber" onclick="ftthSubQuickAction('${escHtml(subId)}','${isSuspended ? "unsuspend" : "suspend"}')">${isSuspended ? "إلغاء التعليق" : "تعليق الاشتراك"}</button>` : ""}
-      <button type="button" class="btn btn-sm btn-ghost" onclick="ftthSafeCopy('${escHtml(s.username)}', this)">نسخ اليوزر</button>
-      ${cleanPh ? `<a class="btn btn-sm btn-ghost" style="text-decoration:none" href="tel:${cleanPh}">اتصال</a><a class="btn btn-sm btn-wa" style="text-decoration:none" target="_blank" href="${wa}">واتساب</a>` : ""}
-    </div>
-    <div id="ftthSubActionMsg" class="status" style="display:none;margin-bottom:10px"></div>
-  `;
-
-  const kv = (k, v, ltr = false) => `<div class="ftth-kv"><span>${k}</span><b ${ltr ? 'dir="ltr"' : ""}>${escHtml(v || "—")}</b></div>`;
+  const debtVal = Math.round(
+    (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? window.HaronDebtEngine.resolveEffectiveDebt(st.uid, Number(s.loan || 0))
+      : Number(s.loan || 0)
+  );
 
   const schedHtml = data.sched.length
     ? data.sched.map(x => `<div class="ftth-mini-item"><b>${escHtml((x.plan && x.plan.displayValue) || x.type || "تغيير مجدول")}</b><small dir="ltr">${normalizeIsoDate(x.effectiveDate || x.createdAt)}</small></div>`).join("")
@@ -1225,41 +1258,125 @@ function renderFtthInfoTab() {
     : `<div class="meta">لا توجد تذاكر دعم</div>`;
 
   box.innerHTML = `
-    ${actRow}
-    <div class="box">
-      <div class="ftth-sec-hd">📦 تفاصيل الاشتراك</div>
-      ${kv("معرف الاشتراك", subId || "—", true)}
-      ${kv("اسم المستخدم", s.username, true)}
-      ${kv("الباقة", s.profile)}
-      ${kv("الحالة", s.isOnline ? "● متصل الآن" : subStatus)}
-      ${kv("تاريخ الانتهاء", s.expiration, true)}
-      ${kv("المنطقة (Zone)", zone)}
-      ${kv("IP / MAC", (s.ip || "—") + " / " + (s.mac || "—"), true)}
-      ${kv("مدة الاتصال / الاستهلاك", `${ftthSafeUptime(s.uptime)} • ${ftthSafeBytes(s.traffic)}`)}
+    <!-- 1. بطاقة البطل الكاملة (FTTH 1:1) -->
+    <div class="card m3-det-hero">
+      <div class="m3-det-hero-top">
+        <div style="display:flex;align-items:center;gap:11px;min-width:0">
+          <div class="m3-sub-av-wrap">
+            <div class="mgr-avatar ${tone}" style="width:48px;height:48px;font-size:18px">${escHtml((s.fullName || s.username || "م").charAt(0))}</div>
+            <span class="m3-sub-dot ${tone}"></span>
+          </div>
+          <div style="min-width:0">
+            <div style="font-size:17px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(s.fullName || s.username)}</div>
+            <div style="font-size:12px;color:var(--m-muted);margin-top:2px;cursor:pointer" dir="ltr" onclick="ftthSafeCopy('${escHtml(s.username)}', this)">${escHtml(s.username)}</div>
+          </div>
+        </div>
+        <span class="mgr-pill ${stCls}">${stTxt}</span>
+      </div>
+
+      <div class="m3-det-cycle">
+        <div class="m3-det-cycle-row">
+          <div>
+            <b class="m3-st-val ${tone}" style="font-size:28px;display:inline">${daysNum}</b>
+            <span style="font-size:12px;color:var(--m-muted);font-weight:700;margin-right:4px">${s.isActive ? "يوم متبقي" : "منتهي"}</span>
+          </div>
+          <div style="text-align:left">
+            <div style="font-size:10.5px;color:var(--m-muted)">تاريخ الانتهاء</div>
+            <b style="font-size:12.5px;color:var(--m-text)" dir="ltr">${escHtml(String(s.expiration || "—").slice(0, 16))}</b>
+          </div>
+        </div>
+        <div class="m3-days-track" style="height:6px;margin:8px 0 0"><div class="m3-days-fill ${tone}" style="width:${daysPct}%"></div></div>
+      </div>
+
+      <div class="m3-det-comm">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:10px;color:var(--m-muted);font-weight:700">هاتف المشترك</div>
+          <div style="font-size:13.5px;font-weight:800;color:${hasPh ? "var(--m-text)" : "var(--m-muted)"}" dir="ltr">${hasPh ? escHtml(effPh) : "لا يوجد رقم هاتف مسجّل"}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          ${hasPh ? `<button type="button" class="m3-tonal-pill wa" onclick="openWebWhatsAppMenu(${st.uid})">واتساب</button>
+          <a class="m3-tonal-pill call" href="tel:${escHtml(effPh)}">اتصال</a>
+          <button type="button" class="m3-tonal-pill neutral" onclick="openWebPhoneModal(${st.uid})">تعديل</button>`
+          : `<button type="button" class="m3-tonal-pill primary" onclick="openWebPhoneModal(${st.uid})">+ إضافة رقم هاتف</button>`}
+        </div>
+      </div>
+
+      <button type="button" class="hdet-cta-main" onclick="openFtthPurchaseModal(${st.uid})">تفعيل / تجديد الاشتراك</button>
+      <div class="hdet-sub-row" style="${subId ? "" : "grid-template-columns:1fr"}">
+        <button type="button" class="hdet-sub-btn blue" onclick="openFtthPurchaseModal(${st.uid})">تغيير الباقة</button>
+        ${subId ? `<button type="button" class="hdet-sub-btn amber" onclick="ftthSubQuickAction('${escHtml(subId)}','${isSuspended ? "unsuspend" : "suspend"}')">${isSuspended ? "إلغاء التعليق" : "تعليق الاشتراك"}</button>` : ""}
+      </div>
+      <div id="ftthSubActionMsg" class="status" style="display:none;margin-top:8px"></div>
     </div>
-    <div class="box">
-      <div class="ftth-sec-hd">👤 البيانات الشخصية والاتصال</div>
-      ${kv("الاسم الكامل", s.fullName)}
-      ${kv("رقم الموبايل", mobile, true)}
-      ${secPh ? kv("هاتف ثانوي", secPh, true) : ""}
-      ${email ? kv("البريد الإلكتروني", email, true) : ""}
-      ${kv("العنوان", addr)}
+
+    <!-- 2. شبكة Bento 2×2 تونالية تفاعلية -->
+    <div class="m3-det-kpi-grid">
+      <div class="m3-det-kpi blue">
+        <span>المنطقة (Zone)</span>
+        <b dir="ltr">${escHtml(zone)}</b>
+        <small style="font-size:10.5px;opacity:.75;margin-top:2px;display:block" dir="ltr">${escHtml(s.fat || "FTTH")}</small>
+      </div>
+      <div class="m3-det-kpi plum" style="cursor:pointer" onclick="openFtthPurchaseModal(${st.uid})">
+        <span>الباقة الحالية</span>
+        <b dir="ltr">${escHtml(s.profile || "—")}</b>
+        <small style="font-size:10.5px;opacity:.75;margin-top:2px;display:block">اضغط للتغيير ‹</small>
+      </div>
+      <div class="m3-det-kpi slate">
+        <span>محفظة المشترك</span>
+        <b dir="ltr">${fmtIqdNum(w.balance || 0, w.currency || "IQD")}</b>
+      </div>
+      <div class="m3-det-kpi ${debtVal > 0 ? "amber" : "teal"}" style="cursor:pointer" onclick="window.__haronDebtModal && window.__haronDebtModal(${st.uid})">
+        <span>الدين المسجل</span>
+        <b dir="ltr">${debtVal.toLocaleString("en-US")} IQD</b>
+        <small style="font-size:10.5px;opacity:.85;margin-top:2px;display:block">إضافة / تسديد ‹</small>
+      </div>
     </div>
-    <div class="box">
-      <div class="ftth-sec-hd">💳 محفظة المشترك</div>
-      ${kv("الرصيد", fmtIqdNum(w.balance || 0, w.currency || "IQD"), true)}
+
+    <!-- 3. الشبكة والجلسة الحية -->
+    <div class="card m3-det-card">
+      <div class="hdet-sec-head">
+        <div class="m3-det-sec-title">الشبكة والجلسة الحية</div>
+        <span class="mgr-pill ${stCls}" style="font-size:11px;padding:3px 10px">${s.isOnline ? "● متصل" : escHtml(subStatus)}</span>
+      </div>
+      <div class="m3-det-ip-box" onclick="ftthSafeCopy('${escHtml(s.ip || "")}', this)">
+        <span>عنوان الآيبي (IP · اضغط للنسخ)</span>
+        <b dir="ltr">${escHtml(s.ip || "—")}</b>
+      </div>
+      <div class="hdet-mini-grid2">
+        <div class="hdet-mini-tile"><span>مدة الاتصال</span><b dir="ltr">${ftthSafeUptime(s.uptime)}</b></div>
+        <div class="hdet-mini-tile"><span>الاستهلاك</span><b dir="ltr">${ftthSafeBytes(s.traffic)}</b></div>
+      </div>
+      <div class="kv-row"><span>معرف الاشتراك</span><b dir="ltr" style="cursor:pointer" onclick="ftthSafeCopy('${escHtml(subId || "")}', this)">${escHtml(subId || "—")}</b></div>
+      <div class="kv-row" style="border:none;padding-bottom:0"><span>Caller-ID / MAC</span><b dir="ltr" style="cursor:pointer" onclick="ftthSafeCopy('${escHtml(s.mac || "")}', this)">${escHtml(s.mac || "—")}</b></div>
+      ${subId ? `<button type="button" class="m3-det-danger-btn" onclick="ftthSubQuickAction('${escHtml(subId)}','disconnect')">فصل اتصال المشترك (DISCONNECT)</button>` : ""}
     </div>
-    <div class="box">
-      <div class="ftth-sec-hd">🕒 التغييرات المجدولة (${data.sched.length})</div>
-      ${schedHtml}
+
+    <!-- 4. بيانات الحساب والاتصال -->
+    <div class="card m3-det-card">
+      <div class="m3-det-sec-title">بيانات الحساب والاتصال</div>
+      <div class="kv-row"><span>الاسم الكامل</span><b>${escHtml(s.fullName || "—")}</b></div>
+      <div class="kv-row"><span>اسم المستخدم</span><b dir="ltr" style="cursor:pointer" onclick="ftthSafeCopy('${escHtml(s.username)}', this)">${escHtml(s.username)}</b></div>
+      <div class="kv-row"><span>رقم الموبايل</span><b dir="ltr">${escHtml(mobile || effPh || "—")}</b></div>
+      ${secPh ? `<div class="kv-row"><span>هاتف ثانوي</span><b dir="ltr">${escHtml(secPh)}</b></div>` : ""}
+      ${email ? `<div class="kv-row"><span>البريد الإلكتروني</span><b dir="ltr">${escHtml(email)}</b></div>` : ""}
+      <div class="kv-row" style="border:none;padding-bottom:0"><span>العنوان</span><b>${escHtml(addr)}</b></div>
     </div>
-    <div class="box">
-      <div class="ftth-sec-hd">🔧 مهام المشترك (${data.tasks.length})</div>
-      ${tasksHtml}
-    </div>
-    <div class="box">
-      <div class="ftth-sec-hd">🎫 تذاكر الدعم (${data.tickets.length})</div>
-      ${tickHtml}
+
+    <!-- 5. السجلات والتذاكر (قابلة للطي للحفاظ على نظافة الصفحة) -->
+    <div class="card m3-det-card">
+      <div class="m3-det-sec-title">السجلات والمهام والدعم</div>
+      <details style="margin-bottom:8px;background:var(--m-surface,rgba(15,23,42,.45));border:1px solid var(--m-border);border-radius:14px;padding:9px 11px">
+        <summary style="font-size:13px;font-weight:800;color:var(--m-text);cursor:pointer">🕒 التغييرات المجدولة (${data.sched.length})</summary>
+        <div style="margin-top:8px">${schedHtml}</div>
+      </details>
+      <details style="margin-bottom:8px;background:var(--m-surface,rgba(15,23,42,.45));border:1px solid var(--m-border);border-radius:14px;padding:9px 11px">
+        <summary style="font-size:13px;font-weight:800;color:var(--m-text);cursor:pointer">🔧 مهام المشترك (${data.tasks.length})</summary>
+        <div style="margin-top:8px">${tasksHtml}</div>
+      </details>
+      <details style="background:var(--m-surface,rgba(15,23,42,.45));border:1px solid var(--m-border);border-radius:14px;padding:9px 11px">
+        <summary style="font-size:13px;font-weight:800;color:var(--m-text);cursor:pointer">🎫 تذاكر الدعم (${data.tickets.length})</summary>
+        <div style="margin-top:8px">${tickHtml}</div>
+      </details>
     </div>
   `;
 }

@@ -504,68 +504,208 @@ async function elFetchUserDetail(uid) {
   return det;
 }
 
-async function elOpenDetails(intId) {
-  const s = (window.allSubs || []).find((x) => x.id === intId) || { id: intId, username: elResolveUid(intId), fullName: elResolveUid(intId), profile: "Earthlink", expiration: "—", days: 0, isOnline: false, isActive: true };
-  const uid = elResolveUid(intId, s.username);
-  const stColor = s.isOnline ? "green" : (s.isActive && s.days <= 5 ? "amber" : "red");
-  const stLabel = s.isOnline ? "● متصل" : (s.isActive ? "● غير متصل" : "● منتهي");
-  const pct = Math.max(0, Math.min(100, Math.round((Math.max(0, s.days) / 30) * 100)));
+let _elDetActiveState = null;
 
-  elOpenSheet(s.fullName || uid, `إيرثلنك · ${uid}`, `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
-      <div style="display:flex;align-items:center;gap:10px">
-        <div class="mgr-avatar ${stColor}">${elEsc((s.fullName || uid).charAt(0).toUpperCase())}</div>
-        <div>
-          <div style="font-size:16px;font-weight:800">${elEsc(s.fullName || uid)}</div>
-          <div style="font-size:12px;color:var(--m-muted)" dir="ltr">${elEsc(uid)}</div>
+window.__haronRenderElDetail = function () {
+  const st = _elDetActiveState;
+  const box = document.getElementById("detTabBody");
+  if (!st || !box) return;
+  const s = (window.allSubs || []).find((x) => Number(x.id) === Number(st.intId)) || st.s;
+  const uid = st.uid;
+  const det = st.det || null;
+
+  const tone = !s.isActive ? "red" : (Number(s.days) <= 5 ? "amber" : (s.isOnline ? "green" : "red"));
+  const stTxt = s.isOnline ? "● متصل الآن" : (s.isActive ? "● غير متصل" : "● منتهي");
+  const stCls = s.isOnline ? "green" : "red";
+  const daysNum = s.isActive ? Math.max(0, Number(s.days || 0)) : 0;
+  const daysPct = s.isActive ? Math.max(6, Math.min(100, Math.round((daysNum / 30) * 100))) : 0;
+
+  const rawPh = (det && det.phone && det.phone !== "—" && det.phone !== "null") ? det.phone : "";
+  if (rawPh && !s.phone) s.phone = rawPh;
+  const effPh = (typeof window.getEffectiveWebPhone === "function") ? window.getEffectiveWebPhone(s) : (s.phone || rawPh || "");
+  const hasPh = String(effPh).replace(/\D/g, "").length >= 7;
+
+  const debtVal = Math.round(
+    (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? window.HaronDebtEngine.resolveEffectiveDebt(st.intId, Number(s.loan || 0))
+      : Number(s.loan || 0)
+  );
+  const ipVal = (det && det.ip && det.ip !== "—") ? det.ip : (s.ip || "");
+  const macVal = (det && det.mac && det.mac !== "—") ? det.mac : (s.mac || "");
+  if (ipVal) s.ip = ipVal;
+  if (macVal) s.mac = macVal;
+
+  const linkedSec = (typeof getSubscriberSector === "function") ? getSubscriberSector(uid) : "";
+  const fmtSpd = (v) => (typeof fmtSpeedVal === "function") ? fmtSpeedVal(v) : (Number(v || 0).toFixed(2) + " Mbps");
+  const fmtUp = (v) => (typeof fmtSessionHMS === "function") ? fmtSessionHMS(v) : "—";
+  const fmtTrf = (v) => (typeof fmtBytes === "function") ? fmtBytes(v) : "0 B";
+  const detIsActive = det ? !!det.isActive : !!s.isActive;
+
+  box.innerHTML = `
+    <!-- 1. بطاقة البطل الكاملة (إيرثلنك 1:1) -->
+    <div class="card m3-det-hero">
+      <div class="m3-det-hero-top">
+        <div style="display:flex;align-items:center;gap:11px;min-width:0">
+          <div class="m3-sub-av-wrap">
+            <div class="mgr-avatar ${tone}" style="width:48px;height:48px;font-size:18px">${elEsc((s.fullName || uid).charAt(0).toUpperCase())}</div>
+            <span class="m3-sub-dot ${tone}"></span>
+          </div>
+          <div style="min-width:0">
+            <div style="font-size:17px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${elEsc(s.fullName || uid)}</div>
+            <div style="font-size:12px;color:var(--m-muted);margin-top:2px;cursor:pointer" dir="ltr" onclick="copyField('${elEsc(uid)}', this)">${elEsc(uid)}</div>
+          </div>
+        </div>
+        <span class="mgr-pill ${stCls}">${stTxt}</span>
+      </div>
+
+      <div class="m3-det-cycle">
+        <div class="m3-det-cycle-row">
+          <div>
+            <b class="m3-st-val ${tone}" style="font-size:28px;display:inline">${daysNum}</b>
+            <span style="font-size:12px;color:var(--m-muted);font-weight:700;margin-right:4px">${s.isActive ? "يوم متبقي" : "منتهي"}</span>
+          </div>
+          <div style="text-align:left">
+            <div style="font-size:10.5px;color:var(--m-muted)">تاريخ الانتهاء</div>
+            <b style="font-size:12.5px;color:var(--m-text)" dir="ltr">${elEsc(String(s.expiration || "—").slice(0, 16))}</b>
+          </div>
+        </div>
+        <div class="m3-days-track" style="height:6px;margin:8px 0 0"><div class="m3-days-fill ${tone}" style="width:${daysPct}%"></div></div>
+      </div>
+
+      <div class="m3-det-comm">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:10px;color:var(--m-muted);font-weight:700">هاتف المشترك</div>
+          <div style="font-size:13.5px;font-weight:800;color:${hasPh ? "var(--m-text)" : "var(--m-muted)"}" dir="ltr">${hasPh ? elEsc(effPh) : "لا يوجد رقم هاتف مسجّل"}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          ${hasPh ? `<button type="button" class="m3-tonal-pill wa" onclick="openWebWhatsAppMenu(${st.intId})">واتساب</button>
+          <a class="m3-tonal-pill call" href="tel:${elEsc(effPh)}">اتصال</a>
+          <button type="button" class="m3-tonal-pill neutral" onclick="openWebPhoneModal(${st.intId})">تعديل</button>`
+          : `<button type="button" class="m3-tonal-pill primary" onclick="openWebPhoneModal(${st.intId})">+ إضافة رقم هاتف</button>`}
         </div>
       </div>
-      <span class="mgr-pill ${s.isOnline ? "green" : "red"}">${stLabel}</span>
-    </div>
 
-    <div class="mgr-glass-days">
-      <div style="font-size:12px;color:var(--m-muted)">الأيام المتبقية</div>
-      <div class="big-num">${s.isActive ? Math.max(0, s.days) : 0}</div>
-      <div class="mgr-prog-track"><div class="mgr-prog-fill" style="width:${pct}%"></div></div>
-      <div style="font-size:11.5px;color:var(--m-muted)">الانتهاء: <b dir="ltr">${elEsc(s.expiration || "—")}</b></div>
-    </div>
-
-    <button type="button" class="btn btn-green" style="margin-bottom:8px" onclick="elOpenRefillModal(${intId})">↻ تفعيل / تجديد الاشتراك</button>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-      <button type="button" class="btn btn-ghost" style="color:var(--m-sky)" onclick="elOpenChangeAccountModal('${elEsc(uid)}')">🔄 تغيير الباقة</button>
-      <button type="button" class="btn btn-amber" onclick="elDoExtend(${intId})">⏱ تمديد (تيست)</button>
-    </div>
-
-    <div id="elDetLiveBox" class="box">⏳ جاري جلب تفاصيل المشترك من إيرثلنك...</div>
-  `);
-
-  try {
-    const det = await elFetchUserDetail(uid);
-    const box = document.getElementById("elDetLiveBox");
-    if (!box) return;
-    box.innerHTML = `
-      <div class="ftth-sec-hd">معلومات الحساب والشبكة</div>
-      <div class="ftth-kv"><span>الباقة الحالية</span><b>${elEsc(s.profile || "—")}</b></div>
-      <div class="ftth-kv"><span>الهاتف</span><b dir="ltr">${elEsc(det.phone)}</b></div>
-      <div class="ftth-kv"><span>IP</span><b dir="ltr">${elEsc(det.ip || s.ip || "—")}</b></div>
-      <div class="ftth-kv"><span>MAC</span><b dir="ltr">${elEsc(det.mac || s.mac || "—")}</b></div>
-      <div class="ftth-kv"><span>Router IP</span><b dir="ltr">${elEsc(det.routerIp || "—")}</b></div>
-      <div class="ftth-kv"><span>تاريخ الإنشاء</span><b dir="ltr">${elEsc(det.createdAt)}</b></div>
-      <div class="ftth-kv"><span>آخر دفعة</span><b dir="ltr">${elEsc(det.lastPayment)}</b></div>
-      <div class="ftth-kv"><span>الملاحظات</span><b>${elEsc(det.notes || "—")}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-sky)" onclick="elDoLockMac('${elEsc(uid)}')">🔒 قفل الماك</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-amber)" onclick="elDoResetMac('${elEsc(uid)}')">↺ تصفير الماك</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="color:${det.isActive ? "var(--m-red)" : "var(--m-green)"}" onclick="elDoToggleActive('${elEsc(uid)}', ${!det.isActive})">${det.isActive ? "⏸ إيقاف الحساب" : "✅ تفعيل الحساب"}</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-green)" onclick="elOpenPaymentsModal('${elEsc(uid)}')">🧾 فواتير المشترك</button>
+      <button type="button" class="hdet-cta-main" onclick="elOpenRefillModal(${st.intId})">تفعيل / تجديد الاشتراك</button>
+      <div class="hdet-sub-row">
+        <button type="button" class="hdet-sub-btn blue" onclick="elOpenChangeAccountModal('${elEsc(uid)}')">تغيير الباقة</button>
+        <button type="button" class="hdet-sub-btn amber" onclick="elDoExtend(${st.intId})">تمديد مؤقت (Test)</button>
       </div>
+    </div>
+
+    <!-- 2. شبكة Bento 2×2 تونالية تفاعلية -->
+    <div class="m3-det-kpi-grid">
+      <div class="m3-det-kpi blue">
+        <span>الاستهلاك اليومي</span>
+        <b id="detLiveTraffic" dir="ltr">${fmtTrf(s.traffic)}</b>
+        <small style="font-size:10.5px;opacity:.7;margin-top:2px;display:block">إيرثلنك</small>
+      </div>
+      <div class="m3-det-kpi plum" style="cursor:pointer" onclick="elOpenChangeAccountModal('${elEsc(uid)}')">
+        <span>الباقة الحالية</span>
+        <b dir="ltr">${elEsc(s.profile || "—")}</b>
+        <small style="font-size:10.5px;opacity:.75;margin-top:2px;display:block">اضغط للتغيير ‹</small>
+      </div>
+      <div class="m3-det-kpi slate" style="cursor:pointer" onclick="elOpenPaymentsModal('${elEsc(uid)}')">
+        <span>آخر دفعة</span>
+        <b dir="ltr" style="font-size:13px">${elEsc((det && det.lastPayment) || "—")}</b>
+        <small style="font-size:10.5px;opacity:.75;margin-top:2px;display:block">سجل الفواتير ‹</small>
+      </div>
+      <div class="m3-det-kpi ${debtVal > 0 ? "amber" : "teal"}" style="cursor:pointer" onclick="window.__haronDebtModal && window.__haronDebtModal(${st.intId})">
+        <span>الدين المسجل</span>
+        <b dir="ltr">${debtVal.toLocaleString("en-US")} IQD</b>
+        <small style="font-size:10.5px;opacity:.85;margin-top:2px;display:block">إضافة / تسديد ‹</small>
+      </div>
+    </div>
+
+    <!-- 3. الشبكة والجلسة الحية -->
+    <div class="card m3-det-card">
+      <div class="hdet-sec-head">
+        <div class="m3-det-sec-title">الشبكة والجلسة الحية</div>
+        <span class="mgr-pill ${stCls}" style="font-size:11px;padding:3px 10px">${s.isOnline ? "● متصل" : "● غير متصل"}</span>
+      </div>
+      <div class="m3-det-ip-box" onclick="copyField('${elEsc(ipVal)}', this)">
+        <span>عنوان الآيبي (IP · اضغط للنسخ)</span>
+        <b id="detLiveIpVal" dir="ltr">${elEsc(ipVal || "—")}</b>
+      </div>
+      <div class="m3-det-speed-row">
+        <div class="m3-det-spd dl"><span>⬇ التحميل الآن</span><b id="detLiveDn" dir="ltr">${fmtSpd(s.dn)}</b></div>
+        <div class="m3-det-spd ul"><span>⬆ الرفع الآن</span><b id="detLiveUp" dir="ltr">${fmtSpd(s.up)}</b></div>
+      </div>
+      <div class="hdet-mini-grid2">
+        <div class="hdet-mini-tile"><span>مدة الجلسة</span><b id="detLiveUptime" dir="ltr">${fmtUp(s.uptime)}</b></div>
+        <div class="hdet-mini-tile"><span>Router IP</span><b dir="ltr" style="cursor:pointer" onclick="copyField('${elEsc((det && det.routerIp) || "")}', this)">${elEsc((det && det.routerIp) || "—")}</b></div>
+      </div>
+      <div class="kv-row" style="border:none;padding-bottom:0"><span>Caller-ID / MAC</span><b id="detLiveMacVal" dir="ltr" style="cursor:pointer" onclick="copyField('${elEsc(macVal)}', this)">${elEsc(macVal || "—")}</b></div>
+    </div>
+
+    <!-- 4. بيانات الحساب وإجراءات إيرثلنك -->
+    <div class="card m3-det-card">
+      <div class="hdet-sec-head">
+        <div class="m3-det-sec-title">بيانات الحساب · إيرثلنك</div>
+        ${st.loading ? `<span style="font-size:11px;color:#38BDF8;font-weight:700">↻ جاري التحديث...</span>` : ""}
+      </div>
+      ${st.error ? `<div style="font-size:12px;color:var(--m-red);margin-bottom:8px">${elEsc(st.error)}</div>` : ""}
+
+      <div class="hdet-inline-tile" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer" onclick="openWebSectorPickerModal && openWebSectorPickerModal(${st.intId})">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:var(--m-muted);margin-bottom:2px">السكتر / AP المتصل</div>
+          <div style="font-size:14px;font-weight:800;color:${linkedSec ? "var(--m-text)" : "var(--m-muted)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${linkedSec ? elEsc(linkedSec) : "غير محدد · اضغط لاختيار السكتر"}</div>
+        </div>
+        <span class="m3-tonal-pill ${linkedSec ? "call" : "primary"}" style="flex-shrink:0">${linkedSec ? "تغيير" : "اختيار"}</span>
+      </div>
+
+      <div class="kv-row"><span>تاريخ الإنشاء</span><b dir="ltr">${elEsc((det && det.createdAt) || "—")}</b></div>
+      <div class="kv-row"><span>آخر دفعة</span><b dir="ltr">${elEsc((det && det.lastPayment) || "—")}</b></div>
+      <div class="kv-row" style="border:none;padding-bottom:6px"><span>الملاحظات</span><b>${elEsc((det && det.notes) || "—")}</b></div>
+
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
         <button type="button" class="btn btn-sm btn-ghost" onclick="elOpenEditUserModal('${elEsc(uid)}')">✏️ تعديل البيانات</button>
         <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-amber)" onclick="elOpenChangeUserPassModal('${elEsc(uid)}')">🔑 كلمة المرور</button>
-      </div>`;
+        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-sky)" onclick="elDoLockMac('${elEsc(uid)}')">🔒 قفل الماك</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-amber)" onclick="elDoResetMac('${elEsc(uid)}')">↺ تصفير الماك</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-green)" onclick="elOpenPaymentsModal('${elEsc(uid)}')">🧾 فواتير المشترك</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="color:${detIsActive ? "var(--m-red)" : "var(--m-green)"}" onclick="elDoToggleActive('${elEsc(uid)}', ${!detIsActive})">${detIsActive ? "⏸ إيقاف الحساب" : "✅ تفعيل الحساب"}</button>
+      </div>
+    </div>
+  `;
+};
+
+async function elOpenDetails(intId) {
+  const s = (window.allSubs || []).find((x) => Number(x.id) === Number(intId)) || { id: intId, username: elResolveUid(intId), fullName: elResolveUid(intId), profile: "Earthlink", expiration: "—", days: 0, isOnline: false, isActive: true };
+  const uid = elResolveUid(intId, s.username);
+  const cachedDet = elDetailCache[uid.toLowerCase()] || null;
+
+  _elDetActiveState = { intId, uid, s, det: cachedDet, loading: true, error: "" };
+
+  if (typeof window.__haronOpenDetailShell === "function") {
+    window.__haronOpenDetailShell({
+      uid: intId,
+      title: s.fullName || uid,
+      subtitle: `${uid} · إيرثلنك`,
+      infoLabel: "بيانات المشترك",
+      devLabel: "جهاز المشترك",
+      tabHandler: "switchDetailTab"
+    });
+  }
+  window.__haronRenderElDetail();
+
+  try {
+    const det = await elFetchUserDetail(uid);
+    if (_elDetActiveState && _elDetActiveState.intId === intId) {
+      _elDetActiveState.det = det;
+      _elDetActiveState.loading = false;
+      _elDetActiveState.error = "";
+      if (typeof activeDetailTab === "undefined" || activeDetailTab === "info") {
+        window.__haronRenderElDetail();
+      }
+    }
   } catch (e) {
-    const box = document.getElementById("elDetLiveBox");
-    if (box) box.innerHTML = `<div style="color:var(--m-red)">${elEsc(e.message)}</div>`;
+    if (_elDetActiveState && _elDetActiveState.intId === intId) {
+      _elDetActiveState.loading = false;
+      _elDetActiveState.error = e.message || "تعذر جلب تفاصيل المشترك";
+      if (typeof activeDetailTab === "undefined" || activeDetailTab === "info") {
+        window.__haronRenderElDetail();
+      }
+    }
   }
 }
 
