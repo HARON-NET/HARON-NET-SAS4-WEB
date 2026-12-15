@@ -447,6 +447,30 @@ async function detailDoActivate(uid, pr) {
   if (b) b.disabled = false;
   if (r.ok && r.json && Number(r.json.status) === 200) {
     setDetActionMsg("تم تفعيل اشتراك المشترك بنجاح ✓", true);
+    const _sObj = (window.allSubs || []).find(x => Number(x.id) === Number(uid)) || {};
+    if (!isPaid && Number(pr) > 0 && window.HaronDebtEngine && typeof window.HaronDebtEngine.adjustUserDebt === "function") {
+      try { await window.HaronDebtEngine.adjustUserDebt(uid, Number(pr), `تفعيل اشتراك غير مدفوع (${_sObj.profile || ""})`); } catch (_) {}
+    }
+    const _effDebt = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? window.HaronDebtEngine.resolveEffectiveDebt(uid, Number(_sObj.loan || 0))
+      : (Number(_sObj.loan || 0) + (!isPaid ? Number(pr || 0) : 0));
+    const _ph = (typeof getEffectiveWebPhone === "function") ? getEffectiveWebPhone(_sObj) : (_sObj.phone || "");
+    const _comp = _sObj.sourceCompanyName || (typeof window.__haronResolveCompanyName === "function" ? window.__haronResolveCompanyName(localStorage.getItem("sas4_login_url") || "", "sas4") : "SAS4");
+    const _exp = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    if (typeof window.openWebActivationExportModal === "function") {
+      window.openWebActivationExportModal({
+        subscriberName: _sObj.fullName || _sObj.username || String(uid),
+        username: _sObj.username || String(uid),
+        phone: _ph,
+        portalName: _comp,
+        planName: _sObj.profile || "—",
+        amount: Number(pr || 0),
+        isPaid,
+        addedDebt: !isPaid ? Number(pr || 0) : 0,
+        totalDebt: _effDebt,
+        expiryDate: _exp
+      });
+    }
     refreshAll();
     setTimeout(() => openDetails(uid), 700);
   } else setDetActionMsg(trMsg(r.json && r.json.message), false);

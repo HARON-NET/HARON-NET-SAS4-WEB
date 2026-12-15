@@ -719,6 +719,25 @@ async function elSubmitRefill(uid) {
     }
     showMsg(`تم تجديد اشتراك (${uid}) بنجاح ✓`, true);
     elToast(`تم تجديد (${uid}) بنجاح ✓`);
+    if (typeof window.openWebActivationExportModal === "function") {
+      const _amtDebt = !_isPaid ? (parseFloat(String(document.getElementById("elRefDebtAmt")?.value || "0").replace(/,/g, "")) || 0) : 0;
+      const _totD = (_subObj && window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+        ? window.HaronDebtEngine.resolveEffectiveDebt(_subObj.id, Number(_subObj.loan || 0))
+        : (Number((_subObj && _subObj.loan) || 0) + _amtDebt);
+      window.openWebActivationExportModal({
+        subscriberName: (_subObj && _subObj.fullName) || uid,
+        username: uid,
+        phone: (_subObj && typeof window.getEffectiveWebPhone === "function") ? window.getEffectiveWebPhone(_subObj) : ((_subObj && _subObj.phone) || ""),
+        portalName: "إيرثلنك",
+        planName: _pkgName || (_subObj && _subObj.profile) || "Earthlink",
+        amount: _amtDebt,
+        isPaid: _isPaid,
+        addedDebt: _amtDebt,
+        totalDebt: _totD,
+        expiryDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+        note: notes || ""
+      });
+    }
     elLoadMetrics(); elLoadSubs(true);
   } catch (e) {
     showMsg(e.message || "فشل التجديد", false);

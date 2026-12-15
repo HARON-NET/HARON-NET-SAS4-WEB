@@ -2298,6 +2298,23 @@ async function ftthSubmitPurchase() {
       }
     } else {
       await ftthFinalizePurchaseUi(orderNum, reqId);
+      if (typeof window.openWebActivationExportModal === "function") {
+        const _fSub = (window.allSubs || []).find(x => String(x.id) === String(st.customerId || st.subId) || String(x.username || "") === String(st.username || "")) || {};
+        const _expD = new Date(Date.now() + (Number(st.months || 1) * 30) * 86400000).toISOString().slice(0, 10);
+        window.openWebActivationExportModal({
+          subscriberName: _fSub.fullName || st.customerName || st.subId || "مشترك FTTH",
+          username: _fSub.username || st.username || String(st.subId || ""),
+          phone: (typeof window.getEffectiveWebPhone === "function") ? window.getEffectiveWebPhone(_fSub) : (_fSub.phone || ""),
+          portalName: "الوطني FTTH",
+          planName: `${plan.planName} (${st.months} شهر)`,
+          amount: simPrice,
+          isPaid: true,
+          addedDebt: 0,
+          totalDebt: Number(_fSub.loan || 0),
+          expiryDate: _expD,
+          note: orderNum ? `رقم الطلب: ${orderNum}` : ""
+        });
+      }
     }
   } else {
     if (msg) { msg.style.color = "#FCA5A5"; msg.textContent = ftthExtractErr(r, "فشل تنفيذ التفعيل"); }
