@@ -2309,7 +2309,8 @@ window.submitWebManualRef = submitWebManualRef;
     // إخفاء خيار التجربة المجانية تماماً للمستخدم المسجّل/التجريبي مسبقاً، وإظهاره فقط للجديد كلياً
     const trBtn = document.getElementById("licTrialToggleBtn");
     const tBox = document.getElementById("cloudTrialBox");
-    if (locked || (st && st.allowed)) {
+    const isPaidCloudActive = Boolean(st && st.cloud && st.allowed && !st.isTrial);
+    if (locked || isPaidCloudActive) {
       if (trBtn) trBtn.style.display = "none";
       if (tBox) tBox.style.display = "none";
     } else {
@@ -2369,25 +2370,42 @@ window.submitWebManualRef = submitWebManualRef;
   if (typeof openLicenseModal === "function") {
     const __origOpenLicenseModal = openLicenseModal;
     openLicenseModal = async function (allowClose = true) {
+      window.licAllowClose = allowClose;
       await __origOpenLicenseModal(allowClose);
+      window.currentLicStatus = currentLicStatus;
       await window.__haronSyncWebIdentityUI(allowClose);
-      // HARON_ACTIVE_SUB_ACTIVATE_STEP: للحساب المفعّل، افتح شاشة إدارة المفتاح والتجديد مباشرةً
+      // HARON_ACTIVE_SUB_ACTIVATE_STEP: للحساب السحابي المدفوع فقط افتح إدارة الاشتراك؛ الوكيل الجديد يبقى على التجربة 30 يوماً
       try {
         const st = currentLicStatus || (typeof Sas4License !== "undefined" ? await Sas4License.status() : null);
-        const alreadyActive = Boolean(allowClose && st && (st.ok || st.allowed || st.state === "active" || st.state === "trial"));
+        window.currentLicStatus = st;
+        const alreadyActivePaid = Boolean(allowClose && st && st.cloud && st.allowed && !st.isTrial);
+        const isLockedOrBlocked = Boolean(
+          (typeof Sas4License !== "undefined" && typeof Sas4License.isIdentityLocked === "function" && Sas4License.isIdentityLocked()) ||
+          (st && /(استهلك|موقوف|محظور)/i.test(String(st.summary || "")))
+        );
         const lm = document.getElementById("licenseModal");
         const togBtn = document.getElementById("licTrialToggleBtn");
         if (togBtn) togBtn.style.display = "block";
-        if (alreadyActive && lm) {
-          if (typeof window.setWebOnboardingStep === "function") {
-            window.setWebOnboardingStep("activate");
+        if (lm) {
+          if (alreadyActivePaid || isLockedOrBlocked) {
+            if (typeof window.setWebOnboardingStep === "function") {
+              window.setWebOnboardingStep("activate", true);
+            } else {
+              lm.setAttribute("data-step", "activate");
+            }
+            if (alreadyActivePaid) {
+              const ttl = document.getElementById("licModalTitle");
+              const sub = document.getElementById("licOnbSub");
+              if (ttl) ttl.textContent = "إدارة وتجديد الاشتراك";
+              if (sub) sub.textContent = "أدخل مفتاح اشتراك جديد أو جدّد اشتراكك مباشرةً بالبطاقة أو عبر واتساب.";
+            }
           } else {
-            lm.setAttribute("data-step", "activate");
+            if (typeof window.setWebOnboardingStep === "function") {
+              window.setWebOnboardingStep("trial", true);
+            } else {
+              lm.setAttribute("data-step", "trial");
+            }
           }
-          const ttl = document.getElementById("licModalTitle");
-          const sub = document.getElementById("licOnbSub");
-          if (ttl) ttl.textContent = "إدارة وتجديد الاشتراك";
-          if (sub) sub.textContent = "أدخل مفتاح اشتراك جديد أو جدّد اشتراكك مباشرةً بالبطاقة أو عبر واتساب.";
         }
       } catch (_) {}
     };

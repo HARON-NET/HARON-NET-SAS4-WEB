@@ -2707,8 +2707,8 @@
     paintStepDom(mode);
   }
 
-  window.setWebOnboardingStep = function (step) {
-    setStep(step, false);
+  window.setWebOnboardingStep = function (step, isAuto = false) {
+    setStep(step, !!isAuto);
   };
 
   window.toggleCloudTrialBox = function () {
@@ -2719,10 +2719,17 @@
     if (_userPickedStep) return _userPickedStep;
     const waitBox = document.getElementById("webTrialWaitBox");
     if (waitBox && getComputedStyle(waitBox).display !== "none") return "trial";
-    const keyVal = String(document.getElementById("licKeyInput")?.value || "").trim();
-    const sumTxt = String(document.getElementById("licSummary")?.textContent || "");
+    const st = window.currentLicStatus || null;
+    const sumTxt = String((st && st.summary) || document.getElementById("licSummary")?.textContent || "");
     if (/(استهلك|موقوف|محظور)/i.test(sumTxt)) return "activate";
-    if (window.licAllowClose && (keyVal.length >= 6 || /(اشتراكك|نشط|فعّال|متبقي)/i.test(sumTxt))) {
+    if (typeof window.Sas4License !== "undefined" && typeof window.Sas4License.isIdentityLocked === "function" && window.Sas4License.isIdentityLocked()) {
+      return "activate";
+    }
+    if (st && st.cloud && st.allowed && !st.isTrial) {
+      return "activate";
+    }
+    const keyVal = String(document.getElementById("licKeyInput")?.value || "").trim();
+    if (window.licAllowClose && keyVal.length >= 10 && st && st.cloud && !st.isTrial) {
       return "activate";
     }
     return "trial";

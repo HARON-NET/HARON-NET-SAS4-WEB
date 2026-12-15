@@ -967,3 +967,20 @@
   :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard { order: 9 !important; }
 }
 /* === HARON_HOME_PORTAL_RAIL_GRID_END === */
+
+/* === HARON_ONB_FIRST_SCREEN_FIX === */
+#licenseModal.haron-onb-modal {
+  z-index: 10200 !important;
+}
+.bento-trial-strip,
+.bento-trial-strip *,
+.bento-isp-card,
+.bento-isp-card *,
+.bento-login-card button,
+#licenseModal button,
+.haron-onb-dev-row {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  touch-action: manipulation;
+}
