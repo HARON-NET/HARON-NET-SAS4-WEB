@@ -654,8 +654,24 @@ function renderList() {
       daysText = `${s.days} يوم`;
     }
 
-    const debtHtml = Number(s.loan || 0) > 0
-      ? `<span class="mgr-pill amber">دين: ${Math.round(Number(s.loan)).toLocaleString("en-US")}</span>`
+    const effDebtVal = (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function")
+      ? Number(window.HaronDebtEngine.resolveEffectiveDebt(s.id, Number(s.loan || 0)))
+      : Number(s.loan || 0);
+    const waThreshCard = Math.max(1, Math.min(14, parseInt(localStorage.getItem("haron_wa_days_thresh") || "3", 10) || 3));
+    const isDebtorCard = effDebtVal > 0;
+    const isExpSoonCard = s.isActive && Number(s.days || 0) >= 0 && Number(s.days || 0) <= waThreshCard;
+    const dynAlertKind = isDebtorCard ? "debt" : "expiring";
+    const dynAlertBarHtml = (isDebtorCard || isExpSoonCard)
+      ? `<div class="haron-card-alert-bar" onclick="event.stopPropagation()">
+          <span class="haron-card-alert-tag ${isDebtorCard ? "amber" : "red"}">${isDebtorCard && isExpSoonCard ? "مديون وقريب الانتهاء" : (isDebtorCard ? "مديون" : "قريب الانتهاء")}</span>
+          <div style="display:flex;gap:5px">
+            <button type="button" class="m3-qact wa" onclick="window.haronSendSingleWaAlert ? window.haronSendSingleWaAlert(${s.id}, '${dynAlertKind}') : openWebWhatsAppMenu(${s.id})">💬 تنبيه واتساب</button>
+            <button type="button" class="m3-qact app-alert" onclick="window.haronSendSingleAppAlert && window.haronSendSingleAppAlert(${s.id}, '${dynAlertKind}', this)">🔔 تنبيه التطبيق</button>
+          </div>
+        </div>`
+      : "";
+    const debtHtml = effDebtVal > 0
+      ? `<span class="mgr-pill amber">دين: ${Math.round(effDebtVal).toLocaleString("en-US")}</span>`
       : "";
 
     const pctBar = s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0;
@@ -707,6 +723,7 @@ function renderList() {
           ${!isF ? `<button type="button" class="m3-qact renew" onclick="openRenew(${s.id})">تجديد</button>` : ""}
         </div>
       </div>
+      ${dynAlertBarHtml}
     </div>`;
   }).join("");
   if ((el.__haronLastHtml !== __haronNextHtml || !el.querySelector(".sub-card"))) {
