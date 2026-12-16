@@ -197,10 +197,13 @@
   function markGateReady() {
     window.__haronGateReady = true;
     document.documentElement.classList.remove("haron-preboot");
+    const rb = document.getElementById("haronPrebootRetry");
+    if (rb) rb.remove();
   }
 
   function unlockGate() {
     _gateActive = false;
+    document.documentElement.classList.add("haron-auth-ok");
     markGateReady();
     document.body.classList.remove("haron-gate-pending", "haron-gate-locked");
     const existing = document.getElementById(GATE_ID);
@@ -209,6 +212,7 @@
 
   function renderGate(st) {
     _gateActive = true;
+    document.documentElement.classList.remove("haron-auth-ok");
     markGateReady();
     document.body.classList.remove("haron-gate-pending");
     document.body.classList.add("haron-gate-locked");
@@ -513,9 +517,9 @@
     show: async () => renderGate(await safeStatus())
   };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootGate);
-  } else {
+  if (document.body) {
     bootGate();
+  } else {
+    document.addEventListener("DOMContentLoaded", bootGate);
   }
 })();
