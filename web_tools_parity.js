@@ -1364,21 +1364,203 @@
       .replace(/\{agent\}/g, agent);
   }
 
-  window.openWebWhatsAppQueueModal = function (tab = "expiring") {
-    _waTab = tab;
+  const HARON_ALERTS_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
+
+  function effDebtOfSub(s) {
+    const raw = Number((s && (s.loan ?? s.loanBalance)) || 0);
+    if (window.HaronDebtEngine && typeof window.HaronDebtEngine.resolveEffectiveDebt === "function") {
+      return Number(window.HaronDebtEngine.resolveEffectiveDebt(s.id, raw) || 0);
+    }
+    return raw;
+  }
+
+  function effPhoneOfSub(s) {
+    if (typeof window.getEffectiveWebPhone === "function") return window.getEffectiveWebPhone(s);
+    return String((s && (s.phone || s.mobile || s.phoneNumber)) || "").trim();
+  }
+
+  function getAlertLists() {
+    const thresh = getWaThreshold();
+    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
+    const debtors = subs
+      .filter((s) => effDebtOfSub(s) > 0.5)
+      .sort((a, b) => effDebtOfSub(b) - effDebtOfSub(a));
+    const expSoon = subs
+      .filter((s) => s.isActive && Number(s.days || 0) >= 0 && Number(s.days || 0) <= thresh)
+      .sort((a, b) => Number(a.days || 0) - Number(b.days || 0));
+    return { thresh, debtors, expSoon };
+  }
+
+  function updateHomeAlertsCardSubtitle() {
+    const subEl = document.getElementById("bentoAlertsSub");
+    if (!subEl) return;
+    const { debtors, expSoon } = getAlertLists();
+    if (Array.isArray(window.allSubs) && window.allSubs.length > 0) {
+      subEl.textContent = `المديونين: ${debtors.length} · قرب الانتهاء: ${expSoon.length} · واتساب وتنبيه التطبيق`;
+    } else {
+      subEl.textContent = "إرسال تنبيه واتساب أو تنبيه التطبيق للمديونين وقرب الانتهاء";
+    }
+  }
+  window.__haronUpdateHomeAlertsSub = updateHomeAlertsCardSubtitle;
+
+  function buildAlertMessage(s, kind) {
+    const agent = localStorage.getItem(WA_STORE_AGENT) || localStorage.getItem("web_company_name") || "إدارة الشبكة";
+    const name = s.fullName || s.username || "المشترك";
+    const debt = Math.round(effDebtOfSub(s));
+    if (kind === "debt" || (kind !== "expiring" && debt > 0)) {
+      return {
+        title: "💳 تذكير بتسديد الدين",
+        text: `مرحباً ${name}، نود تذكيركم بوجود مبلغ دين قدره ${debt.toLocaleString("en-US")} IQD على اشتراك الإنترنت (${s.profile || "الإنترنت"}). يرجى المبادرة بالتسديد، شكراً لتعاونكم.\n— ${agent}`
+      };
+    }
+    const tpl = localStorage.getItem(WA_STORE_EXP_TPL) || DEFAULT_EXP_TPL;
+    return {
+      title: "⏳ تذكير بقرب انتهاء الاشتراك",
+      text: renderWaMsg(tpl, Object.assign({}, s, { loan: debt }))
+    };
+  }
+
+  async function resolveAlertsCloudId() {
+    let phone = "", deviceId = "";
+    try {
+      if (typeof Sas4License !== "undefined" && typeof Sas4License.status === "function") {
+        const st = await Sas4License.status();
+        if (st) {
+          phone = String(st.phone || "").trim();
+          deviceId = String(st.device || "").trim();
+        }
+      }
+    } catch (_) {}
+    if (!phone && window.currentLicStatus) {
+      phone = String(window.currentLicStatus.phone || "").trim();
+      deviceId = deviceId || String(window.currentLicStatus.device || "").trim();
+    }
+    if (!deviceId && typeof Sas4License !== "undefined" && typeof Sas4License.deviceCode === "function") {
+      try { deviceId = String(await Sas4License.deviceCode() || "").trim(); } catch (_) {}
+    }
+    if (!localStorage.getItem("haron_sub_sync_secret") && typeof window.__wSubFetchInfo === "function") {
+      try { await window.__wSubFetchInfo(true); } catch (_) {}
+    }
+    const syncSecret = String(localStorage.getItem("haron_sub_sync_secret") || "").trim();
+    return { phone, deviceId, syncSecret };
+  }
+
+  async function postSubAppNoticeBatch(payload) {
+    const id = await resolveAlertsCloudId();
+    if (!id.phone) {
+      return { ok: false, error: "يجب تفعيل الاشتراك السحابي وربط تطبيق المشتركين أولاً" };
+    }
+    try {
+      const r = await fetch(HARON_ALERTS_WORKER + "/api/sub/agent/notice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify(Object.assign({
+          phone: id.phone,
+          deviceId: id.deviceId,
+          syncSecret: id.syncSecret,
+          action: "add"
+        }, payload))
+      });
+      const j = await r.json().catch(() => ({ ok: false, error: "استجابة غير صالحة" }));
+      return (r.ok && j && j.ok)
+        ? { ok: true, count: payload.targets ? payload.targets.length : 1 }
+        : { ok: false, error: (j && j.error) || "تعذر إرسال التنبيه — تأكد من ربط تطبيق المشتركين" };
+    } catch (_) {
+      return { ok: false, error: "تعذر الاتصال بالسيرفر" };
+    }
+  }
+
+  function sentStampFor(s, kind) {
+    return kind === "debt" ? ("debt_" + Math.round(effDebtOfSub(s))) : String(s.expiration || "");
+  }
+
+  window.haronSendSingleWaAlert = function (uid, kind = "expiring") {
+    const s = findSub(uid, "");
+    if (!s) return;
+    const rawPh = effPhoneOfSub(s);
+    const intl = normalizeIraqPhone(rawPh);
+    if (!intl) {
+      if (typeof window.openWebPhoneModal === "function") return window.openWebPhoneModal(s.id, "wa");
+      return toast("لا يوجد رقم هاتف مسجل لهذا المشترك");
+    }
+    const msg = buildAlertMessage(s, kind);
+    markWaSent(s.id, sentStampFor(s, kind));
+    window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg.text)}`, "_blank", "noopener");
+  };
+
+  window.haronSendSingleAppAlert = async function (uid, kind = "expiring", btnEl = null) {
+    const s = findSub(uid, "");
+    if (!s || !s.username) return toast("تعذر تحديد المشترك");
+    const oldTxt = btnEl ? btnEl.textContent : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳..."; }
+    const msg = buildAlertMessage(s, kind);
+    const res = await postSubAppNoticeBatch({
+      target: String(s.username).trim(),
+      type: kind === "debt" ? "warning" : "info",
+      title: msg.title,
+      body: msg.text
+    });
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = res.ok ? "✓ أُرسل" : oldTxt;
+      if (res.ok) setTimeout(() => { btnEl.textContent = oldTxt; }, 1800);
+    }
+    toast(res.ok ? `✓ تم إرسال تنبيه التطبيق إلى ${s.fullName || s.username}` : `✗ ${res.error}`);
+  };
+
+  window.__haronAlertsBulkWa = function (section) {
+    const { debtors, expSoon } = getAlertLists();
+    const isDebt = section === "debtors";
+    const list = isDebt ? debtors : expSoon;
+    const kind = isDebt ? "debt" : "expiring";
+    const withPh = list.filter((s) => normalizeIraqPhone(effPhoneOfSub(s)));
+    if (!withPh.length) return toast("لا يوجد مشتركين بأرقام هواتف صالحة في هذا القسم");
+    const next = withPh.find((s) => !isWaSent(s.id, sentStampFor(s, kind))) || withPh[0];
+    window.haronSendSingleWaAlert(next.id, kind);
+    renderWaModal();
+  };
+
+  window.__haronAlertsBulkApp = async function (section, btnEl) {
+    const { debtors, expSoon } = getAlertLists();
+    const isDebt = section === "debtors";
+    const list = isDebt ? debtors : expSoon;
+    const usernames = Array.from(new Set(list.map((s) => String(s.username || "").trim().toLowerCase()).filter(Boolean)));
+    if (!usernames.length) return toast("لا يوجد مشتركين في هذا القسم حالياً");
+    const lbl = isDebt ? "جميع المديونين" : "جميع قريبي الانتهاء";
+    if (!confirm(`إرسال تنبيه تطبيق المشتركين إلى ${lbl} (${usernames.length} مشترك)؟`)) return;
+    const oldTxt = btnEl ? btnEl.textContent : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ جاري الإرسال للكل..."; }
+    const agent = localStorage.getItem(WA_STORE_AGENT) || localStorage.getItem("web_company_name") || "إدارة الشبكة";
+    const payload = isDebt
+      ? {
+          targets: usernames,
+          type: "warning",
+          title: "💳 تذكير بتسديد الدين",
+          body: `مرحباً، يرجى مراجعة ${agent} لتسديد مبلغ الدين المسجّل على حساب الإنترنت الخاص بكم. شكراً لتعاونكم.`
+        }
+      : {
+          targets: usernames,
+          type: "info",
+          title: "⏳ تذكير بقرب انتهاء الاشتراك",
+          body: `مرحباً، اشتراك الإنترنت الخاص بكم لدى ${agent} قريب من الانتهاء. يرجى المبادرة بالتجديد لضمان استمرار الخدمة دون انقطاع.`
+        };
+    const res = await postSubAppNoticeBatch(payload);
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; }
+    toast(res.ok ? `✓ تم إرسال تنبيه التطبيق إلى ${usernames.length} مشترك بنجاح` : `✗ ${res.error}`);
+  };
+
+  window.openWebWhatsAppQueueModal = function (tab = "debtors") {
+    _waTab = (tab === "expiring" || tab === "templates") ? tab : "debtors";
     renderWaModal();
   };
 
   function renderWaModal() {
-    const thresh = getWaThreshold();
-    const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
-    const expSoon = subs.filter((s) => s.isActive && Number(s.days || 0) <= thresh);
-    const expired = subs.filter((s) => !s.isActive || Number(s.days || 0) <= 0);
-    const withPhone = subs.filter((s) => normalizeIraqPhone(s.phone || s.mobile || s.phoneNumber));
+    const { thresh, debtors, expSoon } = getAlertLists();
+    updateHomeAlertsCardSubtitle();
 
-    const tabBtn = (k, lbl) => {
+    const tabBtn = (k, lbl, col = "var(--m-green)") => {
       const on = _waTab === k;
-      return `<button type="button" class="btn btn-sm btn-ghost" style="${on ? "background:var(--m-green);color:#041A12;border-color:var(--m-green)" : ""}" onclick="window.openWebWhatsAppQueueModal('${k}')">${lbl}</button>`;
+      return `<button type="button" class="btn btn-sm btn-ghost" style="${on ? `background:${col};color:#041A12;border-color:${col};font-weight:900` : "font-weight:800"}" onclick="window.openWebWhatsAppQueueModal('${k}')">${lbl}</button>`;
     };
 
     let body = "";
@@ -1388,56 +1570,67 @@
       const agent = localStorage.getItem(WA_STORE_AGENT) || localStorage.getItem("web_company_name") || "";
       body = `
         <div class="box">
-          <label>عدد أيام تنبيه «قرب الانتهاء» (1 إلى 14 يوم)</label>
+          <label>عدد أيام «قرب الانتهاء» (1 إلى 14 يوم)</label>
           <input id="waCfgDays" type="number" min="1" max="14" dir="ltr" value="${thresh}">
           <label>اسم الشبكة / الوكيل (يظهر مكان {agent})</label>
           <input id="waCfgAgent" type="text" value="${esc(agent)}" placeholder="مثال: شبكة هارون نت">
           <label>قالب تنبيه قرب الانتهاء</label>
-          <textarea id="waCfgExpTpl" rows="5">${esc(expTpl)}</textarea>
+          <textarea id="waCfgExpTpl" rows="4">${esc(expTpl)}</textarea>
           <label>قالب وصل التجديد</label>
-          <textarea id="waCfgRenTpl" rows="4">${esc(renTpl)}</textarea>
-          <div style="font-size:11px;color:var(--m-muted);margin-bottom:10px;line-height:1.6">
-            المتغيرات المتاحة: <b dir="ltr">{name} {username} {days} {expiry} {profile} {debt} {debt_line} {agent}</b>
-          </div>
+          <textarea id="waCfgRenTpl" rows="3">${esc(renTpl)}</textarea>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-            <button type="button" class="btn btn-green" onclick="window.__waSaveSettings()">✓ حفظ القوالب</button>
+            <button type="button" class="btn btn-green" onclick="window.__waSaveSettings()">✓ حفظ الإعدادات</button>
             <button type="button" class="btn btn-ghost" onclick="window.__waResetTemplates()">↺ الافتراضي</button>
           </div>
         </div>
       `;
     } else {
-      const list = _waTab === "expiring" ? expSoon : (_waTab === "expired" ? expired : withPhone);
-      body = list.length ? list.slice(0, 80).map((s) => {
-        const rawPh = s.phone || s.mobile || s.phoneNumber || "";
+      const isDebtTab = _waTab === "debtors";
+      const list = isDebtTab ? debtors : expSoon;
+      const kind = isDebtTab ? "debt" : "expiring";
+
+      const topActions = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+          <button type="button" class="btn btn-green" style="margin:0;padding:11px 8px;font-size:13px" onclick="window.__haronAlertsBulkWa('${_waTab}')">💬 تنبيه واتساب</button>
+          <button type="button" class="btn" style="margin:0;padding:11px 8px;font-size:13px;background:#38BDF8;color:#041826" onclick="window.__haronAlertsBulkApp('${_waTab}', this)">🔔 تنبيه التطبيق (للكل ${list.length})</button>
+        </div>
+      `;
+
+      const itemsHtml = list.length ? list.slice(0, 150).map((s) => {
+        const rawPh = effPhoneOfSub(s);
         const intl = normalizeIraqPhone(rawPh);
-        const sent = isWaSent(s.id, s.expiration);
-        const debt = Number(s.loan || s.loanBalance || 0);
+        const sent = isWaSent(s.id, sentStampFor(s, kind));
+        const debt = Math.round(effDebtOfSub(s));
+        const badgeHtml = isDebtTab
+          ? `<span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--m-amber-bg);color:var(--m-amber)" dir="ltr">${debt.toLocaleString("en-US")} IQD</span>`
+          : `<span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:${Number(s.days || 0) <= 1 ? "var(--m-red-bg)" : "var(--m-amber-bg)"};color:${Number(s.days || 0) <= 1 ? "var(--m-red)" : "var(--m-amber)"}">${Number(s.days || 0)} يوم</span>`;
         return `<div class="box" style="margin-bottom:8px;padding:10px 12px;border-color:${sent ? "var(--m-green)" : "var(--m-border)"}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <div>
+            <div style="min-width:0">
               <b style="font-size:14px">${esc(s.fullName || s.username)}</b>
               <div style="font-size:11.5px;color:var(--m-muted);margin-top:2px" dir="ltr">${esc(s.username)} · ${esc(rawPh || "بدون رقم")}</div>
             </div>
-            <span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:${Number(s.days || 0) <= 0 ? "var(--m-red-bg)" : "var(--m-amber-bg)"};color:${Number(s.days || 0) <= 0 ? "var(--m-red)" : "var(--m-amber)"}">${Number(s.days || 0)} يوم</span>
+            ${badgeHtml}
           </div>
-          ${debt > 0 ? `<div style="font-size:11.5px;color:var(--m-amber);margin-top:4px">💳 دين مسجّل: ${Math.round(debt).toLocaleString("en-US")} IQD</div>` : ""}
-          <div style="display:flex;gap:6px;margin-top:8px">
+          ${(!isDebtTab && debt > 0) ? `<div style="font-size:11.5px;color:var(--m-amber);margin-top:4px">💳 دين إضافي: ${debt.toLocaleString("en-US")} IQD</div>` : ""}
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
             ${intl
-              ? `<button type="button" class="btn btn-sm ${sent ? "btn-ghost" : "btn-green"}" style="flex:1" onclick="window.__waSendToSub(${Number(s.id) || 0},'${esc(s.username)}')">${sent ? "✓ أُرسل (إعادة إرسال)" : "💬 إرسال عبر واتساب"}</button>`
-              : `<button type="button" class="btn btn-sm btn-ghost" style="flex:1;opacity:.65" onclick="toast('لا يوجد رقم هاتف مسجل لهذا المشترك')">بدون رقم هاتف</button>`
+              ? `<button type="button" class="btn btn-sm ${sent ? "btn-ghost" : "btn-green"}" onclick="window.haronSendSingleWaAlert(${Number(s.id) || 0},'${kind}');window.openWebWhatsAppQueueModal('${_waTab}')">${sent ? "✓ واتساب (إعادة)" : "💬 تنبيه واتساب"}</button>`
+              : `<button type="button" class="btn btn-sm btn-ghost" onclick="window.openWebPhoneModal && window.openWebPhoneModal(${Number(s.id) || 0},'wa')">+ إضافة هاتف (واتساب)</button>`
             }
-            <button type="button" class="btn btn-sm btn-ghost" onclick="window.__waCopyForSub(${Number(s.id) || 0},'${esc(s.username)}')">📋 نسخ</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="color:var(--m-sky);border-color:rgba(56,189,248,.45)" onclick="window.haronSendSingleAppAlert(${Number(s.id) || 0},'${kind}',this)">🔔 تنبيه التطبيق</button>
           </div>
         </div>`;
-      }).join("") : `<div class="box" style="text-align:center;color:var(--m-muted);padding:20px">لا يوجد مشتركين في هذا القسم حالياً.</div>`;
+      }).join("") : `<div class="box" style="text-align:center;color:var(--m-muted);padding:22px">لا يوجد مشتركين في قسم ${isDebtTab ? "المديونين" : "قرب الانتهاء"} حالياً ✓</div>`;
+
+      body = topActions + itemsHtml;
     }
 
-    openModal("💬 تنبيهات واتساب والقوالب", `قرب الانتهاء ≤ ${thresh} أيام`, `
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px">
-        ${tabBtn("expiring", `قرب الانتهاء (${expSoon.length})`)}
-        ${tabBtn("expired", `منتهي (${expired.length})`)}
-        ${tabBtn("all", `الكل (${withPhone.length})`)}
-        ${tabBtn("templates", "⚙ القوالب")}
+    openModal("🔔 تنبيهات المديونين وقرب الانتهاء", `المديونين: ${debtors.length} · قرب الانتهاء (≤ ${thresh} أيام): ${expSoon.length}`, `
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:10px">
+        ${tabBtn("debtors", `💳 المديونين (${debtors.length})`, "var(--m-amber,#F59E0B)")}
+        ${tabBtn("expiring", `⏳ قرب الانتهاء (${expSoon.length})`, "var(--m-green,#22C55E)")}
+        ${tabBtn("templates", "⚙", "var(--m-sky,#38BDF8)")}
       </div>
       ${body}
     `);
@@ -1450,14 +1643,7 @@
 
   window.__waSendToSub = function (id, uname) {
     const s = findSub(id, uname);
-    if (!s) return;
-    const intl = normalizeIraqPhone(s.phone || s.mobile || s.phoneNumber || "");
-    if (!intl) return toast("لا يوجد رقم هاتف صحيح");
-    const tpl = localStorage.getItem(WA_STORE_EXP_TPL) || DEFAULT_EXP_TPL;
-    const txt = renderWaMsg(tpl, s);
-    markWaSent(s.id, s.expiration);
-    window.open(`https://wa.me/${intl}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
-    renderWaModal();
+    if (s) window.haronSendSingleWaAlert(s.id, "expiring");
   };
 
   window.__waCopyForSub = function (id, uname) {
@@ -1476,7 +1662,8 @@
     localStorage.setItem(WA_STORE_AGENT, ag);
     localStorage.setItem(WA_STORE_EXP_TPL, exp);
     localStorage.setItem(WA_STORE_REN_TPL, ren);
-    toast("تم حفظ القوالب وإعدادات واتساب ✓");
+    toast("تم حفظ الإعدادات والقوالب ✓");
+    if (typeof window.renderList === "function") window.renderList();
     renderWaModal();
   };
 
@@ -1497,7 +1684,9 @@
         const orig = window[fn];
         const wrapped = function (...args) {
           syncHomeToolsCards();
-          return orig.apply(this, args);
+          const r = orig.apply(this, args);
+          if (typeof window.__haronUpdateHomeAlertsSub === 'function') window.__haronUpdateHomeAlertsSub();
+          return r;
         };
         wrapped.__parityWrapped = true;
         window[fn] = wrapped;

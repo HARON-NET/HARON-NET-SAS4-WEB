@@ -163,7 +163,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
-  <link rel="stylesheet" href="./web_responsive.css?v=20261216ok1">
+  <link rel="stylesheet" href="./web_responsive.css?v=20261216al1">
   <link rel="stylesheet" href="./web_polish.css?v=20261212pro14">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
@@ -491,15 +491,14 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
         </div>
 
         <!-- بطاقة تنبيهات واتساب والقوالب (نُقلت مكان شريط المساعد الذكي AI مطابقةً للتطبيق) -->
-        <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('expiring')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
-          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(34,197,94,.14));color:var(--m-green,#22C55E);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div>
+        <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('debtors')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
+          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(34,197,94,.14));color:var(--m-green,#22C55E);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات واتساب والقوالب</div>
-            <div style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيهات قرب الانتهاء مع الدين وتعديل القوالب</div>
+            <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات المديونين وقرب الانتهاء</div>
+            <div id="bentoAlertsSub" style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيه واتساب أو تنبيه التطبيق للمديونين وقرب الانتهاء</div>
           </div>
           <span style="font-size:22px;font-weight:900;color:var(--m-green,#34D399);padding:0 2px">‹</span>
         </div>
-
         <!-- شبكة الإحصائيات 3 + 2 المطابقة للتطبيق -->
         <div class="bento-stats-3">
           <div id="fc-all" class="stat-card bento-stat-card" onclick="haronHomeFilter('all')"><b id="mTotal" style="color:var(--m-text)">—</b><small>الإجمالي</small></div>
@@ -915,7 +914,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 <script>if(location.search)try{history.replaceState(null,"",location.pathname);}catch(_){}</script>
   <script src="./ftth.js?v=20261216ok1"></script>
   <script src="./earthlink.js?v=20261216ok1"></script>
-  <script src="./app.js?v=20261216ok1"></script>
+  <script src="./app.js?v=20261216al1"></script>
   <script src="./license.js?v=20261216g2"></script>
   <script src="./details.js?v=20261215p4"></script>
   <script src="./manager_theme.js?v=20261211fix7"></script>
@@ -939,8 +938,8 @@ function toggleFullScreen() {
   <script src="./web_debts_sync.js?v=20261215w2"></script>
   <script src="./web_multi_portal.js?v=20261214m3"></script>
 <script src="./web_bento_ui.js?v=20261214m3"></script>
-  <script src="./web_tools_parity.js?v=20261216ok1"></script>
-  <script src="./web_responsive.js?v=20261216ok1"></script>
+  <script src="./web_tools_parity.js?v=20261216al1"></script>
+  <script src="./web_responsive.js?v=20261216al1"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>
   <script src="./web_portal_isolation.js?v=20261214r4"></script>
