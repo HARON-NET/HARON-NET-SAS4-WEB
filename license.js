@@ -440,23 +440,12 @@ const Sas4License = (() => {
       }
     }
 
-    // 3) الفترة التجريبية المحلية (7 أيام) كخيار افتراضي قبل التسجيل السحابي
-    const end = start + LIC_TRIAL_DAYS * LIC_DAY_MS;
-    const left = Math.ceil((end - now) / LIC_DAY_MS);
-    if (left > 0) {
-      return {
-        state: "trial", allowed: true, licensed: false, cloud: false, isTrial: true,
-        phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: left,
-        maxDevices: 1, activeDevices: 1, device: dev,
-        summary: `نسخة تجريبية مجانية • متبقي ${left} يوم من أصل ${LIC_TRIAL_DAYS} أيام`
-      };
-    }
-
+    // 3) إغلاق التخطّي المحلي: الوكيل الجديد يفتح على الشاشة الأولى الموحّدة (واتساب 30 يوم أو دخول بالمفتاح / رمز الترايل)
     return {
-      state: "expired", allowed: false, licensed: false, cloud: false, isTrial: false,
+      state: "unregistered", allowed: false, licensed: false, cloud: false, isTrial: false,
       phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: 0,
       maxDevices: 1, activeDevices: 1, device: dev,
-      summary: "انتهت الفترة التجريبية — فعّل اشتراكك السحابي للمتابعة"
+      summary: "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول برقم الهاتف ومفتاح الاشتراك / رمز التجربة"
     };
   }
 
@@ -465,7 +454,7 @@ const Sas4License = (() => {
     const phone = normalizeAccountId(rawPhone);
     const key = normalizeKey(rawKey);
     if (!isValidIraqiPhone(phone)) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي حقيقي وصحيح (مثال: 07701234567)" };
-    if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك السحابي" };
+    if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك أو رمز التجربة (Trial)" };
 
     try {
       const r = await fetch(CLOUD_LIC_WORKER + endpoint, {
@@ -486,7 +475,7 @@ const Sas4License = (() => {
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
-        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || "", actDev, maxDev, {
+        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || resp.trialCode || "", actDev, maxDev, {
           email: resp.email || parsed.email || undefined,
           picture: resp.picture || undefined
         });
@@ -1227,7 +1216,7 @@ const Sas4License = (() => {
               resp.token,
               parsed.phone || ph,
               parsed.name || nm,
-              parsed.key || resp.key || "",
+              parsed.key || resp.key || resp.trialCode || "",
               Number(resp.activeDevices || 1),
               Math.max(5, Number(resp.maxDevices || 5))
             );
@@ -1465,7 +1454,11 @@ async function openLicenseModal(allowClose = true) {
     if (wBox) wBox.style.display = "none";
   }
   updateGoogleAuthUI(st);
-  document.getElementById("licenseModal").style.display = "flex";
+  const _lm = document.getElementById("licenseModal");
+  if (_lm) {
+    _lm.setAttribute("data-mandatory", allowClose ? "0" : "1");
+    _lm.style.display = "flex";
+  }
   renderGoogleSignInButton();
   if (pendTr && !st.allowed) pollWebTrialNow(true);
 }

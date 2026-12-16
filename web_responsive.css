@@ -1019,3 +1019,10 @@
   color: #38BDF8 !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
+
+/* === HARON_MANDATORY_FIRST_SCREEN_BG === */
+#licenseModal.haron-unified-onb[data-mandatory="1"] {
+  background: var(--m-bg, #090E1A) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
