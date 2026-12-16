@@ -440,23 +440,12 @@ const Sas4License = (() => {
       }
     }
 
-    // 3) الفترة التجريبية المحلية (7 أيام) كخيار افتراضي قبل التسجيل السحابي
-    const end = start + LIC_TRIAL_DAYS * LIC_DAY_MS;
-    const left = Math.ceil((end - now) / LIC_DAY_MS);
-    if (left > 0) {
-      return {
-        state: "trial", allowed: true, licensed: false, cloud: false, isTrial: true,
-        phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: left,
-        maxDevices: 1, activeDevices: 1, device: dev,
-        summary: `نسخة تجريبية مجانية • متبقي ${left} يوم من أصل ${LIC_TRIAL_DAYS} أيام`
-      };
-    }
-
+    // 3) إغلاق التخطّي المحلي: يجب تفعيل تجربة 30 يوم أو تسجيل الدخول بالمفتاح / الكود التجريبي
     return {
-      state: "expired", allowed: false, licensed: false, cloud: false, isTrial: false,
+      state: "unregistered", allowed: false, licensed: false, cloud: false, isTrial: false,
       phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: 0,
       maxDevices: 1, activeDevices: 1, device: dev,
-      summary: "انتهت الفترة التجريبية — فعّل اشتراكك السحابي للمتابعة"
+      summary: "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول للتطبيق"
     };
   }
 
@@ -464,7 +453,8 @@ const Sas4License = (() => {
     const dev = await deviceCode();
     const phone = normalizeAccountId(rawPhone);
     const key = normalizeKey(rawKey);
-    if (!isValidIraqiPhone(phone)) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي حقيقي وصحيح (مثال: 07701234567)" };
+    const isTrialCodeOnly = endpoint === "/api/activate" && /^TR(?:IAL)?[-_]?[A-Z0-9]{4,}/i.test(String(rawKey || "").trim());
+    if (!isTrialCodeOnly && !isValidIraqiPhone(phone)) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي حقيقي وصحيح (مثال: 07701234567)" };
     if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك السحابي" };
 
     try {
@@ -486,7 +476,7 @@ const Sas4License = (() => {
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
-        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || "", actDev, maxDev, {
+        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || resp.trialCode || "", actDev, maxDev, {
           email: resp.email || parsed.email || undefined,
           picture: resp.picture || undefined
         });
@@ -1227,7 +1217,7 @@ const Sas4License = (() => {
               resp.token,
               parsed.phone || ph,
               parsed.name || nm,
-              parsed.key || resp.key || "",
+              parsed.key || resp.key || resp.trialCode || "",
               Number(resp.activeDevices || 1),
               Math.max(5, Number(resp.maxDevices || 5))
             );
