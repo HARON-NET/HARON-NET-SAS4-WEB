@@ -194,8 +194,14 @@
     }
   }
 
+  function markGateReady() {
+    window.__haronGateReady = true;
+    document.documentElement.classList.remove("haron-preboot");
+  }
+
   function unlockGate() {
     _gateActive = false;
+    markGateReady();
     document.body.classList.remove("haron-gate-pending", "haron-gate-locked");
     const existing = document.getElementById(GATE_ID);
     if (existing) existing.remove();
@@ -203,6 +209,7 @@
 
   function renderGate(st) {
     _gateActive = true;
+    markGateReady();
     document.body.classList.remove("haron-gate-pending");
     document.body.classList.add("haron-gate-locked");
 
@@ -474,17 +481,24 @@
   }
 
   async function bootGate() {
-    injectStyle();
-    document.body.classList.add("haron-gate-pending");
-    hookOpenLicenseModal();
-    const st = await safeStatus();
-    if (isCloudAllowed(st)) {
-      unlockGate();
-    } else {
-      renderGate(st);
+    try {
+      injectStyle();
+      document.body.classList.add("haron-gate-pending");
+      hookOpenLicenseModal();
+      const st = await safeStatus();
+      if (isCloudAllowed(st)) {
+        unlockGate();
+      } else {
+        renderGate(st);
+      }
+      setTimeout(hookOpenLicenseModal, 350);
+    } catch (_) {
+      renderGate({ state: "unregistered", allowed: false, cloud: false, device: "—" });
     }
-    setTimeout(hookOpenLicenseModal, 350);
   }
+  window.addEventListener("pageshow", (ev) => {
+    if (ev && ev.persisted) bootGate();
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && _gateActive) runWaTrialPoll(true);
