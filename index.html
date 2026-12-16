@@ -163,7 +163,7 @@ input,select,textarea{width:100%;background:#080C12;border:1px solid #1E293B;bor
 
 </style>
   <link rel="stylesheet" href="./web_bento_ui.css?v=20261207c">
-  <link rel="stylesheet" href="./web_responsive.css?v=20261216gate2">
+  <link rel="stylesheet" href="./web_responsive.css?v=20261216ok1">
   <link rel="stylesheet" href="./web_polish.css?v=20261212pro14">
   <style>/* HARON_PREPAINT_LOCK_GUARD */html.haron-lock-pending body>*:not(#haronWebAppLockOverlay){opacity:0!important;pointer-events:none!important}</style>
   <script>try{if(localStorage.getItem("haron_applock_enabled")==="1")document.documentElement.classList.add("haron-lock-pending");}catch(_){}</script>
@@ -490,12 +490,12 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
           </div>
         </div>
 
-        <!-- بطاقة تنبيهات المديونين وقرب الانتهاء (واتساب + تنبيه التطبيق للكل) -->
-        <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('debtors')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
-          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(34,197,94,.14));color:var(--m-green,#22C55E);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></div>
+        <!-- بطاقة تنبيهات واتساب والقوالب (نُقلت مكان شريط المساعد الذكي AI مطابقةً للتطبيق) -->
+        <div id="bentoWaHomeCard" onclick="openWebWhatsAppQueueModal('expiring')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:22px;background:var(--m-green-glass,#0E231D);border:1px solid var(--m-green-glass-b,#1D5642);cursor:pointer;transition:transform .12s ease">
+          <div style="width:40px;height:40px;border-radius:13px;background:var(--m-green-bg,rgba(34,197,94,.14));color:var(--m-green,#22C55E);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div>
           <div style="flex:1;min-width:0">
-            <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات المديونين وقرب الانتهاء</div>
-            <div id="bentoAlertsSub" style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيه واتساب أو تنبيه التطبيق للمديونين وقرب الانتهاء</div>
+            <div style="font-size:15.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تنبيهات واتساب والقوالب</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--m-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">إرسال تنبيهات قرب الانتهاء مع الدين وتعديل القوالب</div>
           </div>
           <span style="font-size:22px;font-weight:900;color:var(--m-green,#34D399);padding:0 2px">‹</span>
         </div>
@@ -510,7 +510,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
           <div id="fc-expired" class="stat-card bento-stat-card" onclick="haronHomeFilter('expired')"><b id="mExpired" style="color:var(--m-red)">—</b><small>منتهي</small></div>
           <div id="fc-expiring" class="stat-card bento-stat-card" onclick="haronHomeFilter('expiring')"><b id="mExpiring" style="color:var(--m-amber)">—</b><small>قرب الانتهاء</small></div>
         </div>
-        <!-- حفظ عنصر الفعالين مخفياً لتوافق app.js?v=20261216f3"fc-active" style="display:none"><b id="mActive">—</b></div>
+        <!-- حفظ عنصر الفعالين مخفياً لتوافق app.js?v=20261215w2"fc-active" style="display:none"><b id="mActive">—</b></div>
 
         <!-- أشرطة FTTH وإيرثلنك المخصصة عند تفعيلها -->
         <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
@@ -802,80 +802,108 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
   </div>
 </div>
 
-<!-- License Modal (Unified Clean Single First Screen: WA 30-Day Trial + Phone/Key Login) -->
-<div id="licenseModal" class="modal-bg haron-onb-modal haron-unified-onb" data-step="unified" style="z-index:10200" onclick="if(event.target===this&&licAllowClose&&window.closeLicenseModal)window.closeLicenseModal()">
+<!-- License Modal (Exact 2-Step Android Onboarding Parity) -->
+<div id="licenseModal" class="modal-bg haron-onb-modal" data-step="trial" style="z-index:70" onclick="if(event.target===this&&licAllowClose)this.style.display='none'">
   <div class="card haron-onb-card">
     <div class="haron-onb-head">
       <div style="flex:1;min-width:0">
         <b id="licModalTitle" class="haron-onb-title">مرحباً بك في HARON NET PRO</b>
-        <div id="licOnbSub" class="haron-onb-sub">احصل على 30 يوم مجاني عبر واتساب، أو سجّل الدخول برقم الهاتف ومفتاح الاشتراك أو رمز التجربة.</div>
+        <div id="licOnbSub" class="haron-onb-sub">فعّل تجربتك المجانية لمدة 30 يوماً (جهاز واحد) مباشرةً عبر واتساب.</div>
       </div>
-      <button id="licCloseBtn" type="button" class="btn btn-sm btn-ghost haron-onb-x" onclick="window.closeLicenseModal&&window.closeLicenseModal()">✕</button>
+      <button id="licCloseBtn" type="button" class="btn btn-sm btn-ghost haron-onb-x" onclick="document.getElementById('licenseModal').style.display='none'">✕</button>
     </div>
 
     <div id="licSummary" class="haron-onb-summary"></div>
 
-    <!-- حاويات توافق مخفية لـ license.js?v=20261216gate2"googleAuthBox" style="display:none !important">
-      <div id="googleUserRow" style="display:none"><img id="googleUserAvatar" alt=""><div id="googleUserName"></div><div id="googleUserEmail"></div></div>
+    <!-- حاوية Google مخفية للتوافق مع license.js?v=20261214d5 -->
+    <div id="googleAuthBox" style="display:none !important">
+      <div id="googleUserRow" style="display:none">
+        <img id="googleUserAvatar" alt="" style="display:none">
+        <div id="googleUserName"></div>
+        <div id="googleUserEmail"></div>
+      </div>
       <div id="googleSignInWrap"><div id="googleSignInBtn"></div></div>
-      <div id="googleDeviceLimitBox" style="display:none"><div id="googleDeviceLimitText"></div></div>
+      <div id="googleDeviceLimitBox" style="display:none">
+        <div id="googleDeviceLimitText"></div>
+      </div>
     </div>
-    <div id="licLockedNameWrap" style="display:none"><input id="licLockedNameInput" type="text" readonly disabled></div>
-    <input id="licTrialName" type="hidden" value="">
-    <button id="licTrialToggleBtn" type="button" style="display:none"></button>
 
-    <!-- 1) القسم العلوي: زر الحصول على 30 يوم مجاني عبر واتساب فقط -->
-    <div id="licStepTrialWrap" class="haron-onb-step" style="display:block !important">
+    <!-- ==================== الشاشة 1: التجربة المجانية 30 يوماً ==================== -->
+    <div id="licStepTrialWrap" class="haron-onb-step">
+      <div id="licLockedNameWrap" style="display:none">
+        <label style="color:var(--m-sky,#38BDF8)">اسم الوكيل / الشبكة (ثابت ومقفول 🔒)</label>
+        <input id="licLockedNameInput" type="text" readonly disabled style="opacity:0.85;cursor:not-allowed">
+      </div>
+
       <div id="cloudTrialBox" class="haron-onb-flat">
-        <button id="webWaAutoTrialBtn" type="button" class="btn haron-onb-btn-green" onclick="window.startWebWhatsappAutoTrial && window.startWebWhatsappAutoTrial()">💬 واتساب — الحصول على 30 يوم مجاني</button>
+        <label class="haron-onb-lbl" for="licTrialName">الاسم أو اسم البرج / الشبكة</label>
+        <input id="licTrialName" class="haron-onb-inp" type="text" placeholder="مثال: شبكة النور - هارون">
+
+        <!-- موضع حقل الموبايل في شاشة التجربة -->
+        <div id="licPhoneSlotTrial">
+          <div id="licPhoneFieldWrap">
+            <label id="licPhoneLabel" class="haron-onb-lbl" for="licPhoneInput">رقم الموبايل العراقي (مهم إذا رقمك مخفي في واتساب)</label>
+            <input id="licPhoneInput" class="haron-onb-inp" type="tel" dir="ltr" placeholder="07701234567 (اختياري)">
+          </div>
+        </div>
 
         <div id="webTrialWaitBox" style="display:none;background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.4);border-radius:14px;padding:12px;margin:6px 0 12px">
-          <div id="webTrialWaitTitle" style="font-size:13.5px;font-weight:800;color:var(--m-sky,#38BDF8);margin-bottom:4px">⏳ بانتظار إرسال رسالة التأكيد في واتساب...</div>
-          <div id="webTrialWaitSub" style="font-size:12px;color:var(--m-text-sub,#CBD5E1);line-height:1.55;margin-bottom:10px">اضغط إرسال في واتساب دون تعديل الكود، وسيصلك رمز تجربتك المجانية ويُفتح الحساب تلقائياً.</div>
+          <div id="webTrialWaitTitle" style="font-size:13.5px;font-weight:800;color:var(--m-sky,#38BDF8);margin-bottom:4px">⏳ بانتظار إرسال رسالة التأكيد...</div>
+          <div id="webTrialWaitSub" style="font-size:12px;color:var(--m-text-sub,#CBD5E1);line-height:1.55;margin-bottom:10px">اضغط زر الإرسال مباشرةً في واتساب دون تعديل الكود، ثم ارجع للمتصفح وسيُفعّل تلقائياً خلال ثانيتين.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="webTrialPollNowBtn" type="button" class="btn btn-sm btn-green" style="flex:1" onclick="window.pollWebTrialNow && window.pollWebTrialNow()">🔄 فحص التفعيل الآن</button>
             <button id="webTrialReopenBtn" type="button" class="btn btn-sm btn-ghost" style="flex:1" onclick="window.reopenWebTrialApp && window.reopenWebTrialApp()">💬 فتح واتساب مجدداً</button>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- فاصل أنيق بين التجربة والدخول -->
-    <div style="display:flex;align-items:center;gap:10px;margin:12px 0 10px">
-      <div style="flex:1;height:1px;background:var(--m-border,#243042)"></div>
-      <span style="font-size:11.5px;font-weight:800;color:var(--m-muted,#94A3B8)">أو تسجيل الدخول</span>
-      <div style="flex:1;height:1px;background:var(--m-border,#243042)"></div>
-    </div>
-
-    <!-- 2) القسم السفلي: رقم الهاتف + مفتاح الاشتراك / رمز التجربة + زر تسجيل الدخول -->
-    <div id="licStepActivateWrap" class="haron-onb-step" style="display:block !important">
-      <div id="licPhoneSlotTrial"></div>
-      <div id="licPhoneSlotActivate">
-        <div id="licPhoneFieldWrap">
-          <label id="licPhoneLabel" class="haron-onb-lbl" for="licPhoneInput">رقم الهاتف</label>
-          <input id="licPhoneInput" class="haron-onb-inp" type="tel" dir="ltr" placeholder="07701234567">
+        <div id="licFeedbackSlotTrial">
+          <div id="licFeedback" class="status" style="display:none;margin:0 0 10px"></div>
         </div>
-      </div>
 
-      <label class="haron-onb-lbl" for="licKeyInput">مفتاح الاشتراك أو رمز التجربة (Trial)</label>
-      <textarea id="licKeyInput" class="haron-onb-inp haron-onb-key" rows="1" dir="ltr" placeholder="HN-XXXX-XXXX-XXXX أو TR-XXXXXX"></textarea>
+        <button id="webWaAutoTrialBtn" type="button" class="btn haron-onb-btn-green" onclick="window.startWebWhatsappAutoTrial && window.startWebWhatsappAutoTrial()">تفعيل التجربة عبر واتساب (30 يوماً مجاناً)</button>
+        <button id="licTrialToggleBtn" type="button" class="btn haron-onb-btn-dark" onclick="window.setWebOnboardingStep('activate')">لدي مفتاح اشتراك مسبقاً</button>
+      </div>
+    </div>
+
+    <!-- ==================== الشاشة 2: تفعيل اشتراك مسبق ==================== -->
+    <div id="licStepActivateWrap" class="haron-onb-step">
+      <div id="licPhoneSlotActivate"></div>
+
+      <label class="haron-onb-lbl" for="licKeyInput">مفتاح الاشتراك الحصري (مرتبط برقمك)</label>
+      <textarea id="licKeyInput" class="haron-onb-inp haron-onb-key" rows="1" dir="ltr" placeholder="HN-XXXX-XXXX-XXXX"></textarea>
 
       <div id="licDeviceLimitBox" style="display:none;background:rgba(245,158,11,0.1);border:1px solid rgba(251,191,36,0.45);border-radius:14px;padding:11px;margin-bottom:10px">
         <div id="licDeviceLimitText" style="font-size:12px;color:#FDE68A;margin-bottom:8px;white-space:pre-line"></div>
         <button type="button" class="btn btn-amber" onclick="submitLicenseKey(true)">نقل الاشتراك لهذا الجهاز</button>
       </div>
 
-      <div id="licFeedbackSlotTrial"></div>
-      <div id="licFeedbackSlotActivate">
-        <div id="licFeedback" class="status" style="display:none;margin:0 0 10px"></div>
+      <div id="licFeedbackSlotActivate"></div>
+
+      <button type="button" class="btn haron-onb-btn-sky" onclick="submitLicenseKey(false)">تفعيل الاشتراك</button>
+      <button type="button" class="btn haron-onb-btn-mint" onclick="toggleWaylPayBox()">الدفع بالبطاقة (تفعيل فوري)</button>
+
+      <div id="waylPayBox" style="display:none;background:var(--m-field,#151F2E);border:1px solid var(--m-border,#243042);border-radius:16px;padding:12px;margin:4px 0 10px">
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر مدة الاشتراك:</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="1" onclick="setWaylMonths(1)">شهر</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="3" onclick="setWaylMonths(3)">3 أشهر</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="6" onclick="setWaylMonths(6)">6 أشهر</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="12" onclick="setWaylMonths(12)">سنة</button>
+        </div>
+        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">عدد الأجهزة (+2,500 د.ع لكل جهاز إضافي):</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="1" onclick="setWaylDevices(1)">1</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="2" onclick="setWaylDevices(2)">2</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="3" onclick="setWaylDevices(3)">3</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="5" onclick="setWaylDevices(5)">5</button>
+        </div>
+        <div id="waylPriceSummary" style="font-size:13px;font-weight:700;color:var(--m-green,#4ADE80);margin-bottom:8px;text-align:center"></div>
+        <button type="button" class="btn btn-green" style="margin-bottom:6px" onclick="startWaylPayment()">الانتقال لبوابة الدفع</button>
+        <button id="waylCheckBtn" type="button" class="btn btn-amber" style="display:none" onclick="checkWaylPaymentNow()">تحقق من إتمام الدفع وتفعيل المفتاح</button>
       </div>
 
-      <button type="button" class="btn haron-onb-btn-sky" onclick="submitLicenseKey(false)">تسجيل الدخول</button>
-
-      <!-- حاوية Wayl مخفية للتوافق مع license.js?v=20261216gate2"waylPayBox" style="display:none">
-        <div id="waylPriceSummary"></div>
-        <button id="waylCheckBtn" type="button" style="display:none" onclick="checkWaylPaymentNow()"></button>
-      </div>
+      <button type="button" class="btn haron-onb-btn-dark" onclick="requestKeyWhatsApp()">طلب / تجديد الاشتراك عبر واتساب</button>
+      <button type="button" class="btn haron-onb-btn-ret" onclick="window.setWebOnboardingStep('trial')">← العودة لتفعيل التجربة المجانية (30 يوماً)</button>
 
       <div class="haron-onb-dev-row" onclick="copyDevCode()" title="اضغط لنسخ رمز الجهاز">
         <span>رمز الجهاز:</span>
@@ -885,10 +913,10 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
   </div>
 </div>
 <script>if(location.search)try{history.replaceState(null,"",location.pathname);}catch(_){}</script>
-  <script src="./ftth.js?v=20261215p4"></script>
-  <script src="./earthlink.js?v=20261215p4"></script>
-  <script src="./app.js?v=20261216f3"></script>
-  <script src="./license.js?v=20261216gate2"></script>
+  <script src="./ftth.js?v=20261216ok1"></script>
+  <script src="./earthlink.js?v=20261216ok1"></script>
+  <script src="./app.js?v=20261216ok1"></script>
+  <script src="./license.js?v=20261216ok1"></script>
   <script src="./details.js?v=20261215p4"></script>
   <script src="./manager_theme.js?v=20261211fix7"></script>
   <script>
@@ -911,8 +939,8 @@ function toggleFullScreen() {
   <script src="./web_debts_sync.js?v=20261215w2"></script>
   <script src="./web_multi_portal.js?v=20261214m3"></script>
 <script src="./web_bento_ui.js?v=20261214m3"></script>
-  <script src="./web_tools_parity.js?v=20261216f3"></script>
-  <script src="./web_responsive.js?v=20261211m4"></script>
+  <script src="./web_tools_parity.js?v=20261216ok1"></script>
+  <script src="./web_responsive.js?v=20261216ok1"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>
   <script src="./web_portal_isolation.js?v=20261214r4"></script>

@@ -440,12 +440,23 @@ const Sas4License = (() => {
       }
     }
 
-    // 3) إغلاق التخطّي المحلي: الوكيل الجديد يفتح على الشاشة الأولى الموحّدة (واتساب 30 يوم أو دخول بالمفتاح / رمز الترايل)
+    // 3) الفترة التجريبية المحلية (7 أيام) كخيار افتراضي قبل التسجيل السحابي
+    const end = start + LIC_TRIAL_DAYS * LIC_DAY_MS;
+    const left = Math.ceil((end - now) / LIC_DAY_MS);
+    if (left > 0) {
+      return {
+        state: "trial", allowed: true, licensed: false, cloud: false, isTrial: true,
+        phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: left,
+        maxDevices: 1, activeDevices: 1, device: dev,
+        summary: `نسخة تجريبية مجانية • متبقي ${left} يوم من أصل ${LIC_TRIAL_DAYS} أيام`
+      };
+    }
+
     return {
-      state: "unregistered", allowed: false, licensed: false, cloud: false, isTrial: false,
+      state: "expired", allowed: false, licensed: false, cloud: false, isTrial: false,
       phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: 0,
       maxDevices: 1, activeDevices: 1, device: dev,
-      summary: "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول برقم الهاتف ومفتاح الاشتراك / رمز التجربة"
+      summary: "انتهت الفترة التجريبية — فعّل اشتراكك السحابي للمتابعة"
     };
   }
 
@@ -454,7 +465,7 @@ const Sas4License = (() => {
     const phone = normalizeAccountId(rawPhone);
     const key = normalizeKey(rawKey);
     if (!isValidIraqiPhone(phone)) return { ok: false, code: "BAD_PHONE", message: "أدخل رقم موبايل عراقي حقيقي وصحيح (مثال: 07701234567)" };
-    if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك أو رمز التجربة (Trial)" };
+    if (endpoint === "/api/activate" && key.length < 4) return { ok: false, code: "BAD_KEY", message: "أدخل مفتاح الاشتراك السحابي" };
 
     try {
       const r = await fetch(CLOUD_LIC_WORKER + endpoint, {
@@ -475,7 +486,7 @@ const Sas4License = (() => {
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
-        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || resp.trialCode || "", actDev, maxDev, {
+        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || "", actDev, maxDev, {
           email: resp.email || parsed.email || undefined,
           picture: resp.picture || undefined
         });
@@ -1216,7 +1227,7 @@ const Sas4License = (() => {
               resp.token,
               parsed.phone || ph,
               parsed.name || nm,
-              parsed.key || resp.key || resp.trialCode || "",
+              parsed.key || resp.key || "",
               Number(resp.activeDevices || 1),
               Math.max(5, Number(resp.maxDevices || 5))
             );
@@ -1413,49 +1424,14 @@ function setLicFeedback(txt, color = "#94A3B8") {
   }
 }
 
-window.closeLicenseModal = function () {
-  const _lm = document.getElementById("licenseModal");
-  if (_lm) {
-    _lm.classList.remove("haron-force-open");
-    _lm.style.setProperty("display", "none", "important");
-  }
-};
-
-function __haronShowLicenseModalEl(allowClose) {
-  const _lm = document.getElementById("licenseModal");
-  if (!_lm) return;
-  if (_lm.parentElement !== document.body && document.body) {
-    document.body.appendChild(_lm);
-  }
-  _lm.setAttribute("data-mandatory", allowClose ? "0" : "1");
-  _lm.setAttribute("data-step", "unified");
-  _lm.classList.add("haron-force-open");
-  _lm.style.setProperty("display", "flex", "important");
-}
-
 async function openLicenseModal(allowClose = true) {
   licAllowClose = allowClose;
-  const fallbackSt = {
-    state: "unregistered", allowed: false, licensed: false, cloud: false, isTrial: false,
-    phone: "", name: "", key: "", expiry: "", daysLeft: 0, maxDevices: 1, activeDevices: 1, device: "—",
-    summary: "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول برقم الهاتف ومفتاح الاشتراك / رمز التجربة"
-  };
-  let st = fallbackSt;
-  try {
-    st = await Promise.race([
-      Sas4License.status(),
-      new Promise((res) => setTimeout(() => res(fallbackSt), 2500))
-    ]) || fallbackSt;
-  } catch (_) {
-    st = fallbackSt;
-  }
+  const st = await Sas4License.status();
   currentLicStatus = st;
-  window.currentLicStatus = st;
-
   const sum = document.getElementById("licSummary");
-  if (sum) sum.textContent = st.summary || fallbackSt.summary;
+  if (sum) sum.textContent = st.summary;
   const devEl = document.getElementById("licDevCode");
-  if (devEl) devEl.textContent = st.device || "—";
+  if (devEl) devEl.textContent = st.device;
   const phEl = document.getElementById("licPhoneInput");
   if (phEl && !phEl.value && st.phone && !String(st.phone).includes("@")) phEl.value = st.phone;
   const kEl = document.getElementById("licKeyInput");
@@ -1466,24 +1442,19 @@ async function openLicenseModal(allowClose = true) {
   if (limBox) limBox.style.display = "none";
   const closeBtn = document.getElementById("licCloseBtn");
   if (closeBtn) closeBtn.style.display = allowClose ? "block" : "none";
-
-  try { setLicFeedback(""); } catch (_) {}
-  try { updateWaylPriceUI(); } catch (_) {}
-
-  let pend = null;
-  try { pend = Sas4License.getPendingPayOrder(); } catch (_) {}
+  setLicFeedback("");
+  updateWaylPriceUI();
+  const pend = Sas4License.getPendingPayOrder();
   const chkBtn = document.getElementById("waylCheckBtn");
   if (chkBtn) chkBtn.style.display = pend ? "block" : "none";
-
-  let pendTr = null;
-  try { pendTr = Sas4License.getPendingTrial(); } catch (_) {}
+  const pendTr = Sas4License.getPendingTrial();
   const tBox = document.getElementById("cloudTrialBox");
   if (!st.allowed || st.isTrial) {
     if (tBox) tBox.style.display = "block";
     if (pendTr) {
       const nmEl = document.getElementById("licTrialName");
       if (nmEl && !nmEl.value && pendTr.name) nmEl.value = pendTr.name;
-      try { showWebTrialWaitState(pendTr); } catch (_) {}
+      showWebTrialWaitState(pendTr);
     } else {
       const wBox = document.getElementById("webTrialWaitBox");
       if (wBox) wBox.style.display = "none";
@@ -1493,13 +1464,10 @@ async function openLicenseModal(allowClose = true) {
     const wBox = document.getElementById("webTrialWaitBox");
     if (wBox) wBox.style.display = "none";
   }
-
-  try { updateGoogleAuthUI(st); } catch (_) {}
-  __haronShowLicenseModalEl(allowClose);
-  try { renderGoogleSignInButton(); } catch (_) {}
-  if (pendTr && !st.allowed) {
-    try { pollWebTrialNow(true); } catch (_) {}
-  }
+  updateGoogleAuthUI(st);
+  document.getElementById("licenseModal").style.display = "flex";
+  renderGoogleSignInButton();
+  if (pendTr && !st.allowed) pollWebTrialNow(true);
 }
 
 let _googleGsiInited = false;
@@ -1603,7 +1571,7 @@ async function executeGoogleAuthFlow(idToken, forceReplace) {
     if (setSum) setSum.textContent = st.summary;
     updateGoogleAuthUI(st);
     setTimeout(() => {
-      if (window.closeLicenseModal) window.closeLicenseModal();
+      document.getElementById("licenseModal").style.display = "none";
     }, 950);
     return;
   }
@@ -1680,7 +1648,7 @@ async function submitLicenseKey(forceReplace = false) {
     const setSum = document.getElementById("setLicSummary");
     if (setSum) setSum.textContent = st.summary;
     setTimeout(() => {
-      if (window.closeLicenseModal) window.closeLicenseModal();
+      document.getElementById("licenseModal").style.display = "none";
     }, 900);
     return;
   }
@@ -2341,8 +2309,7 @@ window.submitWebManualRef = submitWebManualRef;
     // إخفاء خيار التجربة المجانية تماماً للمستخدم المسجّل/التجريبي مسبقاً، وإظهاره فقط للجديد كلياً
     const trBtn = document.getElementById("licTrialToggleBtn");
     const tBox = document.getElementById("cloudTrialBox");
-    const isPaidCloudActive = Boolean(st && st.cloud && st.allowed && !st.isTrial);
-    if (locked || isPaidCloudActive) {
+    if (locked || (st && st.allowed)) {
       if (trBtn) trBtn.style.display = "none";
       if (tBox) tBox.style.display = "none";
     } else {
@@ -2393,7 +2360,7 @@ window.submitWebManualRef = submitWebManualRef;
           if (typeof setLicFeedback === "function") setLicFeedback("✅ تم استعادة اشتراكك تلقائياً", "#4ADE80");
           setTimeout(() => location.reload(), 800);
         } else {
-          try { await window.__haronSyncWebIdentityUI(allowClose); } catch (_) {}
+          await window.__haronSyncWebIdentityUI(allowClose);
         }
       }
     }
@@ -2402,42 +2369,25 @@ window.submitWebManualRef = submitWebManualRef;
   if (typeof openLicenseModal === "function") {
     const __origOpenLicenseModal = openLicenseModal;
     openLicenseModal = async function (allowClose = true) {
-      window.licAllowClose = allowClose;
       await __origOpenLicenseModal(allowClose);
-      window.currentLicStatus = currentLicStatus;
-      try { await window.__haronSyncWebIdentityUI(allowClose); } catch (_) {}
-      // HARON_ACTIVE_SUB_ACTIVATE_STEP: للحساب السحابي المدفوع فقط افتح إدارة الاشتراك؛ الوكيل الجديد يبقى على التجربة 30 يوماً
+      await window.__haronSyncWebIdentityUI(allowClose);
+      // HARON_ACTIVE_SUB_ACTIVATE_STEP: للحساب المفعّل، افتح شاشة إدارة المفتاح والتجديد مباشرةً
       try {
         const st = currentLicStatus || (typeof Sas4License !== "undefined" ? await Sas4License.status() : null);
-        window.currentLicStatus = st;
-        const alreadyActivePaid = Boolean(allowClose && st && st.cloud && st.allowed && !st.isTrial);
-        const isLockedOrBlocked = Boolean(
-          (typeof Sas4License !== "undefined" && typeof Sas4License.isIdentityLocked === "function" && Sas4License.isIdentityLocked()) ||
-          (st && /(استهلك|موقوف|محظور)/i.test(String(st.summary || "")))
-        );
+        const alreadyActive = Boolean(allowClose && st && (st.ok || st.allowed || st.state === "active" || st.state === "trial"));
         const lm = document.getElementById("licenseModal");
         const togBtn = document.getElementById("licTrialToggleBtn");
         if (togBtn) togBtn.style.display = "block";
-        if (lm) {
-          if (alreadyActivePaid || isLockedOrBlocked) {
-            if (typeof window.setWebOnboardingStep === "function") {
-              window.setWebOnboardingStep("activate", true);
-            } else {
-              lm.setAttribute("data-step", "activate");
-            }
-            if (alreadyActivePaid) {
-              const ttl = document.getElementById("licModalTitle");
-              const sub = document.getElementById("licOnbSub");
-              if (ttl) ttl.textContent = "إدارة وتجديد الاشتراك";
-              if (sub) sub.textContent = "أدخل مفتاح اشتراك جديد أو جدّد اشتراكك مباشرةً بالبطاقة أو عبر واتساب.";
-            }
+        if (alreadyActive && lm) {
+          if (typeof window.setWebOnboardingStep === "function") {
+            window.setWebOnboardingStep("activate");
           } else {
-            if (typeof window.setWebOnboardingStep === "function") {
-              window.setWebOnboardingStep("trial", true);
-            } else {
-              lm.setAttribute("data-step", "trial");
-            }
+            lm.setAttribute("data-step", "activate");
           }
+          const ttl = document.getElementById("licModalTitle");
+          const sub = document.getElementById("licOnbSub");
+          if (ttl) ttl.textContent = "إدارة وتجديد الاشتراك";
+          if (sub) sub.textContent = "أدخل مفتاح اشتراك جديد أو جدّد اشتراكك مباشرةً بالبطاقة أو عبر واتساب.";
         }
       } catch (_) {}
     };
@@ -2462,45 +2412,3 @@ window.submitWebManualRef = submitWebManualRef;
     }
   }
 })();
-
-// === HARON_FIRST_SCREEN_BOOT_GATE_START ===
-(function () {
-  let _bootDone = false;
-  async function runFirstScreenBootGate() {
-    if (_bootDone) return;
-    const lm = document.getElementById("licenseModal");
-    if (!lm) return;
-    let st = null;
-    try {
-      st = await Promise.race([
-        Sas4License.status(),
-        new Promise((res) => setTimeout(() => res({ state: "timeout", allowed: false }), 2500))
-      ]);
-    } catch (_) {
-      st = { state: "err", allowed: false };
-    }
-    try {
-      document.documentElement.dataset.licBoot = String((st && st.state) || "none") + ":" + String(Boolean(st && st.allowed));
-    } catch (_) {}
-    if (!st || !st.allowed) {
-      _bootDone = true;
-      try {
-        await openLicenseModal(false);
-      } catch (_) {}
-      __haronShowLicenseModalEl(false);
-    } else {
-      _bootDone = true;
-    }
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      runFirstScreenBootGate();
-      setTimeout(runFirstScreenBootGate, 500);
-    });
-  } else {
-    runFirstScreenBootGate();
-    setTimeout(runFirstScreenBootGate, 500);
-  }
-  window.addEventListener("load", () => setTimeout(runFirstScreenBootGate, 250));
-})();
-// === HARON_FIRST_SCREEN_BOOT_GATE_END ===
