@@ -362,7 +362,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.getRegistrations().then(function (regs) {
           if (!regs || !regs.length) return;
-          regs.forEach(function (r) { r.unregister().catch(function () {}); });
+          regs.forEach(function (r) { var u = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || (r.waiting && r.waiting.scriptURL) || ""; if (u.indexOf("push-sw.js") !== -1) return; r.unregister().catch(function () {}); });
           if (window.caches && caches.keys) {
             caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k).catch(function () {}); }); });
           }
@@ -1017,6 +1017,7 @@ function toggleFullScreen() {
   <script src="./web_export_engine.js?v=20261215ex1"></script>
   <script src="./web_profile_sync.js?v=20261215ps2"></script>
   <script src="./web_app_gate.js?v=20261217fix2"></script>
+  <script src="./web_push_client.js?v=20261217push1"></script>
 </body>
 </html>
 
