@@ -1,10 +1,12 @@
-// HARON NET AGENT WEB — Closed-Tab Web Push Client
+// HARON NET AGENT WEB — Closed-Tab Web Push Client (v2: unified cloud identity)
 (function () {
   if (window.__haronAgentWebPushInit) return;
   window.__haronAgentWebPushInit = true;
 
   const WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
-  const DISMISS_KEY = "haron_agent_push_prompt_dismissed_v1";
+  const DISMISS_KEY = "haron_agent_push_prompt_dismissed_v2";
+  const LAST_OK_KEY = "haron_agent_push_last_ok_v2";
+  let _busy = false;
 
   function b64ToUint8(b64) {
     const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -17,19 +19,29 @@
   async function resolveAgentCreds() {
     let phone = "", deviceId = "";
     try {
-      if (typeof Sas4License !== "undefined" && typeof Sas4License.status === "function") {
-        const st = await Sas4License.status();
-        if (st && st.allowed) {
-          phone = String(st.phone || "").trim();
-          deviceId = String(st.device || "").trim();
+      if (typeof window.haronGetCloudIdentity === "function") {
+        const id = await window.haronGetCloudIdentity();
+        if (id) {
+          phone = String(id.phone || "").trim();
+          deviceId = String(id.deviceId || "").trim();
         }
       }
     } catch (_) {}
-    if (!phone && window.currentLicStatus && window.currentLicStatus.allowed) {
-      phone = String(window.currentLicStatus.phone || "").trim();
-      deviceId = deviceId || String(window.currentLicStatus.device || "").trim();
+    if (!phone) {
+      try {
+        if (typeof Sas4License !== "undefined" && typeof Sas4License.status === "function") {
+          const st = await Sas4License.status();
+          if (st && st.allowed) {
+            phone = String(st.phone || "").trim();
+            deviceId = deviceId || String(st.device || st.deviceId || "").trim();
+          }
+        }
+      } catch (_) {}
     }
+    if (!phone) phone = String(localStorage.getItem("lic_cloud_phone") || localStorage.getItem("cloud_phone") || "").trim();
+    if (!deviceId) deviceId = String(localStorage.getItem("lic_device_id") || "").trim();
     if (!phone) return null;
+
     let syncSecret = String(localStorage.getItem("haron_sub_sync_secret") || "").trim();
     if (!syncSecret) {
       try {
@@ -49,6 +61,7 @@
   }
 
   async function subscribeAndRegister(interactive = false) {
+    if (_busy) return false;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       if (interactive && typeof toast === "function") toast("متصفحك لا يدعم الإشعارات الفورية (على الآيفون: أضف الموقع للشاشة الرئيسية أولاً)");
       return false;
@@ -61,9 +74,11 @@
       if (interactive && typeof toast === "function") toast("يرجى السماح بالإشعارات من إعدادات المتصفح");
       return false;
     }
-    const creds = await resolveAgentCreds();
-    if (!creds) return false;
+    _busy = true;
     try {
+      const creds = await resolveAgentCreds();
+      if (!creds) return false;
+
       const reg = await navigator.serviceWorker.register("./push-sw.js", { scope: "./", updateViaCache: "none" });
       await navigator.serviceWorker.ready;
       const vr = await fetch(WORKER + "/api/push/vapid-key", { cache: "no-store" });
@@ -77,6 +92,13 @@
           applicationServerKey: b64ToUint8(vj.publicKey),
         });
       }
+      const subJson = sub.toJSON();
+      const stamp = `${creds.phone}|${creds.deviceId}|${subJson.endpoint || ""}`;
+      if (!interactive && sessionStorage.getItem(LAST_OK_KEY) === stamp) {
+        hidePrompt();
+        return true;
+      }
+
       const res = await fetch(WORKER + "/api/push/agent/register", {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -84,16 +106,18 @@
           phone: creds.phone,
           deviceId: creds.deviceId,
           syncSecret: creds.syncSecret,
-          subscription: sub.toJSON(),
+          subscription: subJson,
         }),
       });
       const out = await res.json().catch(() => null);
       if (out && out.ok) {
+        sessionStorage.setItem(LAST_OK_KEY, stamp);
         hidePrompt();
         if (interactive && typeof toast === "function") toast("✓ تم تفعيل الإشعارات الفورية — ستصلك طلبات المشتركين حتى عند إغلاق المتصفح");
         return true;
       }
     } catch (_) {}
+    finally { _busy = false; }
     return false;
   }
 
@@ -129,16 +153,11 @@
 
   window.HaronAgentWebPush = { enable: () => subscribeAndRegister(true), sync: () => subscribeAndRegister(false) };
 
-  function boot() {
-    setTimeout(() => {
-      if (window.Notification && Notification.permission === "granted") subscribeAndRegister(false);
-      else maybeShowPrompt();
-    }, 2200);
-    setTimeout(() => {
-      if (window.Notification && Notification.permission === "granted") subscribeAndRegister(false);
-      else maybeShowPrompt();
-    }, 8000);
+  function tick() {
+    if (!document.documentElement.classList.contains("haron-auth-ok")) return;
+    if (window.Notification && Notification.permission === "granted") subscribeAndRegister(false);
+    else maybeShowPrompt();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  setTimeout(tick, 2000);
+  setInterval(tick, 10000);
 })();
