@@ -1530,3 +1530,25 @@ async function elSubmitDepositPass() {
 window.addEventListener("DOMContentLoaded", () => {
   if (isEarthlinkMode()) setTimeout(updateElBrandChrome, 120);
 });
+
+// HARON_EL_AUTH_INJECT: إرفاق توكن الاشتراك v3 تلقائياً مع طلبات بروكسي إيرثلنك
+(function () {
+  if (typeof window === "undefined" || window.__haronElAuthPatched || typeof window.fetch !== "function") return;
+  window.__haronElAuthPatched = true;
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+      if (urlStr.includes("/api/el/proxy")) {
+        const tok = (localStorage.getItem("lic_cloud_token") || localStorage.getItem("cloud_token") || "").trim();
+        if (tok) {
+          init = Object.assign({}, init || {});
+          const hdrs = new Headers(init.headers || {});
+          if (!hdrs.has("Authorization")) hdrs.set("Authorization", "Bearer " + tok);
+          init.headers = hdrs;
+        }
+      }
+    } catch (_) {}
+    return _origFetch(input, init);
+  };
+})();

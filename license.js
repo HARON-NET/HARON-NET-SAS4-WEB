@@ -372,7 +372,7 @@ const Sas4License = (() => {
   }
 
   async function saveCloudState(token, phone, name, key, activeDevices, maxDevices, extra = {}) {
-    if (token) await LicVault.set(cloudTokKey, token);
+    if (token) { await LicVault.set(cloudTokKey, token); try { localStorage.setItem("lic_cloud_token", token); } catch (_) {} }
     if (phone) await LicVault.set(cloudPhoneKey, phone);
     if (name) await LicVault.set(cloudNameKey, name);
     if (key !== undefined && key !== null) await LicVault.set(cloudKeyStore, key);
