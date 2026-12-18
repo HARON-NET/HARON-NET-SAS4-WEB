@@ -918,9 +918,28 @@
     const sec = localStorage.getItem("haron_owner_secret") || "";
     const res = await apiWorker("/admin/pay/receipt-image?orderId=" + encodeURIComponent(oid), "GET", null, sec);
     if (!res || !res.ok || !res.imageBase64) return webToast("لا توجد صورة إيصال");
-    const src = res.imageBase64.startsWith("data:") ? res.imageBase64 : ("data:image/jpeg;base64," + res.imageBase64);
+    const raw = String(res.imageBase64 || "").trim();
+    let safeSrc = "";
+    const mData = raw.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (mData) {
+      safeSrc = "data:image/" + mData[1].toLowerCase().replace("jpg", "jpeg") + ";base64," + mData[2].replace(/\s+/g, "");
+    } else if (/^[A-Za-z0-9+/=\s]+$/.test(raw)) {
+      safeSrc = "data:image/jpeg;base64," + raw.replace(/\s+/g, "");
+    } else {
+      return webToast("صيغة صورة الإيصال غير صالحة أو غير آمنة");
+    }
     const w = window.open("", "_blank");
-    if (w) w.document.write(`<body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${src}" style="max-width:100%;max-height:100vh"></body>`);
+    if (w && w.document) {
+      try { w.opener = null; } catch (_) {}
+      w.document.open();
+      w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>إيصال الدفع</title></head><body style='margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh'></body></html>");
+      w.document.close();
+      const img = w.document.createElement("img");
+      img.src = safeSrc;
+      img.alt = "إيصال الدفع";
+      img.style.cssText = "max-width:100%;max-height:100vh;object-fit:contain";
+      w.document.body.appendChild(img);
+    }
   };
 
   window.__haronActPayOrder = async function (oid, action) {

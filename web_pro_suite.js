@@ -564,6 +564,7 @@
     const d = _lastReceiptData;
     const win = window.open("", "_blank", "width=340,height=600");
     if (!win) return toast("اسمح بالنوافذ المنبثقة للطباعة");
+    try { win.opener = null; } catch (_) {}
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>وصل #${esc(d.serial)}</title>
       <style>@page{size:58mm auto;margin:2mm}body{font-family:Tahoma,Arial,sans-serif;width:54mm;margin:0 auto;color:#000;font-size:12px;line-height:1.5}
       .c{text-align:center}.b{font-weight:700}.hr{border-top:1px dashed #000;margin:6px 0}.row{display:flex;justify-content:space-between;gap:6px}</style></head><body>

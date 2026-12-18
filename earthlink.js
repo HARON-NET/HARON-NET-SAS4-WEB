@@ -281,7 +281,7 @@ async function elLoadMetrics() {
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     set("mBalance", elLiveExtra.balanceText);
     const ptsWrap = document.getElementById("mPointsWrap");
-    if (ptsWrap) ptsWrap.innerHTML = `كارتات الشهر: <b id="mPoints">${elLiveExtra.cardsActivatedMonth}</b>`;
+    if (ptsWrap) ptsWrap.innerHTML = `كارتات الشهر: <b id="mPoints">${Number(elLiveExtra.cardsActivatedMonth || 0)}</b>`;
     set("mTotal", total);
     set("mOnline", elLiveExtra.onlineUsers);
     set("mOffline", elLiveExtra.offlineUsers);
@@ -756,7 +756,7 @@ async function elOpenRefillModal(intId) {
     const pkgs = await elEnsureProfiles();
     const sel = document.getElementById("elRefPkg");
     if (sel) {
-      sel.innerHTML = pkgs.map((p) => `<option value="${p.id}" ${s && p.name.toLowerCase() === (s.profile || "").toLowerCase() ? "selected" : ""}>${elEsc(p.name)}</option>`).join("");
+      sel.innerHTML = pkgs.map((p) => `<option value="${elEsc(p.id)}" ${s && p.name.toLowerCase() === (s.profile || "").toLowerCase() ? "selected" : ""}>${elEsc(p.name)}</option>`).join("");
     }
   } catch (_) {}
 }
@@ -1153,7 +1153,7 @@ async function elOpenCreateTestModal() {
     if (note) note.textContent = m ? m[0].trim() : "اختر الباقة وأدخل رقم هاتف الزبون";
     const pkgs = await elEnsureProfiles();
     const sel = document.getElementById("elTestPkg");
-    if (sel) sel.innerHTML = pkgs.map((p) => `<option value="${p.id}">${elEsc(p.name)}</option>`).join("");
+    if (sel) sel.innerHTML = pkgs.map((p) => `<option value="${elEsc(p.id)}">${elEsc(p.name)}</option>`).join("");
   } catch (e) { elToast(e.message); }
 }
 
@@ -1206,7 +1206,7 @@ async function elOpenCreateUserModal() {
   try {
     const pkgs = await elEnsureProfiles();
     const sel = document.getElementById("elNewPkg");
-    if (sel) sel.innerHTML = pkgs.map((p) => `<option value="${p.id}">${elEsc(p.name)}</option>`).join("");
+    if (sel) sel.innerHTML = pkgs.map((p) => `<option value="${elEsc(p.id)}">${elEsc(p.name)}</option>`).join("");
   } catch (_) {}
 }
 window.elSwitchNewMode = function (m) {

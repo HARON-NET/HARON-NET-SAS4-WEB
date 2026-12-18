@@ -606,7 +606,7 @@ function renderList() {
   if (!el) return;
   if (!list.length) {
     el.__haronLastHtml = "";
-    el.innerHTML = `<div class="card m3-subs-empty">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/</g, "&lt;") + "»" : "لا يوجد مشتركين في هذا التصنيف"}</div>`;
+    el.innerHTML = `<div class="card m3-subs-empty">${qNorm ? "لا توجد نتائج مطابقة لـ «" + String(rawQ).trim().replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])) + "»" : "لا يوجد مشتركين في هذا التصنيف"}</div>`;
     return;
   }
 
@@ -776,10 +776,11 @@ async function openRenew(uid) {
   let extId = 24, extName = "Test", pts = Number(d.reward_points_balance || 0);
   if (re.ok && re.json && re.json.data && re.json.data.reward_points_balance !== undefined) pts = Number(re.json.data.reward_points_balance);
   if (rl.ok && rl.json && Array.isArray(rl.json.data) && rl.json.data.length) { extId = Number(rl.json.data[0].id || 24); extName = rl.json.data[0].name || "Test"; }
-  const opts = profilesCache.map(p => `<option value="${p.id}" ${Number(p.id) === Number(d.profile_id) ? 'selected' : ''}>${p.name}</option>`).join("");
-  box.innerHTML = `<div class="box">المشترك: <b dir="ltr">${d.username || ''}</b><br>الباقة: <b>${d.profile_name || '—'}</b> (${d.profile_duration || '30 day(s)'})<br>الانتهاء: <span dir="ltr">${d.user_expiration || '—'}</span><br>السعر: <b style="color:#38BDF8">${d.unit_price || pr}</b> • رصيدك: <b style="color:#4ADE80">${d.manager_balance || '—'}</b><br>النقاط: <b>${pts}</b></div>
+  const _xEsc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const opts = profilesCache.map(p => `<option value="${_xEsc(p.id)}" ${Number(p.id) === Number(d.profile_id) ? 'selected' : ''}>${_xEsc(p.name)}</option>`).join("");
+  box.innerHTML = `<div class="box">المشترك: <b dir="ltr">${_xEsc(d.username || '')}</b><br>الباقة: <b>${_xEsc(d.profile_name || '—')}</b> (${_xEsc(d.profile_duration || '30 day(s)')})<br>الانتهاء: <span dir="ltr">${_xEsc(d.user_expiration || '—')}</span><br>السعر: <b style="color:#38BDF8">${d.unit_price || pr}</b> • رصيدك: <b style="color:#4ADE80">${_xEsc(d.manager_balance || '—')}</b><br>النقاط: <b>${pts}</b></div>
   <label>عدد الوحدات</label><select id="actUnits"><option value="1" selected>1 وحدة (${pr})</option><option value="2">2 وحدة (${pr * 2})</option><option value="3">3 وحدات (${pr * 3})</option></select>
-  <button id="bAct" type="button" class="btn btn-green" onclick="doAct(${uid},${pr})">تأكيد التفعيل بالرصيد</button>
+  <button id="bAct" type="button" class="btn btn-green" onclick="doAct(${Number(uid)||0},${Number(pr)||0})">تأكيد التفعيل بالرصيد</button>
   <div class="sep"><label>تغيير الباقة فوراً</label><div style="display:flex;gap:6px"><select id="pSel" style="margin:0">${opts}</select><button id="bProf" type="button" class="btn btn-sm btn-ghost" onclick="doProf(${uid})">تغيير</button></div></div>
   <div class="sep"><button id="bExt" type="button" class="btn btn-amber" onclick="doExt(${uid},${extId})">تمديد بالنقاط (${extName})</button></div>
   <div id="rMsg" class="status" style="display:none"></div>`;

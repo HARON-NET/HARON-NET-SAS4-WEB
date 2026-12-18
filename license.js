@@ -1967,7 +1967,7 @@ async function openWebReferralModal() {
   if (typeof Sas4License !== "undefined" && Sas4License.syncInBackground) Sas4License.syncInBackground(true);
   const j = await Sas4License.fetchReferralInfo();
   if (!j || !j.ok) {
-    body.innerHTML = `<div class="box" style="border-color:#F59E0B66;color:#FBBF24;text-align:center">${(j && j.error) || "تعذر تحميل بيانات المكافآت"}</div>`;
+    body.innerHTML = `<div class="box" style="border-color:#F59E0B66;color:#FBBF24;text-align:center">${String((j && j.error) || "تعذر تحميل بيانات المكافآت").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]))}</div>`;
     return;
   }
 

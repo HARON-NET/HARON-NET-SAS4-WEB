@@ -303,6 +303,7 @@ ${bodyHtml}
 
     const w = window.open("", "_blank");
     if (w && w.document) {
+      try { w.opener = null; } catch (_) {}
       w.document.open();
       w.document.write(fullHtml);
       w.document.close();
