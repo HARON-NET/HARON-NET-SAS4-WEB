@@ -2420,3 +2420,5 @@ window.submitWebManualRef = submitWebManualRef;
     }
   }
 })();
+
+try { if (typeof Sas4License === 'object' && Sas4License) Object.freeze(Sas4License); } catch (_) {}
