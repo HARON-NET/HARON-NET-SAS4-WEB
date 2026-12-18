@@ -1,5 +1,27 @@
 // HARON NET SAS4 WEB — Unified Upgrades (TG Local Pay + Support Chat + SAS Portals + Cloud Debts + Owner Tools)
 (function () {
+  window.__haronGetOwnerSecGlobal = function () { return __haronGetOwnerSec(); };
+  function __haronGetOwnerSec() {
+    try {
+      let s = sessionStorage.getItem("haron_owner_secret") || "";
+      if (!s) {
+        const legacy = __haronGetOwnerSec() || "";
+        if (legacy) {
+          sessionStorage.setItem("haron_owner_secret", legacy);
+          __haronClearOwnerSec();
+          s = legacy;
+        }
+      }
+      return s;
+    } catch (_) { return ""; }
+  }
+  function __haronSetOwnerSec(v) {
+    try { sessionStorage.setItem("haron_owner_secret", String(v || "").trim()); __haronClearOwnerSec(); } catch (_) {}
+  }
+  function __haronClearOwnerSec() {
+    try { sessionStorage.removeItem("haron_owner_secret"); __haronClearOwnerSec(); } catch (_) {}
+  }
+
   const WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
   const EXTRA_DEV_PRICE = 2500;
   const PLANS = [
@@ -770,18 +792,18 @@
 
   // ==================== 5. لوحة المالك السريعة على الويب (الساسات + المحافظ + الشات) ====================
   window.openWebOwnerPanel = async function () {
-    let sec = localStorage.getItem("haron_owner_secret") || "";
+    let sec = __haronGetOwnerSec() || "";
     if (!sec) {
       sec = prompt("أدخل رمز الإدارة (Admin Secret):") || "";
       if (!sec.trim()) return;
-      localStorage.setItem("haron_owner_secret", sec.trim());
+      __haronSetOwnerSec(sec.trim());
     }
     const [listRes, payRes] = await Promise.all([
       apiWorker("/admin/list", "GET", null, sec),
       apiWorker("/admin/pay/config", "GET", null, sec),
     ]);
     if (!listRes || !listRes.ok) {
-      localStorage.removeItem("haron_owner_secret");
+      __haronClearOwnerSec();
       webToast("⛔ رمز الإدارة غير صحيح");
       return;
     }
@@ -838,7 +860,7 @@
         <div style="max-height:180px;overflow-y:auto">
           ${items.slice(0, 15).map((it) => {
             const un = Number(it.chatUnreadOwner || 0);
-            return `<div onclick="window.openOwnerAgentChat('${escHtml(it.phone)}','${escHtml(it.name || it.phone)}', localStorage.getItem('haron_owner_secret'))" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--m-card);border:1px solid ${un ? "#38BDF8" : "#1E293B"};border-radius:10px;margin-bottom:5px">
+            return `<div data-owner-chat-phone="${escHtml(it.phone)}" data-owner-chat-name="${escHtml(it.name || it.phone)}" onclick="window.openOwnerAgentChat(this.dataset.ownerChatPhone||'', this.dataset.ownerChatName||'', window.__haronGetOwnerSecGlobal?window.__haronGetOwnerSecGlobal():'')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--m-card);border:1px solid ${un ? "#38BDF8" : "#1E293B"};border-radius:10px;margin-bottom:5px">
               <div><div style="font-size:13px;font-weight:700;color:var(--m-text)">${escHtml(it.name || it.phone)}</div><div style="font-size:11px;color:var(--m-muted)">${escHtml(it.chatLastText || it.phone)}</div></div>
               ${un ? `<span style="background:#EF4444;color:#fff;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700">${un} جديد</span>` : `<span style="color:var(--m-muted)">‹</span>`}
             </div>`;
@@ -874,7 +896,7 @@
   });
 
   window.__haronOpenWebPayOrders = async function () {
-    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const sec = __haronGetOwnerSec() || "";
     if (!sec) return webToast("أدخل رمز الإدارة أولاً");
     const res = await apiWorker("/admin/pay/orders", "GET", null, sec);
     if (!res || !res.ok) return webToast("❌ تعذر جلب الطلبات");
@@ -915,7 +937,7 @@
   };
 
   window.__haronViewPayReceipt = async function (oid) {
-    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const sec = __haronGetOwnerSec() || "";
     const res = await apiWorker("/admin/pay/receipt-image?orderId=" + encodeURIComponent(oid), "GET", null, sec);
     if (!res || !res.ok || !res.imageBase64) return webToast("لا توجد صورة إيصال");
     const raw = String(res.imageBase64 || "").trim();
@@ -943,14 +965,14 @@
   };
 
   window.__haronActPayOrder = async function (oid, action) {
-    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const sec = __haronGetOwnerSec() || "";
     const res = await apiWorker("/admin/pay/action", "POST", { orderId: oid, action }, sec);
     webToast((res && (res.message || res.error)) || "تم التنفيذ");
     window.__haronOpenWebPayOrders();
   };
 
   window.__haronOpenWebComms = async function () {
-    const sec = localStorage.getItem("haron_owner_secret") || "";
+    const sec = __haronGetOwnerSec() || "";
     const res = await apiWorker("/admin/pay/config", "GET", null, sec);
     const comms = (res && res.comms) || {};
     const waPhone = prompt("رقم واتساب التفعيل (بدون +، مثال: 9647750149398):", comms.waBotPhone || "9647750149398");
