@@ -7,7 +7,7 @@ const DEFAULT_LIC_WORKER = "https://flat-flower-e68bsas4-proxy.haronmardin.worke
 const CLOUD_LIC_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
 const WAYL_PAY_WORKER = "https://haron-wayl-pay.haronmardin.workers.dev";
 const GOOGLE_WEB_CLIENT_ID = "309800566841-s1jrak5hk24mt61b110b26s6s01sd6mm.apps.googleusercontent.com";
-const CLOUD_SIGN_SECRET = "HaronSas4Sign2026#9981";
+const CLOUD_PUB_SPKI_V3 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJHjjhRct46Z690D98G9oRILwLZg+AIe788eUeyqymiZW6G3yYOR8C036o53fPT/gA1JZ/Q/H1eItrbt8QcQ7iw==";
 const EXTRA_DEVICE_IQD = 2500;
 
 let _lastHaptic = 0;
@@ -283,18 +283,36 @@ const Sas4License = (() => {
     return Math.round((exp.getTime() - today.getTime()) / LIC_DAY_MS);
   }
 
+  let _cloudPubKeyV3 = null;
+  async function getCloudPubKeyV3() {
+    if (_cloudPubKeyV3) return _cloudPubKeyV3;
+    const bin = atob(CLOUD_PUB_SPKI_V3);
+    const spki = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) spki[i] = bin.charCodeAt(i);
+    _cloudPubKeyV3 = await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return _cloudPubKeyV3;
+  }
+
   async function verifyCloudToken(rawToken, dev) {
     if (!rawToken) return null;
     try {
-      const parts = String(rawToken).trim().split(".");
-      if (parts.length !== 2) return null;
-      const [payloadB64, sigB64] = parts;
-      const key = await crypto.subtle.importKey("raw", te.encode(CLOUD_SIGN_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      const sigBuf = await crypto.subtle.sign("HMAC", key, te.encode(payloadB64));
-      const expectedSig = bytesToB64Url(new Uint8Array(sigBuf));
-      if (expectedSig !== sigB64) return null;
+      const clean = String(rawToken).trim();
+      if (!clean.startsWith("v3.")) return null;
+      const parts = clean.split(".");
+      if (parts.length !== 3) return null;
+      const payloadB64 = parts[1];
+      const sigBytes = b64UrlToBytes(parts[2]);
+      if (sigBytes.length !== 64) return null;
+      const pubKey = await getCloudPubKeyV3();
+      const valid = await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        pubKey,
+        sigBytes,
+        te.encode(payloadB64)
+      );
+      if (!valid) return null;
       const o = JSON.parse(new TextDecoder().decode(b64UrlToBytes(payloadB64)));
-      if (Number(o.v) !== 2) return null;
+      if (Number(o.v) !== 3) return null;
       if (o.app !== appTag) return null;
       if (String(o.deviceId || "").toLowerCase() !== String(dev || "").toLowerCase()) return null;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.expiry || ""))) return null;
@@ -470,13 +488,13 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
-      if (resp.ok && resp.token) {
-        const parsed = await verifyCloudToken(resp.token, dev);
+      if (resp.ok && (resp.tokenV3 || resp.token)) {
+        const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع التوكن السحابي" };
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
-        await saveCloudState(resp.token, resp.phone || phone, holderName, key || parsed.key || resp.key || resp.trialCode || "", actDev, maxDev, {
+        await saveCloudState((resp.tokenV3 || resp.token), resp.phone || phone, holderName, key || parsed.key || resp.key || resp.trialCode || "", actDev, maxDev, {
           email: resp.email || parsed.email || undefined,
           picture: resp.picture || undefined
         });
@@ -542,8 +560,8 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
-      if (resp.ok && resp.token) {
-        const parsed = await verifyCloudToken(resp.token, dev);
+      if (resp.ok && (resp.tokenV3 || resp.token)) {
+        const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة السحابية" };
         if (parsed.isTrial && curTok) {
           const prevParsed = await verifyCloudToken(curTok, dev);
@@ -559,7 +577,7 @@ const Sas4License = (() => {
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const accId = resp.phone || parsed.phone || resp.email || "";
         const holderName = resp.name || parsed.name || resp.email || accId;
-        await saveCloudState(resp.token, accId, holderName, resp.key || parsed.key || "", actDev, maxDev, {
+        await saveCloudState((resp.tokenV3 || resp.token), accId, holderName, resp.key || parsed.key || "", actDev, maxDev, {
           email: resp.email || parsed.email || "",
           picture: resp.picture || ""
         });
@@ -627,13 +645,13 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
-      if (resp.ok && resp.token) {
-        const parsed = await verifyCloudToken(resp.token, dev);
+      if (resp.ok && (resp.tokenV3 || resp.token)) {
+        const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة" };
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = resp.name || parsed.name || phone;
-        await saveCloudState(resp.token, resp.phone || phone, holderName, key || resp.key || "", actDev, maxDev, {
+        await saveCloudState((resp.tokenV3 || resp.token), resp.phone || phone, holderName, key || resp.key || "", actDev, maxDev, {
           email: resp.email || parsed.email || "",
           picture: resp.picture || ""
         });
@@ -712,11 +730,11 @@ const Sas4License = (() => {
       const resp = await r.json().catch(() => ({}));
       cacheCommsFromResp(resp);
       if (resp.ok) {
-        if (resp.restored && resp.token) {
-          const parsed = await verifyCloudToken(resp.token, dev);
+        if (resp.restored && (resp.tokenV3 || resp.token)) {
+          const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
           await saveCloudState(
-            resp.token,
+            (resp.tokenV3 || resp.token),
             parsed.phone || resp.phone || phone,
             parsed.name || resp.name || name,
             parsed.key || "",
@@ -759,11 +777,11 @@ const Sas4License = (() => {
         body: JSON.stringify({ sessionCode, deviceId: dev, hwHash: "" })
       });
       const resp = await r.json().catch(() => ({}));
-      if (resp.ok && resp.token) {
-        const parsed = await verifyCloudToken(resp.token, dev);
+      if (resp.ok && (resp.tokenV3 || resp.token)) {
+        const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع السيرفر" };
         await saveCloudState(
-          resp.token,
+          (resp.tokenV3 || resp.token),
           parsed.phone || resp.phone || "",
           parsed.name || resp.name || "",
           parsed.key || "",
@@ -1111,10 +1129,10 @@ const Sas4License = (() => {
       const resp = await r.json().catch(() => ({}));
       cacheCommsFromResp(resp);
       if (resp.ok) {
-        if (resp.restored && resp.token) {
-          const parsed = await verifyCloudToken(resp.token, dev);
+        if (resp.restored && (resp.tokenV3 || resp.token)) {
+          const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
-          await saveCloudState(resp.token, parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Math.max(5, Number(resp.maxDevices || 5)));
+          await saveCloudState((resp.tokenV3 || resp.token), parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Math.max(5, Number(resp.maxDevices || 5)));
           clearPendingTrial();
           return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
         }
@@ -1210,11 +1228,11 @@ const Sas4License = (() => {
         const nm = resp.name || "";
         const exp = resp.expiry || "";
         const stHint = resp.status || "";
-        if (action === "restore_active" && resp.token) {
-          const parsed = await verifyCloudToken(resp.token, dev);
+        if (action === "restore_active" && (resp.tokenV3 || resp.token)) {
+          const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (parsed) {
             await saveCloudState(
-              resp.token,
+              (resp.tokenV3 || resp.token),
               parsed.phone || ph,
               parsed.name || nm,
               parsed.key || resp.key || resp.trialCode || "",
