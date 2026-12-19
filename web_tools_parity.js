@@ -28,7 +28,7 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;")
       .replace(/'/g, "&#39;");
   }
 
@@ -1739,7 +1739,7 @@
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function showToast(msg) {
@@ -2458,7 +2458,7 @@
         const sel = curVal.toLowerCase() === u.toLowerCase();
         const stCol = s.isOnline ? "var(--m-green)" : (s.isActive ? "var(--m-sky)" : "var(--m-red)");
         const stTxt = s.isOnline ? "● متصل" : (s.isActive ? "● فعّال" : "● منتهي");
-        return `<div onclick="window.__wSubSelectTarget('${esc(u)}','${esc(lbl)}')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;margin-bottom:5px;background:${sel ? "rgba(56,189,248,0.16)" : "var(--m-field)"};border:1px solid ${sel ? "var(--m-sky)" : "var(--m-border)"}">
+        return `<div data-sub-u="${esc(u)}" data-sub-lbl="${esc(lbl)}" onclick="window.__wSubSelectTarget(this.dataset.subU||'',this.dataset.subLbl||'')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;margin-bottom:5px;background:${sel ? "rgba(56,189,248,0.16)" : "var(--m-field)"};border:1px solid ${sel ? "var(--m-sky)" : "var(--m-border)"}">
           <div style="min-width:0;flex:1">
             <b style="font-size:13.5px;color:${sel ? "var(--m-sky)" : "var(--m-text)"};display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(fn)}</b>
             <small style="font-size:11px;color:var(--m-muted)" dir="ltr">@${esc(u)}${s.profile ? " · " + esc(s.profile) : ""}</small>
