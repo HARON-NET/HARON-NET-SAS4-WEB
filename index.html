@@ -951,19 +951,20 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
       <button type="button" class="btn haron-onb-btn-mint" onclick="toggleWaylPayBox()">الدفع بالبطاقة (تفعيل فوري)</button>
 
       <div id="waylPayBox" style="display:none;background:var(--m-field,#151F2E);border:1px solid var(--m-border,#243042);border-radius:16px;padding:12px;margin:4px 0 10px">
+        <div style="font-size:11.5px;font-weight:700;color:#FBBF24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:7px 10px;margin-bottom:9px;text-align:center">🎁 عرض خاص: 5 أجهزة مشمولة مجاناً · السنوي أفضل عرض (شهران مجاناً!)</div>
         <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">اختر مدة الاشتراك:</div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
-          <button type="button" class="btn btn-sm btn-ghost" data-wm="1" onclick="setWaylMonths(1)">شهر</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wm="3" onclick="setWaylMonths(3)">3 أشهر</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wm="6" onclick="setWaylMonths(6)">6 أشهر</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wm="12" onclick="setWaylMonths(12)">سنة</button>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:10px">
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="1" onclick="setWaylMonths(1)" style="flex-direction:column;padding:8px 6px;line-height:1.35"><b>شهر واحد</b><span style="font-size:11px;color:var(--m-green,#4ADE80)">5,000 د.ع</span></button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="3" onclick="setWaylMonths(3)" style="flex-direction:column;padding:8px 6px;line-height:1.35"><b>3 أشهر · خصم 7%</b><span style="font-size:11px;color:var(--m-green,#4ADE80)">14,000 د.ع <s style="color:var(--m-muted)">15,000</s></span></button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="6" onclick="setWaylMonths(6)" style="flex-direction:column;padding:8px 6px;line-height:1.35;border-color:rgba(56,189,248,0.45)"><b>6 أشهر 🔥 الأكثر طلباً</b><span style="font-size:11px;color:var(--m-sky,#38BDF8)">27,000 د.ع <s style="color:var(--m-muted)">30,000</s></span></button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wm="12" onclick="setWaylMonths(12)" style="flex-direction:column;padding:8px 6px;line-height:1.35;border-color:rgba(245,158,11,0.6)"><b>سنة ⭐ أفضل عرض</b><span style="font-size:11px;color:#FBBF24">50,000 د.ع <s style="color:var(--m-muted)">60,000</s></span></button>
         </div>
-        <div style="font-size:12px;color:var(--m-muted);margin-bottom:6px">عدد الأجهزة (+2,500 د.ع لكل جهاز إضافي):</div>
+        <div style="font-size:11.5px;color:var(--m-muted);margin-bottom:6px">عدد الأجهزة (5 أجهزة مشمولة مجاناً · +10,000 د.ع لكل جهاز فوق 5):</div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
-          <button type="button" class="btn btn-sm btn-ghost" data-wd="1" onclick="setWaylDevices(1)">1</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wd="2" onclick="setWaylDevices(2)">2</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wd="3" onclick="setWaylDevices(3)">3</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-wd="5" onclick="setWaylDevices(5)">5</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="5" onclick="setWaylDevices(5)">5 مجاناً</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="6" onclick="setWaylDevices(6)">6</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="7" onclick="setWaylDevices(7)">7</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-wd="8" onclick="setWaylDevices(8)">8</button>
         </div>
         <div id="waylPriceSummary" style="font-size:13px;font-weight:700;color:var(--m-green,#4ADE80);margin-bottom:8px;text-align:center"></div>
         <button type="button" class="btn btn-green" style="margin-bottom:6px" onclick="startWaylPayment()">الانتقال لبوابة الدفع</button>

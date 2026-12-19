@@ -8,7 +8,8 @@ const CLOUD_LIC_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
 const WAYL_PAY_WORKER = "https://haron-wayl-pay.haronmardin.workers.dev";
 const GOOGLE_WEB_CLIENT_ID = "309800566841-s1jrak5hk24mt61b110b26s6s01sd6mm.apps.googleusercontent.com";
 const CLOUD_PUB_SPKI_V3 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJHjjhRct46Z690D98G9oRILwLZg+AIe788eUeyqymiZW6G3yYOR8C036o53fPT/gA1JZ/Q/H1eItrbt8QcQ7iw==";
-const EXTRA_DEVICE_IQD = 2500;
+const INCLUDED_DEVICES = 5;
+const EXTRA_DEVICE_IQD = 10000;
 
 let _lastHaptic = 0;
 function haptic(pattern = 22) {
@@ -207,15 +208,15 @@ const Sas4License = (() => {
   }
 
   function basePriceIqd(months) {
-    if (months === 3) return 25000;
-    if (months === 6) return 35000;
+    if (months === 3) return 14000;
+    if (months === 6) return 27000;
     if (months === 12) return 50000;
-    return 15000;
+    return 5000;
   }
 
   function calculatePriceIqd(months, devices) {
     const d = Math.max(1, Math.min(10, Number(devices || 1)));
-    return basePriceIqd(Number(months || 1)) + (d - 1) * EXTRA_DEVICE_IQD;
+    return basePriceIqd(Number(months || 1)) + Math.max(0, d - 5) * EXTRA_DEVICE_IQD;
   }
 
   function bufToHex(buf) {
