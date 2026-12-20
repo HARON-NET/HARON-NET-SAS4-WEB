@@ -384,8 +384,140 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
   })();
   </script>
   <!-- HARON_EARLY_BOOT_GUARD_END -->
+<!-- HARON_SPLASH_HEAD_START -->
+<script>try{if(sessionStorage.getItem("haron_web_app_splash_v1")==="1")document.documentElement.classList.add("hsp-skip");}catch(e){}</script>
+<style id="hsp-style">
+html.hsp-skip #haronSplashOverlay{display:none!important}
+#haronSplashOverlay{
+  --hsp-bg:#080D14;--hsp-glow:rgba(56,189,248,.16);--hsp-pill:#F8FAFC;--hsp-ink:#080D14;
+  --hsp-accent:#34D399;--hsp-sky:#38BDF8;--hsp-muted:#94A3B8;
+  --hsp-out:cubic-bezier(.16,1,.3,1);--hsp-io:cubic-bezier(.65,0,.35,1);
+  position:fixed;inset:0;z-index:2147483000;background:var(--hsp-bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:env(safe-area-inset-top,0px) 20px env(safe-area-inset-bottom,0px);
+  overflow:hidden;opacity:1;transition:opacity .34s var(--hsp-io),transform .34s var(--hsp-io);
+}
+html[data-theme="light"] #haronSplashOverlay{
+  --hsp-bg:#EFF3F8;--hsp-glow:rgba(11,97,150,.13);--hsp-pill:#0F172A;--hsp-ink:#FFFFFF;
+  --hsp-accent:#138A7B;--hsp-sky:#0B6196;--hsp-muted:#64748B;
+}
+#haronSplashOverlay.hsp-out{opacity:0;transform:scale(1.02);pointer-events:none}
+#haronSplashOverlay::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(75% 55% at 50% 45%,var(--hsp-glow),transparent 72%);
+  animation:hspShow .65s var(--hsp-io) .04s both;
+}
+.hsp-stage{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;max-width:340px}
+.hsp-logo{width:clamp(148px,42vw,184px);height:auto;overflow:visible}
+.hsp-logo *{transform-box:fill-box;transform-origin:center}
+.hsp-pa{opacity:0;animation:hspRiseA .62s var(--hsp-out) .08s both}
+.hsp-pb{opacity:0;animation:hspRiseB .62s var(--hsp-out) .08s both}
+.hsp-dot{animation:hspLit .36s var(--hsp-io) .50s both}
+.hsp-arc{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:hspDraw .46s var(--hsp-out) both}
+.hsp-a1{animation-delay:.34s}.hsp-a2{animation-delay:.44s}
+.hsp-sweep{opacity:0;animation:hspSweep .56s var(--hsp-io) .72s both}
+.hsp-wm{
+  direction:ltr;display:flex;justify-content:center;align-items:baseline;
+  margin-top:20px;font-weight:800;font-size:clamp(20px,5.6vw,25px);line-height:1.2;
+  letter-spacing:.14em;color:var(--hsp-pill);user-select:none;
+}
+.hsp-l{display:inline-block;overflow:hidden;vertical-align:top;padding-right:.02em}
+.hsp-l>i{display:block;font-style:normal;transform:translateY(115%);animation:hspLetter .46s var(--hsp-out) calc(.52s + var(--n)*.032s) both}
+.hsp-l.m{color:var(--hsp-accent)}.hsp-l.g{width:.5em}
+.hsp-rule{
+  width:42px;height:2.5px;border-radius:99px;background:var(--hsp-accent);
+  margin-top:10px;opacity:0;transform:scaleX(0);
+  animation:hspRule .42s var(--hsp-out) .90s both;
+}
+.hsp-foot{
+  margin-top:28px;display:flex;flex-direction:column;align-items:center;gap:10px;
+  opacity:0;animation:hspUp .38s var(--hsp-io) .78s both;
+}
+.hsp-liquid{
+  position:relative;width:24px;height:24px;border-radius:50%;
+  border:2px solid var(--hsp-accent);overflow:hidden;transform:translateZ(0);
+}
+.hsp-liquid::before{
+  content:"";position:absolute;left:-55%;width:210%;height:210%;top:100%;
+  border-radius:42%;background:linear-gradient(135deg,var(--hsp-accent),var(--hsp-sky));
+  animation:hspFill 1.15s var(--hsp-io) .80s both,hspSpin 1.15s linear .80s infinite;
+}
+.hsp-welcome{font-size:14px;font-weight:600;color:var(--hsp-muted)}
+@keyframes hspShow{from{opacity:0}to{opacity:1}}
+@keyframes hspRiseA{from{transform:translateY(18px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+@keyframes hspRiseB{from{transform:translateY(-18px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+@keyframes hspLit{from{fill:var(--hsp-ink)}to{fill:var(--hsp-accent)}}
+@keyframes hspDraw{0%{stroke-dashoffset:1;opacity:0}15%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+@keyframes hspSweep{
+  0%{transform:translateX(-95px) skewX(-20deg);opacity:0}
+  20%{opacity:1}80%{opacity:1}
+  100%{transform:translateX(155px) skewX(-20deg);opacity:0}
+}
+@keyframes hspLetter{from{transform:translateY(115%)}to{transform:none}}
+@keyframes hspRule{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:.85}}
+@keyframes hspUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes hspFill{from{top:100%}to{top:-14%}}
+@keyframes hspSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  #haronSplashOverlay *,#haronSplashOverlay::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}
+}
+</style>
+<!-- HARON_SPLASH_HEAD_END -->
 </head>
 <body>
+<!-- HARON_SPLASH_BODY_START -->
+<div id="haronSplashOverlay" role="status" aria-label="جاري فتح HARON NET PRO">
+  <div class="hsp-stage">
+    <svg class="hsp-logo" viewBox="0 0 220 155" aria-hidden="true">
+      <defs>
+        <linearGradient id="hspAg" x1="0" x2="1"><stop offset="0" stop-color="var(--hsp-accent)"/><stop offset="1" stop-color="var(--hsp-sky)"/></linearGradient>
+        <linearGradient id="hspSw" x1="0" x2="1"><stop offset="0" stop-color="var(--hsp-accent)" stop-opacity="0"/><stop offset=".5" stop-color="var(--hsp-accent)" stop-opacity=".55"/><stop offset="1" stop-color="var(--hsp-accent)" stop-opacity="0"/></linearGradient>
+        <clipPath id="hspPc"><rect x="60" y="86" width="100" height="28" rx="14"/><rect x="60" y="126" width="100" height="28" rx="14"/></clipPath>
+      </defs>
+      <g class="hsp-pa"><rect x="60" y="86" width="100" height="28" rx="14" fill="var(--hsp-pill)"/><circle cx="76" cy="100" r="6" fill="var(--hsp-ink)"/></g>
+      <g class="hsp-pb"><rect x="60" y="126" width="100" height="28" rx="14" fill="var(--hsp-pill)"/><circle class="hsp-dot" cx="76" cy="140" r="6" fill="var(--hsp-ink)"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path class="hsp-arc hsp-a1" pathLength="1" d="M88 70 Q110 53 132 70" stroke="var(--hsp-pill)" stroke-width="9"/>
+        <path class="hsp-arc hsp-a2" pathLength="1" d="M68 50 Q110 16 152 50" stroke="url(#hspAg)" stroke-width="10"/>
+      </g>
+      <g clip-path="url(#hspPc)"><rect class="hsp-sweep" x="60" y="82" width="52" height="76" fill="url(#hspSw)"/></g>
+    </svg>
+    <div class="hsp-wm" aria-label="HARON NET PRO">
+      <span class="hsp-l"><i style="--n:0">H</i></span><span class="hsp-l"><i style="--n:1">A</i></span><span class="hsp-l"><i style="--n:2">R</i></span><span class="hsp-l"><i style="--n:3">O</i></span><span class="hsp-l"><i style="--n:4">N</i></span><span class="hsp-l g"></span><span class="hsp-l"><i style="--n:5">N</i></span><span class="hsp-l"><i style="--n:6">E</i></span><span class="hsp-l"><i style="--n:7">T</i></span><span class="hsp-l g"></span><span class="hsp-l m"><i style="--n:8">P</i></span><span class="hsp-l m"><i style="--n:9">R</i></span><span class="hsp-l m"><i style="--n:10">O</i></span>
+    </div>
+    <div class="hsp-rule"></div>
+    <div class="hsp-foot">
+      <div class="hsp-liquid"></div>
+      <div class="hsp-welcome">مرحباً بك</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var ov=document.getElementById("haronSplashOverlay");
+  if(!ov)return;
+  if(document.documentElement.classList.contains("hsp-skip")){ov.remove();return;}
+  var done=false;
+  function hide(){
+    if(done)return;done=true;
+    try{sessionStorage.setItem("haron_web_app_splash_v1","1");}catch(e){}
+    ov.classList.add("hsp-out");
+    setTimeout(function(){if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);},360);
+  }
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var minMs=reduce?220:1380;
+  var t0=Date.now();
+  function finishWhenReady(){
+    var rem=Math.max(0,minMs-(Date.now()-t0));
+    setTimeout(hide,rem);
+  }
+  if(document.readyState==="complete"||document.readyState==="interactive")finishWhenReady();
+  else window.addEventListener("DOMContentLoaded",finishWhenReady,{once:true});
+  setTimeout(hide,2300);
+  ov.addEventListener("click",function(){if(Date.now()-t0>550)hide();});
+})();
+</script>
+<!-- HARON_SPLASH_BODY_END -->
 <input type="checkbox" id="iosHapticChk" switch style="position:fixed;opacity:0;pointer-events:none;width:0;height:0">
 <label id="iosHapticLbl" for="iosHapticChk" style="position:fixed;opacity:0;pointer-events:none;width:0;height:0"></label>
 
