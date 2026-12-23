@@ -148,7 +148,96 @@
     if (el) el.style.display = "none";
   }
 
-  function showVpnBanner(portalHint) {
+  const directCache = Object.create(null);
+
+  function extractDirectTarget(urlStr, targetHdr) {
+    if (targetHdr && PRIVATE_IP_RE.test(targetHdr)) return targetHdr;
+    try {
+      const u = new URL(urlStr, typeof location !== "undefined" ? location.href : "https://localhost/");
+      const qUrl = u.searchParams.get("url");
+      if (qUrl && PRIVATE_IP_RE.test(qUrl)) return qUrl;
+    } catch (_) {}
+    return PRIVATE_IP_RE.test(urlStr) ? urlStr : "";
+  }
+
+  function buildDirectInit(init) {
+    const next = Object.assign({}, init || {});
+    const clean = {};
+    if (next.headers) {
+      const entries = (typeof Headers !== "undefined" && next.headers instanceof Headers)
+        ? Array.from(next.headers.entries())
+        : Array.isArray(next.headers) ? next.headers : Object.entries(next.headers);
+      entries.forEach(([k, v]) => {
+        const kl = String(k).toLowerCase();
+        if (kl === "x-target-url" || kl === "x-proxy-target" || kl.startsWith("x-bridge-")) return;
+        clean[k] = v;
+      });
+    }
+    next.headers = clean;
+    if (!next.mode) next.mode = "cors";
+    return next;
+  }
+
+  async function fetchWithTimeout(url, init, timeoutMs) {
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), timeoutMs);
+    const reqInit = Object.assign({}, init, { signal: ctl.signal });
+    try {
+      return await origFetch(url, reqInit);
+    } finally {
+      clearTimeout(tm);
+    }
+  }
+
+  async function tryDirectPrivateFetch(directUrl, init) {
+    if (!directUrl) return null;
+    let originKey = directUrl;
+    try { originKey = new URL(directUrl).origin; } catch (_) {}
+    const now = Date.now();
+    const cached = directCache[originKey];
+    const directInit = buildDirectInit(init);
+    const pageIsHttps = typeof location !== "undefined" && location.protocol === "https:";
+    const targetIsHttp = /^http:\/\//i.test(directUrl);
+    const httpsAlt = targetIsHttp ? directUrl.replace(/^http:\/\//i, "https://") : "";
+
+    if (cached && (now - cached.at) < (cached.mode === "none" ? 12000 : 60000)) {
+      if (cached.mode === "none") return null;
+      const chosen = cached.mode === "https" && httpsAlt ? httpsAlt : directUrl;
+      try {
+        const resp = await fetchWithTimeout(chosen, directInit, 5000);
+        if (resp) { hideVpnBanner(); return resp; }
+      } catch (_) {
+        delete directCache[originKey];
+      }
+    }
+
+    // 1) محاولة الاتصال المباشر بالرابط الأصلي داخل الشبكة المحلية بصمت تام
+    try {
+      const resp = await fetchWithTimeout(directUrl, directInit, 3800);
+      if (resp) {
+        directCache[originKey] = { mode: targetIsHttp ? "http" : "https", at: Date.now() };
+        hideVpnBanner();
+        return resp;
+      }
+    } catch (_) {}
+
+    // 2) إذا كانت الصفحة HTTPS والهدف HTTP، جرّب HTTPS المباشر على السيرفر الداخلي بصمت
+    if (pageIsHttps && httpsAlt) {
+      try {
+        const resp2 = await fetchWithTimeout(httpsAlt, directInit, 2600);
+        if (resp2) {
+          directCache[originKey] = { mode: "https", at: Date.now() };
+          hideVpnBanner();
+          return resp2;
+        }
+      } catch (_) {}
+    }
+
+    directCache[originKey] = { mode: "none", at: Date.now() };
+    return null;
+  }
+
+  function showVpnBanner(portalHint, isLanHttpsBlock = false) {
     if (typeof document === "undefined" || !document.body) return;
     let el = document.getElementById("haronVpnBridgeBanner");
     if (!el) {
@@ -157,18 +246,29 @@
       el.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:10150;width:min(94vw,520px);background:#172033;color:#F8FAFC;border:1px solid rgba(245,158,11,.6);border-radius:16px;padding:11px 13px;box-shadow:0 12px 32px rgba(0,0,0,.55);font-size:12px;line-height:1.65;direction:rtl;";
       document.body.appendChild(el);
     }
-    const hintMsg = isIOSDevice()
-      ? "جسر الـ VPN المركزي غير متاح حالياً لأجهزة الآيفون. تأكد من تشغيل خادم الجسر المركزي أو أدخل رابط النفق في الإعدادات."
-      : "هذه البوابة تحتاج VPN. افتح تطبيق HARON NET على هاتفك مع تشغيل الـ VPN، أو اربط الجسر المركزي.";
+    const titleTxt = isLanHttpsBlock
+      ? `⚠️ قيد متصفح HTTPS للشبكة الداخلية (${portalHint})`
+      : `⚠️ بوابة داخلية / VPN (${portalHint})`;
+    const hintMsg = isLanHttpsBlock
+      ? "أنت على صفحة HTTPS بينما بوابة الشبكة الداخلية تعمل بـ HTTP، لذا يمنع متصفح الآيفون الاتصال المباشر أمنياً (Mixed Content). افتح البوابة عبر التطبيق المثبّت أو أضف رابط جسر الشبكة المحلي."
+      : (isIOSDevice()
+          ? "تعذر الاتصال المباشر بالسيرفر الداخلي كما أن الجسر المركزي غير مفعّل. تأكد من اتصالك بنفس الشبكة أو أضف رابط الجسر."
+          : "تعذر الاتصال المباشر بهذه البوابة. تأكد من اتصالك بالشبكة الداخلية أو شغّل تطبيق HARON NET / الجسر.");
+    let directOpenBtn = "";
+    if (isLanHttpsBlock && /^https?:\/\//i.test(String(portalHint || ""))) {
+      const originOnly = String(portalHint).replace(/(\/admin\/api\/.*|\/api\/.*)$/i, "/admin");
+      directOpenBtn = `<a href="${originOnly}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 11px;text-decoration:none">🌐 فتح مباشر</a>`;
+    }
     el.style.display = "block";
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-        <b style="color:#FBBF24;font-size:13px">⚠️ بوابة VPN (${portalHint})</b>
+        <b style="color:#FBBF24;font-size:13px">${titleTxt}</b>
         <button type="button" onclick="document.getElementById('haronVpnBridgeBanner').style.display='none'" style="border:none;background:transparent;color:#94A3B8;font-size:16px;cursor:pointer">✕</button>
       </div>
       <div style="color:#CBD5E1">${hintMsg}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="btn btn-sm btn-green" style="width:auto;padding:5px 11px" onclick="window.HaronVpnBridge.retry()">↻ إعادة المحاولة</button>
+        ${directOpenBtn}
         <button type="button" class="btn btn-sm btn-ghost" style="width:auto;padding:5px 11px" onclick="window.HaronVpnBridge.configure()">⚙️ رابط الجسر</button>
       </div>`;
   }
@@ -254,13 +354,33 @@
     const hasPrivateTarget = PRIVATE_IP_RE.test(targetHdr) || PRIVATE_IP_RE.test(urlStr);
 
     if (hasPrivateTarget && (isSasProxy || PRIVATE_IP_RE.test(urlStr))) {
+      const directTarget = extractDirectTarget(urlStr, targetHdr);
+
+      // 1) اتصال مباشر بالشبكة الداخلية أولاً بصمت تام (بدون أي رسالة VPN وبدون Cloudflare)
+      if (directTarget) {
+        const directResp = await tryDirectPrivateFetch(directTarget, init);
+        if (directResp) return directResp;
+      }
+
+      // 2) إن فشل الاتصال المباشر (أو حظره متصفح HTTPS)، جرّب الجسر المحلي أو المركزي بصمت
       const b = await resolveBridge();
       if (b.base) {
         const subPath = isSasProxy ? "/proxy" : ("/proxy?url=" + encodeURIComponent(urlStr));
         return forwardThroughBridge(b, subPath, init);
       }
-      showVpnBanner(targetHdr || "سيرفر VPN داخلي");
-      return origFetch(input, init);
+
+      // 3) إرجاع رد سريع بدون انتظار مهلة Cloudflare وعرض تنبيه دقيق للسبب الحقيقي
+      const isLanHttpsBlock = (typeof location !== "undefined" && location.protocol === "https:" && /^http:\/\//i.test(directTarget || ""));
+      showVpnBanner(directTarget || targetHdr || "سيرفر داخلي", isLanHttpsBlock);
+      return new Response(
+        JSON.stringify({
+          status: 503,
+          message: isLanHttpsBlock
+            ? "منع متصفح HTTPS الاتصال المباشر بـ HTTP الداخلي (" + (directTarget || "") + ")"
+            : "تعذر الوصول المباشر إلى السيرفر الداخلي (" + (directTarget || "") + ")"
+        }),
+        { status: 503, headers: { "Content-Type": "application/json; charset=utf-8" } }
+      );
     }
 
     // 3) تحويل تلقائي لأي بوابة أخرى تفشل على Cloudflare (502-530 أو انقطاع)
@@ -290,6 +410,7 @@
     check: () => resolveBridge(true),
     retry: async () => {
       authCache = { hdrs: null, at: 0 };
+      Object.keys(directCache).forEach((k) => { delete directCache[k]; });
       const b = await resolveBridge(true);
       if (b.base && typeof window.refreshAll === "function") window.refreshAll();
       else if (b.base && typeof window.doLogin === "function") window.doLogin(false);
