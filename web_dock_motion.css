@@ -28,7 +28,7 @@
     transform: translateY(-1px) scale(1.09) !important;
     stroke-width: 2.2 !important;
     fill: currentColor !important;
-    fill-opacity: 0.16 !important;
+    fill-opacity: 0.92 !important;
   }
 
   /* نقطة مؤشر مضيئة ناعمة أسفل الأيقونة النشطة */
@@ -150,8 +150,27 @@
   }
 }
 
+
+  /* تظليل سفلي ناعم أثناء السحب لإبراز كبسولة التلميح البيضاء */
+  #haronDockScrim {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 170px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.34) 55%, transparent 100%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    transition: opacity 0.18s ease;
+  }
+  #haronDockScrim.show { opacity: 1; }
+  :root[data-theme="light"] #haronDockScrim {
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.10) 55%, transparent 100%);
+  }
+
 @media (min-width: 901px) {
-  #haronDockPressHalo, #haronDockRipple, #haronDockFloatLabel { display: none !important; }
+  #haronDockPressHalo, #haronDockRipple, #haronDockFloatLabel, #haronDockScrim { display: none !important; }
 }
 
 @keyframes haronDockPopHome {

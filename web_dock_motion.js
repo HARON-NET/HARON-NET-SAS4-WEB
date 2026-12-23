@@ -25,6 +25,12 @@
       ripple.id = "haronDockRipple";
       dock.appendChild(ripple);
     }
+    let scrim = document.getElementById("haronDockScrim");
+    if (!scrim) {
+      scrim = document.createElement("div");
+      scrim.id = "haronDockScrim";
+      document.body.appendChild(scrim);
+    }
     let tip = document.getElementById("haronDockFloatLabel");
     if (!tip) {
       tip = document.createElement("div");
@@ -78,15 +84,16 @@
       tip.textContent = text;
       tip.style.left = clampedX + "px";
       tip.classList.add("show");
+      scrim.classList.add("show");
       if (autoHideMs > 0) {
-        tipTimer = setTimeout(() => tip.classList.remove("show"), autoHideMs);
+        tipTimer = setTimeout(() => { tip.classList.remove("show"); scrim.classList.remove("show"); }, autoHideMs);
       }
     }
 
     function hideTooltipSoon(delayMs = 0) {
       clearTimeout(tipTimer);
-      if (delayMs <= 0) tip.classList.remove("show");
-      else tipTimer = setTimeout(() => tip.classList.remove("show"), delayMs);
+      if (delayMs <= 0) { tip.classList.remove("show"); scrim.classList.remove("show"); }
+      else tipTimer = setTimeout(() => { tip.classList.remove("show"); scrim.classList.remove("show"); }, delayMs);
     }
 
     function triggerBurstForIdx(idx, briefTip) {
@@ -221,7 +228,7 @@
           window.haronSwitchTab(targetIdx);
         }
         triggerBurstForIdx(targetIdx, false);
-        hideTooltipSoon(200);
+        hideTooltipSoon(0);
         return;
       }
 
@@ -230,7 +237,7 @@
         const hit = nearestAtX(ev.clientX - dr.left, btnMetrics());
         if (hit) {
           window.haronHaptic?.("tap");
-          triggerBurstForIdx(hit.idx, true);
+          triggerBurstForIdx(hit.idx, false);
         }
       } else {
         hideTooltipSoon(0);
