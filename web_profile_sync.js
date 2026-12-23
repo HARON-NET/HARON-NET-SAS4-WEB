@@ -48,10 +48,11 @@
   }
   function detectType(url, exp) {
     const t = String(exp || "").toLowerCase();
-    if (t === "ftth" || t === "earthlink" || t === "sas4") return t;
+    if (t === "ftth" || t === "earthlink" || t === "ram_radius" || t === "sas4") return t;
     const u = String(url || "").toLowerCase();
     if (u.includes("ftth.iq")) return "ftth";
     if (u.includes("earthlink.iq")) return "earthlink";
+    if (u.includes("ram-r.com")) return "ram_radius";
     return "sas4";
   }
   function pageIdOf(url, user) {
@@ -142,7 +143,7 @@
       const h = p.host || hostOf(p.loginUrl);
       return {
         id: String(p.id || pageIdOf(p.loginUrl, p.username)).toLowerCase(),
-        label: (pt === "ftth" ? "FTTH • " : pt === "earthlink" ? "EL • " : "") + h,
+        label: (pt === "ftth" ? "FTTH • " : pt === "earthlink" ? "EL • " : pt === "ram_radius" ? "RAM • " : "") + h,
         host: h,
         loginUrl: p.loginUrl,
         apiBase: p.apiBase || "",

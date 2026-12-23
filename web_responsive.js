@@ -13,8 +13,9 @@
   function detectPortalMode() {
     if (typeof window.isEarthlinkMode === "function" && window.isEarthlinkMode()) return "earthlink";
     if (typeof window.isFtthMode === "function" && window.isFtthMode()) return "ftth";
+    if (typeof window.isRamRadiusMode === "function" && window.isRamRadiusMode()) return "ram_radius";
     const t = (localStorage.getItem("sas4_portal_type") || "sas4").toLowerCase();
-    return (t === "ftth" || t === "earthlink") ? t : "sas4";
+    return (t === "ftth" || t === "earthlink" || t === "ram_radius") ? t : "sas4";
   }
 
   function syncViewportAndPortal() {
@@ -31,7 +32,7 @@
 
     const subBadge = document.getElementById("haronDeskPortalSub");
     if (subBadge) {
-      const label = pm === "ftth" ? "بوابة الوطني FTTH" : (pm === "earthlink" ? "بوابة إيرثلنك" : "بوابة SAS4");
+      const label = pm === "ftth" ? "بوابة الوطني FTTH" : (pm === "earthlink" ? "بوابة إيرثلنك" : (pm === "ram_radius" ? "بوابة Ram Radius" : "بوابة SAS4"));
       const vpLbl = vp === "wide" ? "2K/4K" : (vp === "desktop" ? "سطح المكتب" : "تابلت");
       subBadge.textContent = `${label} · ${vpLbl}`;
     }

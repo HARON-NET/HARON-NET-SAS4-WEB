@@ -8,12 +8,13 @@
     if (!u) return null;
     if (u.includes("ftth.iq") || u === "ftth") return "ftth";
     if (u.includes("earthlink.iq") || u === "earthlink") return "earthlink";
+    if (u.includes("ram-r.com") || u === "ram_radius") return "ram_radius";
     return "sas4";
   }
 
   function getActiveMode() {
     const saved = String(localStorage.getItem("sas4_portal_type") || "").toLowerCase();
-    if (saved === "ftth" || saved === "earthlink" || saved === "sas4") return saved;
+    if (saved === "ftth" || saved === "earthlink" || saved === "ram_radius" || saved === "sas4") return saved;
     return detectModeFromUrl(localStorage.getItem("sas4_login_url")) || "sas4";
   }
 
@@ -91,6 +92,7 @@
       titleEl.textContent =
         mode === "ftth" ? "HARON NET · FTTH" :
         mode === "earthlink" ? "HARON NET · EARTHLINK" :
+        mode === "ram_radius" ? "HARON NET · RAM RADIUS" :
         "HARON NET · SAS4";
     }
 
@@ -137,7 +139,7 @@
     // 3) شارة أسفل بطاقة الرصيد (تتبدل حسب البوابة بدون بقايا من بوابة سابقة)
     const ptsWrap = document.getElementById("mPointsWrap");
     if (ptsWrap) {
-      ptsWrap.style.display = mode === "sas4" ? "none" : "inline-flex";
+      ptsWrap.style.display = (mode === "sas4" || mode === "ram_radius") ? "none" : "inline-flex";
       if (mode === "sas4" && !ptsWrap.textContent.includes("نقاط")) {
         ptsWrap.innerHTML = 'نقاط المكافآت: <b id="mPoints">0</b> <span id="mPointsUnit">نقطة</span>';
       } else if (mode === "ftth") {
@@ -164,6 +166,7 @@
       histLink.innerHTML =
         mode === "ftth" ? 'سجل المحفظة <span>‹</span>' :
         mode === "earthlink" ? 'كشف الحساب <span>‹</span>' :
+        mode === "ram_radius" ? 'سجل التفعيلات <span>‹</span>' :
         'السجل المالي <span>‹</span>';
     }
   }

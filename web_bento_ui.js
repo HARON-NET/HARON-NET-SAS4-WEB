@@ -498,6 +498,7 @@
     { id: "alwatani", name: "الوطني من ايرثلنك", host: "admin.ftth.iq", url: "https://admin.ftth.iq", type: "ftth", logo: "./logos/logo_alwatani.jpg", color: "#14B8A6", badge: "الوطني" },
     { id: "earthlink", name: "إيرثلنك", host: "admin.earthlink.iq", url: "https://admin.earthlink.iq", type: "earthlink", logo: "./logos/logo_earthlink.jpg", color: "#0284C7", badge: "EL" },
     { id: "otto", name: "Otto ISP", host: "sas.otto-isp.com", url: "https://sas.otto-isp.com", type: "sas4", logo: "", color: "#7C3AED", badge: "OT" },
+    { id: "alkhafaji_ram", name: "الخفاجي (Ram Radius)", host: "al-khafaji.ram-r.com", url: "https://al-khafaji.ram-r.com", type: "ram_radius", logo: "", color: "#0284C7", badge: "KH" },
   ];
   function getActiveIspPresets() {
     if (Array.isArray(window.HARON_DYNAMIC_ISPS) && window.HARON_DYNAMIC_ISPS.length) return window.HARON_DYNAMIC_ISPS;
@@ -512,6 +513,7 @@
     if (byHost) return byHost;
     if (t === "ftth" || u.includes("ftth.iq")) return list.find((p) => p.type === "ftth") || null;
     if (t === "earthlink" || u.includes("earthlink.iq")) return list.find((p) => p.type === "earthlink") || null;
+    if (t === "ram_radius" || u.includes("ram-r.com")) return list.find((p) => p.type === "ram_radius") || null;
     return null;
   }
 
@@ -533,9 +535,9 @@
     const curType = localStorage.getItem("sas4_portal_type") || "sas4";
     const curUrl = localStorage.getItem("sas4_login_url") || localStorage.getItem("sas4_api_base") || "—";
     const curPreset = matchIspPreset(curUrl, curType);
-    const curComp = (curPreset && curPreset.name) || localStorage.getItem("web_company_name") || (curType === "ftth" ? "الوطني FTTH" : curType === "earthlink" ? "إيرثلنك" : "SAS4");
+    const curComp = (curPreset && curPreset.name) || localStorage.getItem("web_company_name") || (curType === "ftth" ? "الوطني FTTH" : curType === "earthlink" ? "إيرثلنك" : curType === "ram_radius" ? "Ram Radius" : "SAS4");
     const cleanHost = String(curUrl).replace(/^https?:\/\//i, "").split("/")[0] || curUrl;
-    const curTypeLbl = curType === "ftth" ? "FTTH" : (curType === "earthlink" ? "Earthlink" : "SAS4");
+    const curTypeLbl = curType === "ftth" ? "FTTH" : (curType === "earthlink" ? "Earthlink" : (curType === "ram_radius" ? "Ram Radius" : "SAS4"));
 
     let pages = [];
     try {
@@ -561,10 +563,10 @@
 
     const normType = (p) => {
       const pUrl = String(p.loginUrl || p.apiBase || "");
-      return p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : "sas4");
+      return p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : (pUrl.includes("ram-r.com") ? "ram_radius" : "sas4"));
     };
 
-    const counts = { all: pages.length, sas4: 0, ftth: 0, earthlink: 0 };
+    const counts = { all: pages.length, sas4: 0, ftth: 0, earthlink: 0, ram_radius: 0 };
     pages.forEach((p) => {
       const t = normType(p);
       if (counts[t] !== undefined) counts[t]++;
@@ -586,7 +588,7 @@
         ${buildLogoHtml(pr, 32)}
         <span>
           <b>${esc(pr.name)}</b>
-          <small>${pr.type === "ftth" ? "FTTH" : pr.type === "earthlink" ? "Earthlink" : "SAS4"}</small>
+          <small>${pr.type === "ftth" ? "FTTH" : pr.type === "earthlink" ? "Earthlink" : (pr.type === "ram_radius" ? "Ram Radius" : "SAS4")}</small>
         </span>
       </button>
     `).join("") + `<button type="button" class="m3-isp-rail-chip m3-isp-rail-custom" onclick="window.__haronPagesOpenCustom()"><b>+ رابط مخصص</b></button>`;
@@ -614,7 +616,7 @@
           const pHost = String(pUrl).replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
           const pr = matchIspPreset(pUrl, pType);
           const isCur = String(pUser).toLowerCase() === curUser.toLowerCase() && pType === curType;
-          const badgeTxt = pType === "ftth" ? "FTTH" : (pType === "earthlink" ? "Earthlink" : "SAS4");
+          const badgeTxt = pType === "ftth" ? "FTTH" : (pType === "earthlink" ? "Earthlink" : (pType === "ram_radius" ? "Ram Radius" : "SAS4"));
           const compTitle = (pr && pr.name) || pHost;
           return `<div class="m3-ws-row${isCur ? " is-current" : ""}" onclick="window.__haronPagesSwitch(${idx})">
             ${buildLogoHtml(pr, 44)}
@@ -916,7 +918,7 @@
 
     const metaList = pages.map((p) => {
       const pUrl = String(p.loginUrl || p.apiBase || "");
-      const pType = String(p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : "sas4")).toLowerCase();
+      const pType = String(p.portalType || p.type || (pUrl.includes("ftth.iq") ? "ftth" : pUrl.includes("earthlink.iq") ? "earthlink" : (pUrl.includes("ram-r.com") ? "ram_radius" : "sas4"))).toLowerCase();
       const pr = matchIspPreset(pUrl, pType);
       const pHost = pUrl.replace(/^https?:\/\//i, "").split("/")[0] || pUrl;
       const compName = (pr && pr.name) || (pType === "ftth" ? "الوطني FTTH" : pType === "earthlink" ? "إيرثلنك" : pHost || "SAS4");
@@ -1268,6 +1270,7 @@
     let hit = "";
     if (url.includes("ftth.iq") || mode === "ftth") hit = "alwatani";
     else if (url.includes("earthlink.iq") || mode === "earthlink") hit = "earthlink";
+      else if (url.includes("ram-r.com") || mode === "ram_radius") hit = "alkhafaji_ram";
     else if (url.includes("sas.jt.iq") || url.includes("jazira")) hit = "jazeera";
     else if (url.includes("nbtel.iq")) hit = "nbtel";
     document.querySelectorAll("#haronCompanyCards .bento-isp-card").forEach((c) => {

@@ -158,10 +158,10 @@ function upsertSavedPage(loginUrl, apiBase, username, password, portalType) {
   const id = (host + "|" + cleanUser).toLowerCase();
   const list = getSavedPages().filter(x => x.id !== id);
   list.unshift({
-    id, label: (portalType === "ftth" ? "FTTH • " : portalType === "earthlink" ? "EL • " : "") + host,
+    id, label: (portalType === "ftth" ? "FTTH • " : portalType === "earthlink" ? "EL • " : portalType === "ram_radius" ? "RAM • " : "") + host,
     loginUrl: cleanUrl, apiBase: apiBase || "",
     username: cleanUser, password: password || "",
-    portalType: portalType || (isFtthUrl(cleanUrl) ? "ftth" : (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(cleanUrl) ? "earthlink" : "sas4")),
+    portalType: portalType || (isFtthUrl(cleanUrl) ? "ftth" : (typeof isEarthlinkUrl === "function" && isEarthlinkUrl(cleanUrl) ? "earthlink" : (typeof isRamRadiusUrl === "function" && isRamRadiusUrl(cleanUrl) ? "ram_radius" : "sas4"))),
     ts: Date.now()
   });
   localStorage.setItem("sas4_saved_pages", JSON.stringify(list.slice(0, 15)));

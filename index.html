@@ -258,6 +258,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .m3-hp-mono.sas4{background:var(--m3-tile-blue,rgba(56,189,248,0.15));color:var(--m-sky,#38BDF8)}
 .m3-hp-mono.ftth{background:var(--m3-tile-teal,rgba(52,211,153,0.15));color:var(--m-green,#34D399)}
 .m3-hp-mono.earthlink{background:rgba(192,132,252,0.16);color:#C084FC}
+.m3-hp-mono.ram_radius{background:rgba(14,165,233,0.16);color:#38BDF8}
 :root[data-theme="light"] .m3-hp-mono.sas4{background:#E0F2FE;color:#0284C7}
 :root[data-theme="light"] .m3-hp-mono.ftth{background:#DCFCE7;color:#0F766E}
 :root[data-theme="light"] .m3-hp-mono.earthlink{background:#F3E8FF;color:#7E22CE}
@@ -308,6 +309,7 @@ html[data-theme="light"] .haron-ai-home-bar{background:#F5EDFF;color:#7E22CE}
 .m3-mp-tag.sas4{background:var(--m3-tile-blue,rgba(56,189,248,0.16));color:var(--m-sky,#38BDF8)}
 .m3-mp-tag.ftth{background:var(--m3-tile-teal,rgba(52,211,153,0.16));color:var(--m-green,#34D399)}
 .m3-mp-tag.earthlink{background:rgba(192,132,252,0.16);color:#C084FC}
+.m3-mp-tag.ram_radius{background:rgba(14,165,233,0.16);color:#38BDF8}
 .m3-mp-chk{width:26px;height:26px;border-radius:999px;border:1px solid var(--m-border,rgba(148,163,184,0.22));display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0;color:var(--m-bg,#090E17)}
 .m3-mp-chk.on{background:var(--m-sky,#38BDF8);border-color:transparent;color:#072038}
 .m3-mp-addbtn{width:100%;border-radius:999px;padding:10px 14px;border:1px solid var(--m-border,rgba(148,163,184,0.18));background:var(--m-card,#121926);color:var(--m-text,#F1F5F9);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;margin-bottom:8px}
@@ -590,6 +592,10 @@ html[data-theme="light"] #haronSplashOverlay{
             <button id="haronCompEarthlinkBtn" type="button" class="bento-isp-card" data-isp="earthlink" onclick="haronPickLoginCompany('earthlink','إيرثلنك','https://admin.earthlink.iq','earthlink',this)">
               <span class="hpage-logo-box" style="width:40px;height:40px"><img src="./logos/logo_earthlink.jpg" alt="إيرثلنك"></span>
               <span class="bento-isp-info"><b>إيرثلنك</b><small dir="ltr">admin.earthlink.iq</small></span>
+            </button>
+            <button type="button" class="bento-isp-card" data-isp="alkhafaji_ram" onclick="haronPickLoginCompany('alkhafaji_ram','الخفاجي (Ram Radius)','https://al-khafaji.ram-r.com','ram_radius',this)">
+              <span class="hpage-logo-box" style="width:40px;height:40px;background:#0284C7;color:#fff;font-weight:800;font-size:14px;border:none">KH</span>
+              <span class="bento-isp-info"><b>الخفاجي (Ram)</b><small dir="ltr">al-khafaji.ram-r.com</small></span>
             </button>
           </div>
           <button type="button" class="bento-custom-isp-btn" onclick="haronToggleCustomServerBox()">إدخال رابط بوابة SAS4 مخصص</button>
@@ -1115,9 +1121,10 @@ html[data-theme="light"] #haronSplashOverlay{
 </div>
 <script>if(location.search)try{history.replaceState(null,"",location.pathname);}catch(_){}</script>
   <script src="./web_vpn_bridge.js?v=20261217sc1"></script>
-  <script src="./ftth.js?v=20261217fix2"></script>
+  <script src="./ftth.js?v=20261223r1"></script>
   <script src="./earthlink.js?v=20261218sec5"></script>
-  <script src="./app.js?v=20261218sec5"></script>
+  <script src="./app.js?v=20261223r1"></script>
+  <script src="./ram_radius.js?v=20261223r1"></script>
   <script src="./license.js?v=20261218sec5"></script>
   <script src="./details.js?v=20261215p4"></script>
   <script src="./manager_theme.js?v=20261211fix7"></script>
@@ -1139,17 +1146,17 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261215p3"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=20261215w2"></script>
-  <script src="./web_multi_portal.js?v=20261214m3"></script>
-<script src="./web_bento_ui.js?v=20261214m3"></script>
+  <script src="./web_multi_portal.js?v=20261223r1"></script>
+<script src="./web_bento_ui.js?v=20261223r1"></script>
   <script src="./web_tools_parity.js?v=20261219sec7"></script>
-  <script src="./web_responsive.js?v=20261217fix2"></script>
+  <script src="./web_responsive.js?v=20261223r1"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
   <script src="./web_nav_engine.js?v=20261212pro8"></script>
-  <script src="./web_portal_isolation.js?v=20261214r4"></script>
+  <script src="./web_portal_isolation.js?v=20261223r1"></script>
   <script src="./web_pro_suite.js?v=20261218sec5"></script>
 <script src="./web_lic_manage.js?v=20261212pro12fix"></script>
   <script src="./web_export_engine.js?v=20261218sec5"></script>
-  <script src="./web_profile_sync.js?v=20261215ps2"></script>
+  <script src="./web_profile_sync.js?v=20261223r1"></script>
   <script src="./web_app_gate.js?v=20261217fix2"></script>
   <script src="./web_push_client.js?v=20261217push2"></script>
   <script src="./web_auto_switches.js?v=20261217fix3"></script>

@@ -176,7 +176,33 @@ async function doLogin(silent = false) {
     }
   }
 
-  // وضع SAS4 الشامل (يجرّب جميع المسارات الممكنة لأي صفحة ساس)
+  // وضع Ram Radius تلقائياً عند إدخال رابط *.ram-r.com
+  if (typeof isRamRadiusUrl === "function" && isRamRadiusUrl(lurl)) {
+    if (btn) btn.disabled = true;
+    if (!silent) setStatus("جاري الاتصال ببوابة Ram Radius...", "#38BDF8");
+    try {
+      const rr = await ramLogin(lurl, user, pass, silent);
+      if (btn) btn.disabled = false;
+      if (rr && rr.ok) {
+        if (!silent) {
+          document.getElementById("loginView").style.display = "none";
+          document.getElementById("appView").style.display = "block";
+          if (typeof updateRamBrandChrome === "function") updateRamBrandChrome();
+          refreshAll();
+          startLiveLoop();
+        }
+        return true;
+      }
+      if (!silent) setStatus((rr && rr.msg) || "فشل الدخول لبوابة Ram Radius", "#FCA5A5");
+      return false;
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      if (!silent) setStatus("تعذر الاتصال بـ Ram Radius: " + e.message, "#FCA5A5");
+      return false;
+    }
+  }
+
+    // وضع SAS4 الشامل (يجرّب جميع المسارات الممكنة لأي صفحة ساس)
   if (!user || !pass) { if (!silent) setStatus("أدخل اسم المستخدم وكلمة المرور.", "#FBBF24"); return false; }
   localStorage.setItem("sas4_portal_type", "sas4"); window.ftthSelectedZone = ""; window._ftthLastError = ""; window._ftthMetricsError = ""; if (typeof updatePortalBrandBadge === "function") updatePortalBrandBadge();
   if (btn) btn.disabled = true;
@@ -258,6 +284,7 @@ function refreshAll() { loadMetrics(); loadSubs(); if (typeof window.haronPreloa
 async function loadMetrics() {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadMetrics();
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadMetrics();
+  if (typeof isRamRadiusMode === "function" && isRamRadiusMode()) return ramLoadMetrics();
   const ks = ["wd_balance","wd_reward_points","wd_users_count","wd_users_online","wd_users_active_count","wd_users_expired_count","wd_users_expiring_in_3_days"];
   const rs = await Promise.all(ks.map(k => sasReq("GET", "widgetData/internal/" + k)));
   const get = i => (rs[i] && rs[i].ok && rs[i].json && rs[i].json.data !== undefined) ? rs[i].json.data : null;
@@ -303,6 +330,7 @@ function computeRates(uid, inB, outB, now) {
 async function fetchOnlineMap() {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elFetchOnlineMap();
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthFetchOnlineMap();
+  if (typeof isRamRadiusMode === "function" && isRamRadiusMode()) return ramFetchOnlineMap();
   const ro = await sasReq("POST", "index/online", { page: 1, count: 500, sortBy: null, direction: "asc", search: "", columns: ["id","username","framedipaddress","callingstationid","acctsessiontime","acctinputoctets","acctoutputoctets","acctinputgigawords","acctoutputgigawords"] });
   const om = {}, now = Date.now() / 1000;
   if (!ro.ok || !ro.json || !Array.isArray(ro.json.data)) return { _failed: true };
@@ -331,6 +359,7 @@ async function fetchOnlineMap() {
 async function loadSubs(silent = false) {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elLoadSubs(silent);
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthLoadSubs(silent);
+  if (typeof isRamRadiusMode === "function" && isRamRadiusMode()) return ramLoadSubs(silent);
   const el = document.getElementById("subsList");
   if (!silent) { el.__haronLastHtml = ""; el.innerHTML = typeof window.haronSkeletonHtml === 'function' ? window.haronSkeletonHtml(4) : '<div class="card" style="text-align:center;color:var(--m-muted)">جاري جلب المشتركين...</div>'; }
   const [ru, om] = await Promise.all([
@@ -370,7 +399,7 @@ function startLiveLoop() {
   if (liveTimer) clearInterval(liveTimer);
   const pill = document.getElementById("livePill");
   if (pill) { pill.textContent = "● مباشر"; pill.classList.remove("off"); }
-  const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode())) ? 20000 : 5000;
+  const intervalMs = ((typeof isFtthMode === "function" && isFtthMode()) || (typeof isEarthlinkMode === "function" && isEarthlinkMode()) || (typeof isRamRadiusMode === "function" && isRamRadiusMode())) ? 20000 : 5000;
   liveTimer = setInterval(async () => {
     if (liveBusy || document.hidden) return;
     if (window.HaronMultiPortal && window.HaronMultiPortal.getState().enabled) return;
@@ -819,6 +848,7 @@ async function doProf(uid) {
 async function openHistory() {
   if (typeof isEarthlinkMode === "function" && isEarthlinkMode()) return elOpenPaymentsModal("");
   if (typeof isFtthMode === "function" && isFtthMode()) return ftthOpenHistory();
+  if (typeof isRamRadiusMode === "function" && isRamRadiusMode()) return ramOpenHistory();
   document.getElementById("modalTitle").textContent = "سجل التفعيلات";
   const b = document.getElementById("modalBody"); b.textContent = "جاري التحميل...";
   document.getElementById("detailModal").style.display = "flex";

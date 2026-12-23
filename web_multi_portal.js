@@ -36,10 +36,11 @@
 
   function detectPortalType(loginUrl, explicitType) {
     const t = String(explicitType || "").toLowerCase();
-    if (t === "ftth" || t === "earthlink" || t === "sas4") return t;
+    if (t === "ftth" || t === "earthlink" || t === "ram_radius" || t === "sas4") return t;
     const u = String(loginUrl || "").toLowerCase();
     if (u.includes("ftth.iq")) return "ftth";
     if (u.includes("earthlink.iq")) return "earthlink";
+    if (u.includes("ram-r.com")) return "ram_radius";
     return "sas4";
   }
 
@@ -111,6 +112,8 @@
     if (u.includes("sas.jt.iq")) return "الجزيرة تيليكوم";
     if (u.includes("sas.otto-isp.com")) return "Otto ISP";
     if (u.includes("192.168.255.246")) return "هالة سات";
+    if (u.includes("al-khafaji.ram-r.com")) return "الخفاجي (Ram)";
+    if (pType === "ram_radius" || u.includes("ram-r.com")) return "Ram Radius";
     if (pType === "ftth" || u.includes("ftth.iq")) return "الوطني FTTH";
     if (pType === "earthlink" || u.includes("earthlink.iq")) return "إيرثلنك";
     return extractHost(loginUrl) || "SAS4";
@@ -571,7 +574,7 @@
 
       const rowsHtml = pages.map((p, idx) => {
         const comp = resolveCompanyName(p.loginUrl, p.portalType);
-        const badge = p.portalType === "ftth" ? "FTTH" : (p.portalType === "earthlink" ? "Earthlink" : "SAS4");
+        const badge = p.portalType === "ftth" ? "FTTH" : (p.portalType === "earthlink" ? "Earthlink" : (p.portalType === "ram_radius" ? "Ram Radius" : "SAS4"));
         const on = checked.has(p.id);
         return `
           <button type="button" class="m3-mp-row${on ? " on" : ""}" data-mp-idx="${idx}">
