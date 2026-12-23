@@ -1,0 +1,186 @@
+/* HARON NET PRO WEB — Magnetic Scrubbable Dock + Press Halo + Spring Micro-Motion */
+@media (max-width: 900px) {
+  #haronBottomNav {
+    height: 58px !important;
+    padding: 0 5px !important;
+    border-radius: 999px !important;
+    overflow: visible !important;
+  }
+
+  /* شريط أيقونات نظيف بدون نصوص مزدحمة على الهاتف (مع بقاء شارة الإشعارات) */
+  #haronBottomNav .haron-nav-item {
+    position: relative !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    transition: color 0.2s ease !important;
+  }
+  #haronBottomNav .haron-nav-item > span:not(.haron-nav-req-badge) {
+    display: none !important;
+  }
+  #haronBottomNav .haron-nav-item svg {
+    width: 23px !important;
+    height: 23px !important;
+    stroke-width: 1.95 !important;
+    transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), stroke-width 0.18s ease, fill-opacity 0.2s ease !important;
+    will-change: transform;
+  }
+  #haronBottomNav .haron-nav-item.on svg {
+    transform: translateY(-1px) scale(1.09) !important;
+    stroke-width: 2.2 !important;
+    fill: currentColor !important;
+    fill-opacity: 0.16 !important;
+  }
+
+  /* نقطة مؤشر مضيئة ناعمة أسفل الأيقونة النشطة */
+  #haronBottomNav .haron-nav-item::after {
+    content: "";
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: currentColor;
+    transform: translateX(-50%) scale(0);
+    opacity: 0;
+    transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    pointer-events: none;
+  }
+  #haronBottomNav .haron-nav-item.on::after {
+    transform: translateX(-50%) scale(1);
+    opacity: 0.9;
+  }
+
+  /* استجابة لمس فورية لحظة الضغط (Press-Down ~85ms) */
+  #haronBottomNav .haron-nav-item.is-pressing svg {
+    transform: translateY(1.5px) scale(0.84) !important;
+    transition: transform 0.085s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+  }
+
+  /* حركة الأيقونة والارتداد الزنبركي عند الإفلات */
+  #haronBottomNav .haron-nav-item.is-pop[data-tab="0"] svg { animation: haronDockPopHome 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  #haronBottomNav .haron-nav-item.is-pop[data-tab="1"] svg { animation: haronDockPopWiggle 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  #haronBottomNav .haron-nav-item.is-pop[data-tab="2"] svg { animation: haronDockPopSpin 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  #haronBottomNav .haron-nav-item.is-pop[data-tab="3"] svg { animation: haronDockPopTilt 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  /* انتقال زنبركي مرن للكبسولة النشطة */
+  #haronBottomNavPill {
+    top: 5px !important;
+    bottom: 5px !important;
+    left: 5px !important;
+    width: calc((100% - 10px) / 4) !important;
+    transition: transform 0.36s cubic-bezier(0.34, 1.48, 0.64, 1), background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
+  }
+  #haronBottomNavPill.dragging {
+    transition: none !important;
+  }
+
+  /* هالة الضغط الفورية + موجة الإفلات */
+  #haronDockPressHalo {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(84, 199, 255, 0.32) 0%, rgba(84, 199, 255, 0.08) 65%, transparent 100%);
+    transform: translate3d(-50%, -50%, 0) scale(0.65);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: opacity 0.09s ease, transform 0.1s ease;
+  }
+  #haronDockPressHalo.ai {
+    background: radial-gradient(circle, rgba(165, 180, 252, 0.36) 0%, rgba(165, 180, 252, 0.08) 65%, transparent 100%);
+  }
+  #haronDockPressHalo.show {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1.06);
+  }
+
+  #haronDockRipple {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 2px solid rgba(84, 199, 255, 0.65);
+    transform: translate3d(-50%, -50%, 0) scale(0.6);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+  #haronDockRipple.ai { border-color: rgba(165, 180, 252, 0.72); }
+  #haronDockRipple.burst { animation: haronDockRippleBurst 0.34s ease-out forwards; }
+
+  /* كبسولة التلميح العائمة فوق الإصبع بتباين عالٍ */
+  #haronDockFloatLabel {
+    position: absolute;
+    bottom: calc(100% + 9px);
+    left: 0;
+    transform: translate3d(-50%, 6px, 0) scale(0.84);
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: #F8FAFC;
+    color: #0B1220;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.1s ease-out;
+  }
+  #haronDockFloatLabel.show {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  :root[data-theme="light"] #haronDockFloatLabel {
+    background: #0F172A;
+    color: #F8FAFC;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.24);
+  }
+
+  /* تلاشي ناعم لمحتوى الصفحة عند التبديل */
+  .bento-tab-pane.haron-fade-in {
+    animation: haronPaneFadeIn 0.22s ease-out;
+  }
+}
+
+@media (min-width: 901px) {
+  #haronDockPressHalo, #haronDockRipple, #haronDockFloatLabel { display: none !important; }
+}
+
+@keyframes haronDockPopHome {
+  0% { transform: scale(0.84) translateY(1.5px); }
+  55% { transform: scale(1.18) translateY(-3.5px); }
+  100% { transform: scale(1.09) translateY(-1px); }
+}
+@keyframes haronDockPopWiggle {
+  0% { transform: scale(0.84) rotate(0deg); }
+  40% { transform: scale(1.16) translateY(-3px) rotate(-7deg); }
+  75% { transform: scale(1.08) translateY(-1px) rotate(4deg); }
+  100% { transform: scale(1.09) translateY(-1px) rotate(0deg); }
+}
+@keyframes haronDockPopSpin {
+  0% { transform: scale(0.84) rotate(0deg); }
+  55% { transform: scale(1.16) translateY(-3px) rotate(14deg); }
+  100% { transform: scale(1.09) translateY(-1px) rotate(0deg); }
+}
+@keyframes haronDockPopTilt {
+  0% { transform: scale(0.84) rotate(0deg); }
+  45% { transform: scale(1.17) translateY(-3.5px) rotate(10deg); }
+  78% { transform: scale(1.07) translateY(-1px) rotate(-4deg); }
+  100% { transform: scale(1.09) translateY(-1px) rotate(0deg); }
+}
+@keyframes haronDockRippleBurst {
+  0% { opacity: 0.9; transform: translate3d(-50%, -50%, 0) scale(0.55); }
+  100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.55); }
+}
+@keyframes haronPaneFadeIn {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
