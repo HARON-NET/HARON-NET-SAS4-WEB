@@ -119,11 +119,12 @@
 
   function updateBottomDockVisual(pos, triggerTick = false) {
     const clamped = Math.max(0, Math.min(3, pos));
+    const nearSlot = Math.round(clamped);
     const pill = document.getElementById("haronBottomNavPill");
     if (pill) {
-      const pct = (3 - clamped) * 100;
+      const pct = (3 - nearSlot) * 100;
       pill.style.transform = `translate3d(${pct}%, 0, 0)`;
-      pill.classList.toggle("ai-mode", clamped > 2.45);
+      pill.classList.toggle("ai-mode", nearSlot === 3);
     }
     const nearIdx = Math.round(clamped);
     if (nearIdx !== lastNearTab) {

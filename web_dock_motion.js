@@ -56,7 +56,8 @@
   function initDockMotion() {
     const dock = document.getElementById("haronBottomNav");
     const pill = document.getElementById("haronBottomNavPill");
-    if (!dock || !pill || dock.__haronMotionV5Bound) return;
+    if (!dock || !pill || dock.__haronMotionV6NoSlide) return;
+    dock.__haronMotionV6NoSlide = true;
     dock.__haronMotionV5Bound = true;
 
     enhanceDualIcons(dock);
@@ -86,35 +87,12 @@
       const sp = btn.querySelector("span:not(.haron-nav-req-badge):not(.haron-ico-stack)");
       return (sp ? sp.textContent : btn.getAttribute("aria-label") || "").trim();
     };
-    const btnMetrics = () => {
-      const dr = dock.getBoundingClientRect();
-      return getBtns().map((btn) => {
-        const r = btn.getBoundingClientRect();
-        return {
-          btn,
-          idx: Number(btn.getAttribute("data-tab") || "0"),
-          cx: (r.left - dr.left) + r.width * 0.5,
-          label: labelOfBtn(btn),
-        };
-      });
-    };
-    const nearestAtX = (localX, list) => {
-      let best = list[0];
-      let bestD = Infinity;
-      for (const m of list) {
-        const d = Math.abs(localX - m.cx);
-        if (d < bestD) { bestD = d; best = m; }
-      }
-      return best;
-    };
 
-    let settledIdx = Number(dock.querySelector(".haron-nav-item.on")?.getAttribute("data-tab") || "0");
     let holdTimer = null;
     let pressingBtn = null;
     let activePid = null;
-    let isScrubbing = false;
     let downX = 0;
-    let hoveredIdx = settledIdx;
+    let downY = 0;
     let suppressClickUntil = 0;
 
     function showTooltip(localX, text) {
@@ -132,8 +110,14 @@
       scrim.classList.remove("show");
     }
 
-    function setActiveVisual(idx) {
-      getBtns().forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-tab")) === idx));
+    function clearPress() {
+      clearTimeout(holdTimer);
+      if (pressingBtn) {
+        pressingBtn.classList.remove("is-pressing");
+        pressingBtn = null;
+      }
+      halo.classList.remove("show");
+      hideTooltip();
     }
 
     function popIcon(idx) {
@@ -145,156 +129,89 @@
       setTimeout(() => btn.classList.remove("is-pop"), 380);
     }
 
-    function clearPress() {
-      clearTimeout(holdTimer);
-      if (pressingBtn) {
-        pressingBtn.classList.remove("is-pressing");
-        pressingBtn = null;
-      }
-      halo.classList.remove("show");
-    }
-
-    function commitTabCrossFade(idx) {
-      const target = Math.max(0, Math.min(3, Number(idx || 0)));
-      const changed = target !== settledIdx;
-      settledIdx = target;
-      setActiveVisual(target);
-      pill.style.transform = `translate3d(${(3 - target) * 100}%, 0, 0)`;
-
-      if (typeof window.switchWebTab === "function") {
-        window.switchWebTab(target, true);
-      } else if (typeof window.haronSwitchTab === "function") {
-        window.haronSwitchTab(target);
-      }
-      if (target === 3 && typeof window.renderEmbeddedWebSubAppTab === "function") {
-        setTimeout(() => window.renderEmbeddedWebSubAppTab(true), 40);
-      }
-      if (changed) {
-        const pane = document.querySelector(".bento-tab-pane.is-active");
-        if (pane) {
-          pane.classList.remove("haron-fade-in");
-          void pane.offsetWidth;
-          pane.classList.add("haron-fade-in");
-        }
-      }
-      popIcon(target);
-    }
-
-    if (typeof window.switchWebTab === "function" && !window.switchWebTab.__dockSyncV5) {
-      const _orig = window.switchWebTab;
-      const wrapped = function (idx, instant) {
-        settledIdx = Math.max(0, Math.min(3, Number(idx || 0)));
-        return _orig.apply(this, arguments);
-      };
-      wrapped.__dockSyncV5 = true;
-      window.switchWebTab = wrapped;
+    function popPillInPlace(idx) {
+      pill.style.transform = `translate3d(${(3 - idx) * 100}%, 0, 0)`;
+      pill.classList.remove("dragging", "is-pill-pop");
+      void pill.offsetWidth;
+      pill.classList.add("is-pill-pop");
+      setTimeout(() => pill.classList.remove("is-pill-pop"), 220);
     }
 
     dock.addEventListener("pointerdown", (ev) => {
       if (!isMobileDock()) return;
       if (ev.button !== undefined && ev.button !== 0) return;
-      ev.stopImmediatePropagation();
-
-      const dr = dock.getBoundingClientRect();
-      const localX = ev.clientX - dr.left;
-      const list = btnMetrics();
-      if (!list.length) return;
-      const hit = nearestAtX(localX, list);
-
+      const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item[data-tab]") : null;
+      if (!btn) return;
       activePid = ev.pointerId;
       downX = ev.clientX;
-      isScrubbing = false;
-      hoveredIdx = hit.idx;
-
-      clearPress();
-      pressingBtn = hit.btn;
-      pressingBtn.classList.add("is-pressing");
-      halo.style.left = hit.cx + "px";
-      halo.classList.add("show");
-
-      holdTimer = setTimeout(() => {
-        if (activePid !== null && !isScrubbing) {
-          showTooltip(hit.cx, hit.label);
-          window.haronHaptic?.("tick");
-        }
-      }, 155);
-    }, true);
-
-    window.addEventListener("pointermove", (ev) => {
-      if (!isMobileDock() || activePid === null || ev.pointerId !== activePid) return;
-      const dx = Math.abs(ev.clientX - downX);
-      if (!isScrubbing && dx > 8) {
-        isScrubbing = true;
-        clearPress();
-        pill.classList.add("dragging");
-      }
-      if (!isScrubbing) return;
-      if (ev.cancelable) ev.preventDefault();
-      ev.stopImmediatePropagation();
+      downY = ev.clientY;
+      pressingBtn = btn;
+      btn.classList.add("is-pressing");
 
       const dr = dock.getBoundingClientRect();
-      const localX = Math.max(8, Math.min(dr.width - 8, ev.clientX - dr.left));
-      const list = btnMetrics();
-      const cRight = list.find((m) => m.idx === 0)?.cx ?? dr.width;
-      const cLeft = list.find((m) => m.idx === 3)?.cx ?? 0;
-      const span = Math.max(1, cRight - cLeft);
-      const tabPos = Math.max(0, Math.min(3, ((cRight - localX) / span) * 3));
+      const br = btn.getBoundingClientRect();
+      const cx = (br.left - dr.left) + br.width * 0.5;
+      halo.style.left = cx + "px";
+      halo.classList.add("show");
 
-      pill.style.transform = `translate3d(${(3 - tabPos) * 100}%, 0, 0)`;
-
-      const near = nearestAtX(localX, list);
-      if (near && near.idx !== hoveredIdx) {
-        hoveredIdx = near.idx;
-        window.haronHaptic?.("tick");
-        setActiveVisual(hoveredIdx);
-        popIcon(hoveredIdx);
-      }
-      if (near) showTooltip(localX, near.label);
-    }, { passive: false, capture: true });
-
-    function finishPointer(ev, cancelled) {
-      if (activePid === null || ev.pointerId !== activePid) return;
-      activePid = null;
-      const wasScrub = isScrubbing;
-      isScrubbing = false;
-      clearPress();
-      hideTooltip();
-      pill.classList.remove("dragging");
-      suppressClickUntil = Date.now() + 280;
-
-      if (cancelled) {
-        setActiveVisual(settledIdx);
-        pill.style.transform = `translate3d(${(3 - settledIdx) * 100}%, 0, 0)`;
-        return;
-      }
-
-      if (wasScrub) {
-        window.haronHaptic?.("tap");
-        commitTabCrossFade(hoveredIdx);
-      } else {
-        const dr = dock.getBoundingClientRect();
-        const hit = nearestAtX(ev.clientX - dr.left, btnMetrics());
-        if (hit) {
-          window.haronHaptic?.("tap");
-          commitTabCrossFade(hit.idx);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (pressingBtn === btn) {
+          showTooltip(cx, labelOfBtn(btn));
+          if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
         }
+      }, 155);
+    }, { passive: true });
+
+    window.addEventListener("pointermove", (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      const dx = Math.abs(ev.clientX - downX);
+      const dy = Math.abs(ev.clientY - downY);
+      if (dx > 22 || dy > 22) {
+        activePid = null;
+        clearPress();
+      }
+    }, { passive: true });
+
+    function finishTap(ev, cancelled) {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      const btn = pressingBtn;
+      activePid = null;
+      clearPress();
+      if (cancelled || !btn) return;
+
+      suppressClickUntil = performance.now() + 260;
+      const idx = Number(btn.getAttribute("data-tab") || "0");
+      getBtns().forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-tab")) === idx));
+      popPillInPlace(idx);
+      popIcon(idx);
+      if (typeof window.switchWebTab === "function") {
+        window.switchWebTab(idx, false);
       }
     }
 
-    window.addEventListener("pointerup", (ev) => finishPointer(ev, false), true);
-    window.addEventListener("pointercancel", (ev) => finishPointer(ev, true), true);
+    window.addEventListener("pointerup", (ev) => finishTap(ev, false), { passive: true });
+    window.addEventListener("pointercancel", (ev) => finishTap(ev, true), { passive: true });
 
     dock.addEventListener("click", (ev) => {
-      if (isMobileDock() && Date.now() < suppressClickUntil) {
+      if (!isMobileDock()) return;
+      if (performance.now() < suppressClickUntil) {
         ev.preventDefault();
-        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        return;
       }
+      const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item[data-tab]") : null;
+      if (!btn) return;
+      const idx = Number(btn.getAttribute("data-tab") || "0");
+      popPillInPlace(idx);
+      popIcon(idx);
     }, true);
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(initDockMotion, 90), { once: true });
+    document.addEventListener("DOMContentLoaded", initDockMotion);
   } else {
-    setTimeout(initDockMotion, 90);
+    initDockMotion();
   }
+  setTimeout(initDockMotion, 320);
 })();

@@ -27,7 +27,7 @@
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    transition: transform 0.34s cubic-bezier(0.30, 1.48, 0.60, 1) !important;
+    transition: none !important;
     will-change: transform;
     pointer-events: none !important;
     z-index: 1 !important;
@@ -239,4 +239,17 @@
 @keyframes hDockCrossFade {
   from { opacity: 0.18; }
   to { opacity: 1; }
+}
+
+/* إلغاء الانزلاق الأفقي للكبسولة نهائياً واستبداله بنبضة موضعية */
+#haronBottomNavPill,
+#haronBottomNavPill.ai-mode {
+  transition: none !important;
+}
+#haronBottomNavPill.is-pill-pop::before {
+  animation: hDockPillPop 0.20s cubic-bezier(0.30, 1.45, 0.58, 1);
+}
+@keyframes hDockPillPop {
+  0% { transform: translate(-50%, -50%) scale(0.84); opacity: 0.72; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
