@@ -253,3 +253,18 @@
   0% { transform: translate(-50%, -50%) scale(0.84); opacity: 0.72; }
   100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
+
+/* HARON_DOCK_SCRUB_NO_GLIDE_V7 */
+html body #haronBottomNav,
+html body #haronBottomNav .haron-nav-item {
+  touch-action: none !important;
+}
+#haronBottomNavPill,
+#haronBottomNavPill.ai-mode,
+#haronBottomNavPill.dragging {
+  transition: none !important;
+}
+#haronBottomNavPill.dragging::before {
+  width: 60px !important;
+  height: 44px !important;
+}

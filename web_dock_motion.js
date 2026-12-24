@@ -56,8 +56,8 @@
   function initDockMotion() {
     const dock = document.getElementById("haronBottomNav");
     const pill = document.getElementById("haronBottomNavPill");
-    if (!dock || !pill || dock.__haronMotionV6NoSlide) return;
-    dock.__haronMotionV6NoSlide = true;
+    if (!dock || !pill || dock.__haronMotionV7ScrubNoSlide) return;
+    dock.__haronMotionV7ScrubNoSlide = true;
     dock.__haronMotionV5Bound = true;
 
     enhanceDualIcons(dock);
@@ -87,12 +87,31 @@
       const sp = btn.querySelector("span:not(.haron-nav-req-badge):not(.haron-ico-stack)");
       return (sp ? sp.textContent : btn.getAttribute("aria-label") || "").trim();
     };
+    const nearestMetric = (clientX) => {
+      const dr = dock.getBoundingClientRect();
+      const localX = clientX - dr.left;
+      let best = null;
+      let bestD = Infinity;
+      for (const btn of getBtns()) {
+        const r = btn.getBoundingClientRect();
+        const cx = (r.left - dr.left) + r.width * 0.5;
+        const d = Math.abs(localX - cx);
+        if (d < bestD) {
+          bestD = d;
+          best = { btn, idx: Number(btn.getAttribute("data-tab") || "0"), cx };
+        }
+      }
+      return best;
+    };
 
+    let settledIdx = Number(dock.querySelector(".haron-nav-item.on")?.getAttribute("data-tab") || "0");
     let holdTimer = null;
+    let holdActive = false;
     let pressingBtn = null;
     let activePid = null;
+    let isScrubbing = false;
     let downX = 0;
-    let downY = 0;
+    let hoveredIdx = settledIdx;
     let suppressClickUntil = 0;
 
     function showTooltip(localX, text) {
@@ -110,14 +129,8 @@
       scrim.classList.remove("show");
     }
 
-    function clearPress() {
-      clearTimeout(holdTimer);
-      if (pressingBtn) {
-        pressingBtn.classList.remove("is-pressing");
-        pressingBtn = null;
-      }
-      halo.classList.remove("show");
-      hideTooltip();
+    function setActiveVisual(idx) {
+      getBtns().forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-tab")) === idx));
     }
 
     function popIcon(idx) {
@@ -129,35 +142,53 @@
       setTimeout(() => btn.classList.remove("is-pop"), 380);
     }
 
-    function popPillInPlace(idx) {
+    function snapPillInPlace(idx, withPop = true) {
       pill.style.transform = `translate3d(${(3 - idx) * 100}%, 0, 0)`;
+      pill.classList.toggle("ai-mode", idx === 3);
       pill.classList.remove("dragging", "is-pill-pop");
-      void pill.offsetWidth;
-      pill.classList.add("is-pill-pop");
-      setTimeout(() => pill.classList.remove("is-pill-pop"), 220);
+      if (withPop) {
+        void pill.offsetWidth;
+        pill.classList.add("is-pill-pop");
+        setTimeout(() => pill.classList.remove("is-pill-pop"), 220);
+      }
+    }
+
+    function clearPressVisuals() {
+      clearTimeout(holdTimer);
+      holdActive = false;
+      if (pressingBtn) {
+        pressingBtn.classList.remove("is-pressing");
+        pressingBtn = null;
+      }
+      halo.classList.remove("show");
+      hideTooltip();
     }
 
     dock.addEventListener("pointerdown", (ev) => {
       if (!isMobileDock()) return;
       if (ev.button !== undefined && ev.button !== 0) return;
-      const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item[data-tab]") : null;
-      if (!btn) return;
+      const m = nearestMetric(ev.clientX);
+      if (!m) return;
+
+      const curOn = dock.querySelector(".haron-nav-item.on");
+      if (curOn) settledIdx = Number(curOn.getAttribute("data-tab") || "0");
+
       activePid = ev.pointerId;
       downX = ev.clientX;
-      downY = ev.clientY;
-      pressingBtn = btn;
-      btn.classList.add("is-pressing");
+      isScrubbing = false;
+      holdActive = false;
+      hoveredIdx = m.idx;
+      pressingBtn = m.btn;
+      m.btn.classList.add("is-pressing");
 
-      const dr = dock.getBoundingClientRect();
-      const br = btn.getBoundingClientRect();
-      const cx = (br.left - dr.left) + br.width * 0.5;
-      halo.style.left = cx + "px";
+      halo.style.left = m.cx + "px";
       halo.classList.add("show");
 
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
-        if (pressingBtn === btn) {
-          showTooltip(cx, labelOfBtn(btn));
+        if (activePid !== null && !isScrubbing && pressingBtn === m.btn) {
+          holdActive = true;
+          showTooltip(m.cx, labelOfBtn(m.btn));
           if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
         }
       }, 155);
@@ -165,33 +196,63 @@
 
     window.addEventListener("pointermove", (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
+      const m = nearestMetric(ev.clientX);
+      if (!m) return;
       const dx = Math.abs(ev.clientX - downX);
-      const dy = Math.abs(ev.clientY - downY);
-      if (dx > 22 || dy > 22) {
-        activePid = null;
-        clearPress();
+
+      if (!isScrubbing && (dx > 7 || (holdActive && m.idx !== hoveredIdx))) {
+        isScrubbing = true;
+        clearTimeout(holdTimer);
+        if (pressingBtn) {
+          pressingBtn.classList.remove("is-pressing");
+          pressingBtn = null;
+        }
+        halo.classList.remove("show");
+        hoveredIdx = m.idx;
+        setActiveVisual(m.idx);
+        snapPillInPlace(m.idx, true);
+        popIcon(m.idx);
+        showTooltip(m.cx, labelOfBtn(m.btn));
+        if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
+      } else if (isScrubbing && m.idx !== hoveredIdx) {
+        hoveredIdx = m.idx;
+        setActiveVisual(m.idx);
+        snapPillInPlace(m.idx, true);
+        popIcon(m.idx);
+        showTooltip(m.cx, labelOfBtn(m.btn));
+        if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
       }
     }, { passive: true });
 
-    function finishTap(ev, cancelled) {
+    function finishPointer(ev, cancelled) {
       if (activePid === null || ev.pointerId !== activePid) return;
-      const btn = pressingBtn;
-      activePid = null;
-      clearPress();
-      if (cancelled || !btn) return;
+      const wasScrub = isScrubbing;
+      const m = nearestMetric(ev.clientX);
+      const targetIdx = wasScrub ? hoveredIdx : (pressingBtn ? Number(pressingBtn.getAttribute("data-tab") || "0") : (m ? m.idx : settledIdx));
 
-      suppressClickUntil = performance.now() + 260;
-      const idx = Number(btn.getAttribute("data-tab") || "0");
-      getBtns().forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-tab")) === idx));
-      popPillInPlace(idx);
-      popIcon(idx);
+      activePid = null;
+      isScrubbing = false;
+      clearPressVisuals();
+
+      if (cancelled) {
+        setActiveVisual(settledIdx);
+        snapPillInPlace(settledIdx, false);
+        return;
+      }
+
+      suppressClickUntil = performance.now() + 280;
+      settledIdx = targetIdx;
+      setActiveVisual(targetIdx);
+      snapPillInPlace(targetIdx, !wasScrub);
+      if (!wasScrub) popIcon(targetIdx);
+      if (typeof window.haronHaptic === "function") window.haronHaptic("nav");
       if (typeof window.switchWebTab === "function") {
-        window.switchWebTab(idx, false);
+        window.switchWebTab(targetIdx, false);
       }
     }
 
-    window.addEventListener("pointerup", (ev) => finishTap(ev, false), { passive: true });
-    window.addEventListener("pointercancel", (ev) => finishTap(ev, true), { passive: true });
+    window.addEventListener("pointerup", (ev) => finishPointer(ev, false), { passive: true });
+    window.addEventListener("pointercancel", (ev) => finishPointer(ev, true), { passive: true });
 
     dock.addEventListener("click", (ev) => {
       if (!isMobileDock()) return;
@@ -203,7 +264,8 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest(".haron-nav-item[data-tab]") : null;
       if (!btn) return;
       const idx = Number(btn.getAttribute("data-tab") || "0");
-      popPillInPlace(idx);
+      settledIdx = idx;
+      snapPillInPlace(idx, true);
       popIcon(idx);
     }, true);
   }
