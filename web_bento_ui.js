@@ -146,7 +146,7 @@
     updateBottomDockVisual(pos, triggerTick);
   }
 
-  function settleTab(targetIdx) {
+  function settleTab(targetIdx, withFade = false) {
     const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
     const changed = target !== prevSettledTab;
     currentTab = target;
@@ -172,9 +172,14 @@
       if (i === target) {
         pane.classList.add("is-active", "active");
         pane.classList.remove("is-peek", "is-collapsed");
+        if (changed && withFade) {
+          pane.classList.remove("haron-fade-in");
+          void pane.offsetWidth;
+          pane.classList.add("haron-fade-in");
+        }
       } else {
         pane.classList.add("is-collapsed");
-        pane.classList.remove("is-active", "is-peek", "active");
+        pane.classList.remove("is-active", "is-peek", "active", "haron-fade-in");
       }
     }
 
@@ -198,14 +203,14 @@
   function animateToTab(targetIdx, instant = false) {
     const target = Math.max(0, Math.min(3, Number(targetIdx || 0)));
     cancelLiveAnim();
-    if (instant || Math.abs(target - liveProgress) < 0.004) {
-      settleTab(target);
+    // إذا لم يكن هناك سحب حيّ للشاشة، ننتقل بالتلاشي المتقاطع (Cross-Fade) بدون أي زحلقة أفقية
+    if (!inTransition || instant || Math.abs(target - liveProgress) < 0.004) {
+      settleTab(target, !instant);
       return;
     }
-    beginTransition();
     const startPos = liveProgress;
     const dist = Math.abs(target - startPos);
-    const dur = Math.min(300, Math.max(195, 195 + dist * 42));
+    const dur = Math.min(260, Math.max(170, 170 + dist * 38));
     const t0 = performance.now();
 
     function step(now) {
@@ -216,7 +221,7 @@
         animRafId = requestAnimationFrame(step);
       } else {
         animRafId = 0;
-        settleTab(target);
+        settleTab(target, false);
       }
     }
     animRafId = requestAnimationFrame(step);
@@ -259,85 +264,21 @@
     alert("افتح بوابة SAS4 أو FTTH أو إيرثلنك لإضافة مشترك جديد.");
   };
 
-  // === الكبسولة الزجاجية السفلية: نقر مباشر مستقل لكل زر + سحب حيّ بدون خطف النقرات ===
+  // === البطاقة العائمة السفلية: نقر مباشر + تلاشي متقاطع بدون أي زحلقة أفقية للصفحات ===
   function initDockDrag() {
     const dock = document.getElementById("haronBottomNav");
     if (!dock || dock._dragInit) return;
     dock._dragInit = true;
 
-    // 1) ربط النقر المباشر بكل زر في الكبسولة (يضمن عمل الرئيسية والمشتركين والصفحات وAI دائماً)
     dock.querySelectorAll(".haron-nav-item[data-tab]").forEach((btn) => {
       btn.addEventListener("click", (ev) => {
-        if (performance.now() - lastDockDragEndAt < 260) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          return;
-        }
+        if (ev.defaultPrevented) return;
         const idx = Number(btn.getAttribute("data-tab") || 0);
+        if (idx === currentTab) return;
         haronHaptic("nav");
-        animateToTab(idx);
+        animateToTab(idx, false);
       });
     });
-
-    // 2) السحب الحيّ على الكبسولة عبر window بدون استدعاء setPointerCapture عند pointerdown
-    let pointerActive = false;
-    let activePointerId = null;
-    let dragging = false;
-    let startX = 0, startY = 0;
-    let lastDragPos = 0;
-
-    function calcDragPos(clientX) {
-      const rect = dock.getBoundingClientRect();
-      const innerLeft = rect.left + 6;
-      const innerW = Math.max(1, rect.width - 12);
-      const slotW = innerW / 4;
-      const normFromLeft = (clientX - (innerLeft + slotW * 0.5)) / (slotW * 3);
-      return Math.max(0, Math.min(3, (1 - normFromLeft) * 3));
-    }
-
-    dock.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== undefined && ev.button !== 0) return;
-      pointerActive = true;
-      activePointerId = ev.pointerId;
-      dragging = false;
-      startX = ev.clientX;
-      startY = ev.clientY;
-      lastDragPos = liveProgress;
-    });
-
-    window.addEventListener("pointermove", (ev) => {
-      if (!pointerActive || ev.pointerId !== activePointerId) return;
-      if (!dragging && Math.abs(ev.clientX - startX) > 26 && Math.abs(ev.clientX - startX) > Math.abs(ev.clientY - startY) * 1.4) {
-        dragging = true;
-        cancelLiveAnim();
-        beginTransition();
-      }
-      if (dragging) {
-        lastDragPos = calcDragPos(ev.clientX);
-        applyLiveProgress(lastDragPos, true);
-      }
-    }, { passive: true });
-
-    function finishDockPointer(ev, cancelled) {
-      if (!pointerActive || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
-      pointerActive = false;
-      activePointerId = null;
-
-      if (!dragging) return; // النقر العادي يتولاه حدث click المباشر على الزر
-      dragging = false;
-      if (!cancelled) lastDockDragEndAt = performance.now();
-
-      if (cancelled) {
-        animateToTab(currentTab);
-        return;
-      }
-      const target = Math.max(0, Math.min(3, Math.round(lastDragPos)));
-      haronHaptic("nav");
-      animateToTab(target);
-    }
-
-    window.addEventListener("pointerup", (ev) => finishDockPointer(ev, false), { passive: true });
-    window.addEventListener("pointercancel", (ev) => finishDockPointer(ev, true), { passive: true });
   }
 
   // === السحب الأفقي الحيّ 1:1 على كامل الشاشة (بما فيها شاشة المساعد الذكي AI) ===
