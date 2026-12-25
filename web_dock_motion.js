@@ -56,20 +56,14 @@
   function initDockMotion() {
     const dock = document.getElementById("haronBottomNav");
     const pill = document.getElementById("haronBottomNavPill");
-    if (!dock || !pill || dock.__haronMotionV8Exact) return;
-    dock.__haronMotionV8Exact = true;
+    if (!dock || !pill || dock.__haronMotionV9Instant) return;
+    dock.__haronMotionV9Instant = true;
     dock.__haronMotionV5Bound = true;
 
     enhanceDualIcons(dock);
 
-    let previewOv = document.getElementById("haronDockPreviewOverlay");
-    if (!previewOv) {
-      previewOv = document.createElement("div");
-      previewOv.id = "haronDockPreviewOverlay";
-      previewOv.innerHTML = '<div id="haronDockPreviewIcon"></div>';
-      document.body.appendChild(previewOv);
-    }
-    const previewIco = document.getElementById("haronDockPreviewIcon");
+    const oldPreview = document.getElementById("haronDockPreviewOverlay");
+    if (oldPreview) oldPreview.remove();
 
     let scrim = document.getElementById("haronDockScrim");
     if (!scrim) {
@@ -132,7 +126,6 @@
     let isScrubbing = false;
     let downX = 0;
     let hoveredIdx = settledIdx;
-    let previewIdx = -1;
     let suppressClickUntil = 0;
 
     function applyPillGeom(l, r) {
@@ -145,7 +138,6 @@
       if (wormRaf) { cancelAnimationFrame(wormRaf); wormRaf = 0; }
     }
 
-    // نقل فوري بدون أي انزلاق أفقي (للنقر العادي والتبديل البرمجي)
     function snapPillDirect(idx, withPop = true) {
       if (!isMobileDock()) return;
       cancelWorm();
@@ -161,7 +153,6 @@
       }
     }
 
-    // حركة التمدد المطاطي ثنائي الحافة (اليرقة السائلة) — تعمل أثناء السحب بالإصبع فقط
     function animateWormTo(idx) {
       if (!isMobileDock()) return;
       const m = metricOfIdx(idx);
@@ -212,25 +203,6 @@
       scrim.classList.remove("show");
     }
 
-    function updatePreview(idx, show) {
-      if (!isMobileDock() || !show) {
-        previewIdx = -1;
-        previewOv.classList.remove("show");
-        if (previewIco) previewIco.classList.remove("vis");
-        return;
-      }
-      previewOv.classList.add("show");
-      if (previewIdx !== idx && previewIco) {
-        previewIdx = idx;
-        previewIco.classList.remove("vis");
-        previewIco.innerHTML = FILLED_SVGS[idx] || "";
-        const svg = previewIco.querySelector("svg");
-        if (svg) svg.classList.remove("haron-ico-fill");
-        void previewIco.offsetWidth;
-        previewIco.classList.add("vis");
-      }
-    }
-
     function setActiveVisual(idx) {
       getBtns().forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-tab")) === idx));
     }
@@ -253,6 +225,14 @@
       halo.classList.remove("show");
     }
 
+    function switchLiveNow(idx) {
+      if (idx === settledIdx) return;
+      settledIdx = idx;
+      if (typeof window.switchWebTab === "function") {
+        window.switchWebTab(idx, true);
+      }
+    }
+
     dock.addEventListener("pointerdown", (ev) => {
       if (!isMobileDock()) return;
       if (ev.button !== undefined && ev.button !== 0) return;
@@ -270,7 +250,6 @@
       pressingBtn = m.btn;
       m.btn.classList.add("is-pressing");
 
-      // هالة الضغط الخفيفة خلف الأيقونة المضغوطة (إذا كانت مختلفة عن النشطة)
       if (m.idx !== settledIdx) {
         halo.style.left = m.cx + "px";
         halo.classList.add("show");
@@ -286,7 +265,7 @@
           showTooltip(m.cx, labelOfBtn(m.btn));
           if (m.idx !== settledIdx) {
             animateWormTo(m.idx);
-            updatePreview(m.idx, true);
+            switchLiveNow(m.idx);
           }
           if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
         }
@@ -307,7 +286,7 @@
         animateWormTo(m.idx);
         popIcon(m.idx);
         showTooltip(m.cx, labelOfBtn(m.btn));
-        updatePreview(m.idx, m.idx !== settledIdx);
+        switchLiveNow(m.idx);
         if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
       } else if (isScrubbing && m.idx !== hoveredIdx) {
         hoveredIdx = m.idx;
@@ -315,7 +294,7 @@
         animateWormTo(m.idx);
         popIcon(m.idx);
         showTooltip(m.cx, labelOfBtn(m.btn));
-        updatePreview(m.idx, m.idx !== settledIdx);
+        switchLiveNow(m.idx);
         if (typeof window.haronHaptic === "function") window.haronHaptic("tick");
       }
     }, { passive: true });
@@ -332,7 +311,6 @@
       isScrubbing = false;
       clearPress();
       hideTooltip();
-      updatePreview(-1, false);
       pill.classList.remove("dragging");
 
       if (cancelled) {
@@ -342,18 +320,19 @@
       }
 
       suppressClickUntil = performance.now() + 280;
-      settledIdx = targetIdx;
       setActiveVisual(targetIdx);
       if (wasScrub) {
         animateWormTo(targetIdx);
+        if (targetIdx !== settledIdx) switchLiveNow(targetIdx);
       } else {
+        settledIdx = targetIdx;
         snapPillDirect(targetIdx, true);
         popIcon(targetIdx);
+        if (typeof window.switchWebTab === "function") {
+          window.switchWebTab(targetIdx, false);
+        }
       }
       if (typeof window.haronHaptic === "function") window.haronHaptic("nav");
-      if (typeof window.switchWebTab === "function") {
-        window.switchWebTab(targetIdx, false);
-      }
     }
 
     window.addEventListener("pointerup", (ev) => finishPointer(ev, false), { passive: true });
@@ -374,7 +353,6 @@
       popIcon(idx);
     }, true);
 
-    // مزامنة موقع الكبسولة تلقائياً عند التبديل البرمجي أو تغيير حجم الشاشة
     const syncToActive = () => {
       if (isScrubbing || !isMobileDock()) return;
       const onBtn = dock.querySelector(".haron-nav-item.on");
