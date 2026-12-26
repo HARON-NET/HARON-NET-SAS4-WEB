@@ -329,7 +329,17 @@
     await adjustUserDebt(uid, sign * amt, note);
     const m = document.getElementById("haronDebtModal");
     if (m) m.style.display = "none";
-    if (typeof window.elToast === "function") window.elToast(sign > 0 ? "✓ تم تسجيل الدين ومزامنته" : "✓ تم تسديد الدين ومزامنته");
+    const _isOff = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (_isOff) {
+      try { localStorage.setItem("haron_debt_offline_pending", String(Date.now())); } catch {}
+    }
+    if (typeof window.elToast === "function") {
+      window.elToast(
+        _isOff
+          ? (sign > 0 ? "✓ تم حفظ الدين محلياً — سيُرفع فور عودة الإنترنت" : "✓ تم تسجيل التسديد محلياً — سيتحدث فور عودة الإنترنت")
+          : (sign > 0 ? "✓ تم تسجيل الدين ومزامنته ☁️" : "✓ تم تسديد الدين ومزامنته ☁️")
+      );
+    }
     if (typeof window.renderDetailBody === "function") window.renderDetailBody();
   };
 
@@ -355,5 +365,33 @@
       syncDebtsWithCloud();
     }, 1200);
     setInterval(syncDebtsWithCloud, 45000);
+
+    // مزامنة فورية عند عودة الإنترنت أو العودة لتبويب الـ PWA (Offline-First Reconnect)
+    let _lastResumeSyncAt = 0;
+    const flushReconnectSync = async (fromOnlineEvent) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const now = Date.now();
+      if (!fromOnlineEvent && now - _lastResumeSyncAt < 10000) return;
+      _lastResumeSyncAt = now;
+      const hadPending = (() => {
+        try { return Boolean(localStorage.getItem("haron_debt_offline_pending")); } catch { return false; }
+      })();
+      try {
+        await syncDebtsWithCloud();
+        if (hadPending) {
+          try { localStorage.removeItem("haron_debt_offline_pending"); } catch {}
+          if (typeof window.elToast === "function") {
+            window.elToast("☁️ عاد الاتصال — تمت مزامنة الديون المعلّقة بنجاح");
+          }
+        }
+      } catch {}
+    };
+
+    window.addEventListener("online", () => {
+      setTimeout(() => flushReconnectSync(true), 600);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") flushReconnectSync(false);
+    });
   });
 })();
