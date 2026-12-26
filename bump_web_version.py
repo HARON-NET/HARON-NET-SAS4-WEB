@@ -1,0 +1,10 @@
+import os, re, json, time, datetime
+d = os.path.expanduser("~/HARON-NET-SAS4-WEB")
+ver = datetime.datetime.now().strftime("%Y%m%d-%H%M")
+open(os.path.join(d, "version.json"), "w", encoding="utf-8").write(json.dumps({"version": ver, "builtAt": int(time.time() * 1000)}, indent=2) + "\n")
+idx = os.path.join(d, "index.html")
+h = open(idx, encoding="utf-8").read()
+h = re.sub(r'window\.__HARON_WEB_VER="[^"]*"', f'window.__HARON_WEB_VER="{ver}"', h)
+h = re.sub(r'(\./web_pwa_updater\.js)(?:\?v=[^"]*)?', rf'\1?v={ver}', h)
+open(idx, "w", encoding="utf-8").write(h)
+print(f"✅ تم تحديث إصدار PWA إلى: {ver}")
