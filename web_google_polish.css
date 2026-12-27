@@ -1,0 +1,565 @@
+/* ==========================================================================
+   HARON NET PRO WEB — Google Cloud Console & Material 3 Design Layer
+   Non-Destructive Polish Layer (Loaded last in <head>)
+   Unified with Official Site (#090C12 Dark / #F8FAFD Light, IBM Plex Sans Arabic)
+   Zero business-logic or DOM-ID changes.
+   ========================================================================== */
+
+:root {
+  /* Official HARON NET Dark Palette */
+  --gp-bg: #090C12;
+  --gp-bg-subtle: #0D111A;
+  --gp-surface-1: #111622;
+  --gp-surface-2: #161D2C;
+  --gp-surface-3: #1C2538;
+  --gp-glass: rgba(17, 22, 34, 0.84);
+
+  --gp-text: #F3F6FC;
+  --gp-text-sub: #A1AEBE;
+  --gp-muted: #75849A;
+
+  --gp-border: rgba(255, 255, 255, 0.085);
+  --gp-border-strong: rgba(255, 255, 255, 0.145);
+
+  --gp-accent: #4285F4;
+  --gp-accent-hover: #5A97F8;
+  --gp-accent-soft: rgba(66, 133, 244, 0.14);
+  --gp-accent-ink: #8AB4F8;
+
+  --gp-emerald: #10B981;
+  --gp-emerald-soft: rgba(16, 185, 129, 0.14);
+  --gp-emerald-ink: #34D399;
+
+  --gp-amber: #F59E0B;
+  --gp-amber-soft: rgba(245, 158, 11, 0.14);
+  --gp-amber-ink: #FCD34D;
+
+  --gp-danger: #EF4444;
+  --gp-danger-soft: rgba(239, 68, 68, 0.14);
+  --gp-danger-ink: #FCA5A5;
+
+  --gp-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.24);
+  --gp-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.36);
+  --gp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Synchronize existing --m-* tokens seamlessly */
+  --m-bg: var(--gp-bg) !important;
+  --m-card: var(--gp-surface-1) !important;
+  --m-card-soft: var(--gp-surface-2) !important;
+  --m-field: var(--gp-bg-subtle) !important;
+  --m-border: var(--gp-border) !important;
+  --m-divider: rgba(255, 255, 255, 0.065) !important;
+  --m-text: var(--gp-text) !important;
+  --m-text-sub: var(--gp-text-sub) !important;
+  --m-muted: var(--gp-muted) !important;
+  --m-sky: var(--gp-accent-ink) !important;
+  --m-green: var(--gp-emerald-ink) !important;
+  --m-green-btn: var(--gp-emerald) !important;
+  --m-amber: var(--gp-amber-ink) !important;
+  --m-red: var(--gp-danger-ink) !important;
+  --m-shadow: var(--gp-shadow-sm) !important;
+}
+
+:root[data-theme="light"] {
+  --gp-bg: #F8FAFD;
+  --gp-bg-subtle: #F1F5FA;
+  --gp-surface-1: #FFFFFF;
+  --gp-surface-2: #F4F7FB;
+  --gp-surface-3: #E9EFF7;
+  --gp-glass: rgba(255, 255, 255, 0.88);
+
+  --gp-text: #0F172A;
+  --gp-text-sub: #475569;
+  --gp-muted: #64748B;
+
+  --gp-border: rgba(15, 23, 42, 0.09);
+  --gp-border-strong: rgba(15, 23, 42, 0.15);
+
+  --gp-accent: #1A73E8;
+  --gp-accent-hover: #1557B0;
+  --gp-accent-soft: rgba(26, 115, 232, 0.1);
+  --gp-accent-ink: #1A73E8;
+
+  --gp-emerald: #059669;
+  --gp-emerald-soft: rgba(5, 150, 105, 0.1);
+  --gp-emerald-ink: #047857;
+
+  --gp-amber: #D97706;
+  --gp-amber-soft: rgba(217, 119, 6, 0.11);
+  --gp-amber-ink: #B45309;
+
+  --gp-danger: #DC2626;
+  --gp-danger-soft: rgba(220, 38, 38, 0.1);
+  --gp-danger-ink: #B91C1C;
+
+  --gp-shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06);
+  --gp-shadow-md: 0 12px 28px rgba(15, 23, 42, 0.1);
+
+  --m-bg: var(--gp-bg) !important;
+  --m-card: var(--gp-surface-1) !important;
+  --m-card-soft: var(--gp-surface-2) !important;
+  --m-field: var(--gp-bg-subtle) !important;
+  --m-border: var(--gp-border) !important;
+  --m-divider: rgba(15, 23, 42, 0.06) !important;
+  --m-text: var(--gp-text) !important;
+  --m-text-sub: var(--gp-text-sub) !important;
+  --m-muted: var(--gp-muted) !important;
+  --m-sky: var(--gp-accent) !important;
+  --m-green: var(--gp-emerald) !important;
+  --m-green-btn: var(--gp-emerald) !important;
+  --m-amber: var(--gp-amber) !important;
+  --m-red: var(--gp-danger) !important;
+  --m-shadow: var(--gp-shadow-sm) !important;
+}
+
+/* ==================== Global Typography & Tabular Numerals ==================== */
+html, body {
+  background: var(--gp-bg) !important;
+  color: var(--gp-text) !important;
+  font-family: "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#mTotal, #mOnline, #mOffline, #mActive, #mExpired, #mExpiring,
+.bento-stat-card b, .stat-card b, .bento-hero-val,
+.debt-pill, .days-pill, .sub-mid, .kv-row b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== Inputs, Selects & Focus Rings ==================== */
+input, select, textarea {
+  background: var(--gp-bg-subtle) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  color: var(--gp-text) !important;
+  border-radius: 12px !important;
+  transition: border-color 0.18s var(--gp-ease), box-shadow 0.18s var(--gp-ease), background-color 0.18s var(--gp-ease);
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--gp-accent) !important;
+  background: var(--gp-surface-1) !important;
+  box-shadow: 0 0 0 3px var(--gp-accent-soft) !important;
+  outline: none !important;
+}
+
+/* ==================== Tactile Buttons (44px min touch targets) ==================== */
+.btn {
+  min-height: 44px;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  transition: transform 0.12s var(--gp-ease), background-color 0.18s var(--gp-ease), border-color 0.18s var(--gp-ease), opacity 0.16s var(--gp-ease) !important;
+  will-change: transform;
+}
+
+.btn:not(.btn-ghost):not(.btn-green):not(.btn-wa):not(.btn-amber):not(.btn-red) {
+  background: var(--gp-accent) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 3px 12px rgba(66, 133, 244, 0.24);
+}
+
+.btn:not(.btn-ghost):not(.btn-green):not(.btn-wa):not(.btn-amber):not(.btn-red):hover {
+  background: var(--gp-accent-hover) !important;
+}
+
+.btn-sm {
+  min-height: 36px;
+  border-radius: 10px !important;
+}
+
+.btn-ghost {
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  color: var(--gp-text) !important;
+}
+
+.btn-ghost:hover {
+  background: var(--gp-surface-3) !important;
+}
+
+.btn-green {
+  background: var(--gp-emerald) !important;
+  color: #FFFFFF !important;
+}
+
+.btn-wa {
+  background: var(--gp-emerald-soft) !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  color: var(--gp-emerald-ink) !important;
+}
+
+.btn-amber {
+  background: var(--gp-amber-soft) !important;
+  border: 1px solid rgba(245, 158, 11, 0.34) !important;
+  color: var(--gp-amber-ink) !important;
+}
+
+.btn-red {
+  background: var(--gp-danger-soft) !important;
+  border: 1px solid rgba(239, 68, 68, 0.32) !important;
+  color: var(--gp-danger-ink) !important;
+}
+
+/* ==================== Login Screen & ISP Cards ==================== */
+#loginView .bento-login-card,
+#loginView > .card {
+  background: var(--gp-surface-1) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--gp-shadow-md) !important;
+}
+
+#loginView {
+  background:
+    radial-gradient(620px 320px at 50% -8%, rgba(66, 133, 244, 0.12), transparent 72%);
+}
+
+.bento-isp-card,
+.bento-custom-isp-btn {
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border) !important;
+  border-radius: 14px !important;
+  transition: transform 0.12s var(--gp-ease), border-color 0.16s var(--gp-ease), background-color 0.16s var(--gp-ease) !important;
+}
+
+.bento-isp-card.on,
+.bento-isp-card.selected {
+  border-color: var(--gp-accent) !important;
+  background: linear-gradient(180deg, var(--gp-accent-soft), var(--gp-surface-2)) !important;
+}
+
+/* ==================== Topbar & Glass Header ==================== */
+.bento-topbar,
+.topbar {
+  background: var(--gp-glass) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid var(--gp-border) !important;
+  border-radius: 0 0 18px 18px;
+}
+
+.icon-btn,
+.bento-circle-btn {
+  min-width: 40px;
+  min-height: 40px;
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  color: var(--gp-text) !important;
+  border-radius: 12px !important;
+  transition: transform 0.12s var(--gp-ease), background-color 0.16s var(--gp-ease) !important;
+}
+
+.icon-btn:hover,
+.bento-circle-btn:hover {
+  background: var(--gp-surface-3) !important;
+}
+
+/* ==================== Bento Dashboard & Stat Cards ==================== */
+.card,
+.bento-hero-card,
+.bento-stat-card,
+.stat-card,
+.debt-banner,
+#debtCard,
+.bento-debt-card,
+.bento-add-bar,
+.bento-ai-bar {
+  background: var(--gp-surface-1) !important;
+  border: 1px solid var(--gp-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--gp-shadow-sm) !important;
+}
+
+.bento-hero-card {
+  border-color: var(--gp-border-strong) !important;
+}
+
+.bento-stat-card,
+.stat-card,
+.bento-add-bar,
+.bento-debt-card {
+  transition: transform 0.14s var(--gp-ease), border-color 0.18s var(--gp-ease), background-color 0.18s var(--gp-ease) !important;
+  will-change: transform;
+}
+
+.bento-stat-card.on,
+.stat-card.on {
+  border: 1.5px solid var(--gp-accent) !important;
+  background: linear-gradient(180deg, var(--gp-accent-soft), var(--gp-surface-1)) !important;
+  box-shadow: 0 0 0 1px rgba(66, 133, 244, 0.22) !important;
+}
+
+.debt-banner.on,
+#debtCard.on,
+.bento-debt-card.on {
+  border: 1.5px solid var(--gp-amber) !important;
+  background: linear-gradient(180deg, var(--gp-amber-soft), var(--gp-surface-1)) !important;
+}
+
+.debt-pill {
+  background: var(--gp-amber-soft) !important;
+  border: 1px solid rgba(245, 158, 11, 0.34) !important;
+  color: var(--gp-amber-ink) !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+}
+
+/* ==================== Search, Filters, Export & Sort Pills ==================== */
+.sort-pill,
+.bento-fchip,
+.bento-ai-chip {
+  min-height: 38px;
+  background: var(--gp-surface-1) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  color: var(--gp-text-sub) !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  transition: transform 0.12s var(--gp-ease), background-color 0.16s var(--gp-ease), border-color 0.16s var(--gp-ease), color 0.16s var(--gp-ease) !important;
+}
+
+.sort-pill.on,
+.bento-fchip.on,
+.sort-pill.active,
+.bento-fchip.active {
+  background: var(--gp-accent) !important;
+  border-color: var(--gp-accent) !important;
+  color: #FFFFFF !important;
+}
+
+.search-btn {
+  min-width: 42px;
+  min-height: 42px;
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  color: var(--gp-text-sub) !important;
+  border-radius: 12px !important;
+}
+
+/* ==================== Subscriber Cards & High-Clarity Status Badges ==================== */
+.sub-card {
+  background: var(--gp-surface-1) !important;
+  border: 1px solid var(--gp-border) !important;
+  border-radius: 18px !important;
+  padding: 14px 15px !important;
+  box-shadow: var(--gp-shadow-sm) !important;
+  transition: transform 0.14s var(--gp-ease), border-color 0.18s var(--gp-ease), background-color 0.18s var(--gp-ease) !important;
+  will-change: transform;
+}
+
+.sub-mid {
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border) !important;
+  border-radius: 12px !important;
+  padding: 9px 11px !important;
+}
+
+.st-badge,
+.prof-pill,
+.days-pill,
+.live-pill,
+.bento-live-pill {
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+}
+
+/* Online */
+.st-on,
+.av-on,
+.live-pill:not(.off) {
+  background: var(--gp-emerald-soft) !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  color: var(--gp-emerald-ink) !important;
+}
+.d-ok {
+  background: var(--gp-emerald-soft) !important;
+  border: 1px solid rgba(16, 185, 129, 0.24) !important;
+  color: var(--gp-emerald-ink) !important;
+}
+
+/* Active / Profile */
+.st-act,
+.av-act,
+.prof-pill {
+  background: var(--gp-accent-soft) !important;
+  border: 1px solid rgba(66, 133, 244, 0.28) !important;
+  color: var(--gp-accent-ink) !important;
+}
+
+/* Expiring Soon */
+.d-warn {
+  background: var(--gp-amber-soft) !important;
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  color: var(--gp-amber-ink) !important;
+}
+
+/* Expired */
+.st-exp,
+.av-exp,
+.d-exp {
+  background: var(--gp-danger-soft) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  color: var(--gp-danger-ink) !important;
+}
+
+/* ==================== Modals & Bottom Sheets ==================== */
+.modal-bg {
+  background: rgba(4, 7, 14, 0.72) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.modal-bg > .card,
+#haronDebtModal > .card,
+#settingsModal > .card {
+  background: var(--gp-surface-1) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--gp-shadow-md) !important;
+}
+
+.box,
+.fld-box {
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border) !important;
+  border-radius: 14px !important;
+}
+
+.det-tabs {
+  background: var(--gp-surface-2) !important;
+  border: 1px solid var(--gp-border-strong) !important;
+  border-radius: 999px !important;
+  padding: 4px !important;
+}
+
+.det-tab {
+  min-height: 40px;
+  color: var(--gp-text-sub) !important;
+  font-weight: 700 !important;
+}
+
+.det-tab.on {
+  background: var(--gp-accent) !important;
+  color: #FFFFFF !important;
+}
+
+.kv-row {
+  border-bottom: 1px solid var(--gp-border) !important;
+  padding: 9px 0 !important;
+}
+
+.kv-row span {
+  color: var(--gp-muted) !important;
+}
+
+/* ==================== Fine-Pointer Hover Elevation (GPU-only) ==================== */
+@media (pointer: fine) {
+  .sub-card:hover,
+  .bento-stat-card:hover,
+  .stat-card:hover,
+  .debt-banner:hover,
+  #debtCard:hover,
+  .bento-debt-card:hover {
+    border-color: var(--gp-border-strong) !important;
+    transform: translateY(-1px);
+  }
+}
+
+/* ==================== Google Cloud Console Layout (iPad & Desktop >= 1024px) ==================== */
+@media (min-width: 1024px) {
+  .wrap {
+    max-width: 1260px !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+
+  body.haron-desktop-app .wrap {
+    max-width: 1360px !important;
+  }
+
+  /* Desktop Navigation Rail / Sidebar Polish */
+  .haron-desk-brand {
+    border-bottom: 1px solid var(--gp-border) !important;
+    padding-bottom: 14px !important;
+  }
+
+  .haron-desk-title {
+    color: var(--gp-text) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+  }
+
+  .haron-desk-sub {
+    color: var(--gp-muted) !important;
+  }
+
+  .haron-nav-item {
+    border-radius: 12px !important;
+    min-height: 42px;
+    transition: background-color 0.16s var(--gp-ease), color 0.16s var(--gp-ease) !important;
+  }
+
+  .haron-nav-item.on,
+  .haron-nav-item.active {
+    background: var(--gp-accent-soft) !important;
+    color: var(--gp-accent-ink) !important;
+  }
+
+  .haron-desk-qbtn {
+    min-height: 38px;
+    background: var(--gp-surface-2) !important;
+    border: 1px solid var(--gp-border-strong) !important;
+    color: var(--gp-text) !important;
+    border-radius: 10px !important;
+  }
+
+  .haron-desk-qbtn:hover {
+    background: var(--gp-surface-3) !important;
+  }
+
+  /* High-density scannable subscriber grid on desktop */
+  #subsList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  #subsList > .sub-card {
+    margin-bottom: 0 !important;
+  }
+
+  #subsList > :not(.sub-card) {
+    grid-column: 1 / -1;
+  }
+
+  body.haron-subs-list #subsList {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  /* Balanced topbar on desktop */
+  .bento-topbar {
+    border-radius: 16px !important;
+    padding: 10px 16px !important;
+    margin-bottom: 16px !important;
+    border: 1px solid var(--gp-border) !important;
+  }
+}
+
+/* ==================== Mobile iPhone PWA Safe-Area Polish (<= 640px) ==================== */
+@media (max-width: 640px) {
+  body {
+    padding-top: calc(10px + env(safe-area-inset-top)) !important;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .sub-card {
+    padding: 13px !important;
+  }
+
+  .btn,
+  .sort-pill,
+  .bento-fchip {
+    min-height: 44px;
+  }
+}
