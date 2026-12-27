@@ -608,3 +608,181 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
   color: #F0F9FF !important;
 }
 /* === HARON_HERO_CONTRAST_FIX_END === */
+
+/* === HARON_CLAUDE_NAV_START === */
+@media (max-width: 1079px) {
+  /* Disable legacy conflicting pill, tooltip, halo, and scrim */
+  #haronBottomNavPill,
+  #haronDockFloatLabel,
+  #haronDockScrim,
+  #haronDockPressHalo {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* Calm, clean floating bottom dock without double borders */
+  html body #haronBottomNav {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    height: 58px !important;
+    padding: 0 6px !important;
+    border-radius: 999px !important;
+    background: rgba(20, 22, 27, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    overflow: visible !important;
+    touch-action: none !important;
+    z-index: 65 !important;
+  }
+
+  html[data-theme="light"] body #haronBottomNav {
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11) !important;
+  }
+
+  /* Dual-spring floating translucent pill */
+  #haronBottomNav .haron-claude-pill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 44px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.13);
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    will-change: transform, width;
+    contain: layout style;
+  }
+
+  html[data-theme="light"] #haronBottomNav .haron-claude-pill {
+    background: rgba(15, 23, 42, 0.09);
+  }
+
+  #haronBottomNav .haron-nav-row {
+    position: relative;
+    z-index: 3 !important;
+    direction: rtl;
+  }
+
+  /* Clear icon contrast: active (opacity 1, scale 1.06) vs inactive (opacity 0.52) */
+  html body #haronBottomNav .haron-nav-item,
+  html body #haronBottomNav .haron-nav-item[data-tab="3"] {
+    position: relative !important;
+    background: transparent !important;
+    border: none !important;
+    color: #FFFFFF !important;
+    opacity: 0.52 !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    touch-action: none !important;
+    transition: opacity 0.16s ease !important;
+  }
+
+  html[data-theme="light"] body #haronBottomNav .haron-nav-item,
+  html[data-theme="light"] body #haronBottomNav .haron-nav-item[data-tab="3"] {
+    color: #0F172A !important;
+    opacity: 0.52 !important;
+  }
+
+  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item.on,
+  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item[data-tab="3"].on,
+  html body #haronBottomNav.is-scrubbing .haron-nav-item.is-claude-active,
+  html body #haronBottomNav.is-scrubbing .haron-nav-item[data-tab="3"].is-claude-active {
+    opacity: 1 !important;
+  }
+
+  html body #haronBottomNav .haron-nav-item > span:not(.haron-nav-req-badge) {
+    display: none !important;
+  }
+
+  html body #haronBottomNav .haron-nav-item::after {
+    display: none !important;
+  }
+
+  html body #haronBottomNav .haron-nav-item svg {
+    width: 22px !important;
+    height: 22px !important;
+    transform: scale(1) !important;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    will-change: transform;
+  }
+
+  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item.on svg,
+  html body #haronBottomNav.is-scrubbing .haron-nav-item.is-claude-active svg {
+    transform: scale(1.06) !important;
+  }
+
+  /* Single floating spring tooltip */
+  #haronBottomNav .haron-claude-tooltip {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 0;
+    transform: translate3d(var(--haron-tip-x, 50%), 6px, 0) translateX(-50%) scale(0.86);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #0F172A;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 8;
+    will-change: transform, opacity;
+    transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[data-theme="light"] #haronBottomNav .haron-claude-tooltip {
+    background: #0F172A;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+  }
+
+  #haronBottomNav .haron-claude-tooltip.is-visible {
+    opacity: 1;
+    transform: translate3d(var(--haron-tip-x, 50%), 0, 0) translateX(-50%) scale(1);
+  }
+
+  /* Soft dim overlay behind floating nav during active scrubbing only (NO center icon/text) */
+  .haron-claude-dim {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 100%, rgba(2, 6, 23, 0.92), rgba(2, 6, 23, 0.72));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 54;
+    will-change: opacity;
+    transition: opacity 0.18s ease;
+  }
+
+  .haron-claude-dim.is-visible {
+    opacity: 0.38;
+  }
+}
+
+@media (min-width: 1080px) {
+  .haron-claude-pill,
+  .haron-claude-tooltip,
+  .haron-claude-dim {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #haronBottomNav .haron-claude-tooltip,
+  .haron-claude-dim,
+  html body #haronBottomNav .haron-nav-item,
+  html body #haronBottomNav .haron-nav-item svg {
+    transition: none !important;
+  }
+}
+/* === HARON_CLAUDE_NAV_END === */
+
