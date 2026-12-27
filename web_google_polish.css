@@ -563,3 +563,83 @@ input:focus, select:focus, textarea:focus {
     min-height: 44px;
   }
 }
+
+/* === HARON_HERO_CONTRAST_FIX_START === */
+/* Dark Mode: Deep Google-Blue Hero Card with High-Contrast Crisp Typography */
+html:not([data-theme="light"]) body .bento-hero-card {
+  background: linear-gradient(135deg, #102542 0%, #0D1C33 58%, #132B4D 100%) !important;
+  border: 1px solid rgba(96, 165, 250, 0.30) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: #F8FAFC !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card * {
+  color: #E2E8F0 !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card #mBalance,
+html:not([data-theme="light"]) body .bento-hero-card .bento-hero-val {
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 12px rgba(56, 189, 248, 0.18) !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .bento-live-pill {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.36) !important;
+  color: #34D399 !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .bento-live-pill * {
+  color: #34D399 !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .haron-hero-pill-soft {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(148, 163, 184, 0.30) !important;
+  color: #F8FAFC !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .haron-hero-pill-soft * {
+  color: #F8FAFC !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .haron-hero-deposit-btn {
+  background: #1A73E8 !important;
+  border: 1px solid rgba(147, 197, 253, 0.35) !important;
+  color: #FFFFFF !important;
+}
+html:not([data-theme="light"]) body .bento-hero-card .haron-hero-deposit-btn * {
+  color: #FFFFFF !important;
+}
+
+/* Light Mode: Vibrant Google-Blue Hero Card with Clean White Text */
+html[data-theme="light"] body .bento-hero-card {
+  background: linear-gradient(135deg, #1A73E8 0%, #1557B0 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 10px 24px rgba(26, 115, 232, 0.24) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] body .bento-hero-card * {
+  color: #F1F5F9 !important;
+}
+html[data-theme="light"] body .bento-hero-card #mBalance,
+html[data-theme="light"] body .bento-hero-card .bento-hero-val {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] body .bento-hero-card .bento-live-pill {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  color: #ECFDF5 !important;
+}
+html[data-theme="light"] body .bento-hero-card .bento-live-pill * {
+  color: #ECFDF5 !important;
+}
+html[data-theme="light"] body .bento-hero-card .haron-hero-pill-soft {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] body .bento-hero-card .haron-hero-pill-soft * {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] body .bento-hero-card .haron-hero-deposit-btn {
+  background: #FFFFFF !important;
+  color: #0F2942 !important;
+}
+html[data-theme="light"] body .bento-hero-card .haron-hero-deposit-btn * {
+  color: #0F2942 !important;
+}
+/* === HARON_HERO_CONTRAST_FIX_END === */
