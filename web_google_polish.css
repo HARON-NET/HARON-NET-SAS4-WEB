@@ -627,7 +627,7 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     height: 58px !important;
     padding: 0 6px !important;
     border-radius: 999px !important;
-    background: rgba(20, 22, 27, 0.92) !important;
+    background: rgba(20, 22, 27, 0.90) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42) !important;
     backdrop-filter: blur(20px) !important;
@@ -635,12 +635,26 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     overflow: visible !important;
     touch-action: none !important;
     z-index: 65 !important;
+    transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
   }
 
   html[data-theme="light"] body #haronBottomNav {
-    background: rgba(255, 255, 255, 0.94) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
     border: 1px solid rgba(15, 23, 42, 0.08) !important;
     box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11) !important;
+  }
+
+  /* In-card dim state during press/scrub ONLY (page content remains 100% bright) */
+  html body #haronBottomNav.haron-nav-scrubbing {
+    background: rgba(10, 12, 16, 0.98) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  html[data-theme="light"] body #haronBottomNav.haron-nav-scrubbing {
+    background: rgba(226, 232, 240, 0.98) !important;
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
   }
 
   /* Dual-spring floating translucent pill */
@@ -681,7 +695,7 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     gap: 0 !important;
     padding: 0 !important;
     touch-action: none !important;
-    transition: opacity 0.16s ease !important;
+    transition: opacity 0.15s ease !important;
   }
 
   html[data-theme="light"] body #haronBottomNav .haron-nav-item,
@@ -690,10 +704,20 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     opacity: 0.52 !important;
   }
 
-  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item.on,
-  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item[data-tab="3"].on,
-  html body #haronBottomNav.is-scrubbing .haron-nav-item.is-claude-active,
-  html body #haronBottomNav.is-scrubbing .haron-nav-item[data-tab="3"].is-claude-active {
+  /* Stronger in-card contrast while scrubbing: inactive icons dim to 0.35 */
+  html body #haronBottomNav.haron-nav-scrubbing .haron-nav-item,
+  html body #haronBottomNav.haron-nav-scrubbing .haron-nav-item[data-tab="3"],
+  html[data-theme="light"] body #haronBottomNav.haron-nav-scrubbing .haron-nav-item,
+  html[data-theme="light"] body #haronBottomNav.haron-nav-scrubbing .haron-nav-item[data-tab="3"] {
+    opacity: 0.35 !important;
+  }
+
+  html body #haronBottomNav:not(.haron-nav-scrubbing) .haron-nav-item.on,
+  html body #haronBottomNav:not(.haron-nav-scrubbing) .haron-nav-item[data-tab="3"].on,
+  html body #haronBottomNav.haron-nav-scrubbing .haron-nav-item.is-claude-active,
+  html body #haronBottomNav.haron-nav-scrubbing .haron-nav-item[data-tab="3"].is-claude-active,
+  html[data-theme="light"] body #haronBottomNav.haron-nav-scrubbing .haron-nav-item.is-claude-active,
+  html[data-theme="light"] body #haronBottomNav.haron-nav-scrubbing .haron-nav-item[data-tab="3"].is-claude-active {
     opacity: 1 !important;
   }
 
@@ -713,8 +737,8 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     will-change: transform;
   }
 
-  html body #haronBottomNav:not(.is-scrubbing) .haron-nav-item.on svg,
-  html body #haronBottomNav.is-scrubbing .haron-nav-item.is-claude-active svg {
+  html body #haronBottomNav:not(.haron-nav-scrubbing) .haron-nav-item.on svg,
+  html body #haronBottomNav.haron-nav-scrubbing .haron-nav-item.is-claude-active svg {
     transform: scale(1.06) !important;
   }
 
@@ -750,35 +774,18 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
     opacity: 1;
     transform: translate3d(var(--haron-tip-x, 50%), 0, 0) translateX(-50%) scale(1);
   }
-
-  /* Soft dim overlay behind floating nav during active scrubbing only (NO center icon/text) */
-  .haron-claude-dim {
-    position: fixed;
-    inset: 0;
-    background: radial-gradient(circle at 50% 100%, rgba(2, 6, 23, 0.92), rgba(2, 6, 23, 0.72));
-    opacity: 0;
-    pointer-events: none;
-    z-index: 54;
-    will-change: opacity;
-    transition: opacity 0.18s ease;
-  }
-
-  .haron-claude-dim.is-visible {
-    opacity: 0.38;
-  }
 }
 
 @media (min-width: 1080px) {
   .haron-claude-pill,
-  .haron-claude-tooltip,
-  .haron-claude-dim {
+  .haron-claude-tooltip {
     display: none !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html body #haronBottomNav,
   #haronBottomNav .haron-claude-tooltip,
-  .haron-claude-dim,
   html body #haronBottomNav .haron-nav-item,
   html body #haronBottomNav .haron-nav-item svg {
     transition: none !important;

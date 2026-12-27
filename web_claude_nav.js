@@ -60,13 +60,9 @@
       dock.appendChild(tooltip);
     }
 
-    let dimOverlay = document.querySelector(".haron-claude-dim");
-    if (!dimOverlay) {
-      dimOverlay = document.createElement("div");
-      dimOverlay.className = "haron-claude-dim";
-      dimOverlay.setAttribute("aria-hidden", "true");
-      document.body.appendChild(dimOverlay);
-    }
+    // Remove any legacy full-screen dim overlay if previously created
+    const legacyDim = document.querySelector(".haron-claude-dim");
+    if (legacyDim) legacyDim.remove();
 
     const getButtons = () =>
       Array.from(dock.querySelectorAll(".haron-nav-item[data-tab]"));
@@ -168,6 +164,7 @@
 
     // Interaction state
     let settledIdx = getDomActiveIdx();
+    let lastSwitchedIdx = settledIdx;
     let hoveredIdx = settledIdx;
     let activePointerId = null;
     let isScrubbing = false;
@@ -176,7 +173,7 @@
     let holdTimer = 0;
     let quickTipTimer = 0;
     let suppressClickUntil = 0;
-    let internalClicking = false;
+    let isInternalSwitch = false;
 
     function renderFrame() {
       let drawL = curL;
@@ -354,10 +351,6 @@
       }, QUICK_TIP_MS);
     }
 
-    function setDimVisible(visible) {
-      dimOverlay.classList.toggle("is-visible", !!visible);
-    }
-
     function setVisualHover(idx) {
       const btns = getButtons();
       for (let i = 0; i < btns.length; i++) {
@@ -374,19 +367,21 @@
       }
     }
 
-    function triggerOriginalTabSwitch(targetIdx) {
+    function switchTabOnce(targetIdx) {
+      if (targetIdx === lastSwitchedIdx) return;
+      lastSwitchedIdx = targetIdx;
+      settledIdx = targetIdx;
       const m = metricByIdx(targetIdx);
       const btn = m ? m.btn : dock.querySelector(`.haron-nav-item[data-tab="${targetIdx}"]`);
-      settledIdx = targetIdx;
-      if (btn) {
-        internalClicking = true;
-        try {
+      isInternalSwitch = true;
+      try {
+        if (btn) {
           btn.click();
-        } finally {
-          internalClicking = false;
+        } else if (typeof window.switchWebTab === "function") {
+          window.switchWebTab(targetIdx);
         }
-      } else if (typeof window.switchWebTab === "function") {
-        window.switchWebTab(targetIdx);
+      } finally {
+        isInternalSwitch = false;
       }
     }
 
@@ -395,8 +390,7 @@
       isScrubbing = true;
       clearTimeout(holdTimer);
       clearTimeout(quickTipTimer);
-      dock.classList.add("is-scrubbing");
-      setDimVisible(true);
+      dock.classList.add("is-scrubbing", "haron-nav-scrubbing");
 
       const m = nearestMetric(clientX);
       if (m) {
@@ -404,6 +398,7 @@
         setVisualHover(m.idx);
         showTooltip(m.label, m.cx);
         vibrateTick();
+        switchTabOnce(m.idx);
       }
       updateScrubPosition(clientX);
     }
@@ -424,6 +419,7 @@
         setVisualHover(m.idx);
         showTooltip(m.label);
         vibrateTick();
+        switchTabOnce(m.idx);
       }
     }
 
@@ -436,6 +432,7 @@
       if (!metrics.length) return;
 
       settledIdx = getDomActiveIdx();
+      lastSwitchedIdx = settledIdx;
       if (!hasInitialGeom) snapToTab(settledIdx, true);
 
       const m = nearestMetric(ev.clientX);
@@ -450,6 +447,13 @@
       try {
         dock.setPointerCapture(ev.pointerId);
       } catch (_) {}
+
+      // Switch immediately on pointerdown if the touched tab differs from current
+      if (m.idx !== lastSwitchedIdx) {
+        switchTabOnce(m.idx);
+        snapToTab(m.idx, false);
+        showQuickTooltip(m);
+      }
 
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
@@ -483,8 +487,7 @@
       activePointerId = null;
       isScrubbing = false;
       downBtn = null;
-      dock.classList.remove("is-scrubbing");
-      setDimVisible(false);
+      dock.classList.remove("is-scrubbing", "haron-nav-scrubbing");
       clearVisualHover();
 
       try {
@@ -495,7 +498,7 @@
 
       if (cancelled) {
         hideTooltip();
-        snapToTab(settledIdx, false);
+        snapToTab(lastSwitchedIdx, false);
         return;
       }
 
@@ -504,7 +507,7 @@
         const targetIdx = finalHovered;
         snapToTab(targetIdx, false);
         suppressClickUntil = performance.now() + 320;
-        triggerOriginalTabSwitch(targetIdx);
+        switchTabOnce(targetIdx);
       } else {
         const m = startBtn
           ? metricByIdx(Number(startBtn.getAttribute("data-tab") || "0"))
@@ -513,7 +516,7 @@
         snapToTab(targetIdx, false);
         if (m) showQuickTooltip(m);
         suppressClickUntil = performance.now() + 320;
-        triggerOriginalTabSwitch(targetIdx);
+        switchTabOnce(targetIdx);
       }
     }
 
@@ -524,7 +527,7 @@
     dock.addEventListener(
       "click",
       (ev) => {
-        if (internalClicking) return;
+        if (isInternalSwitch) return;
         if (!isFloatingDockMode()) return;
         if (performance.now() < suppressClickUntil) {
           ev.preventDefault();
@@ -535,6 +538,7 @@
         if (!btn) return;
         const idx = Number(btn.getAttribute("data-tab") || "0");
         settledIdx = idx;
+        lastSwitchedIdx = idx;
         measureMetrics();
         const m = metricByIdx(idx);
         snapToTab(idx, false);
@@ -545,19 +549,21 @@
 
     // Sync pill when tab changes externally (e.g., switchWebTab from code or filter chip)
     function syncFromDom(immediate) {
-      if (isScrubbing || !isFloatingDockMode()) return;
+      if (isScrubbing || isInternalSwitch || !isFloatingDockMode()) return;
       const idx = getDomActiveIdx();
       settledIdx = idx;
+      lastSwitchedIdx = idx;
       if (measureMetrics()) {
         snapToTab(idx, !!immediate);
       }
     }
 
     const classObserver = new MutationObserver(() => {
-      if (isScrubbing) return;
+      if (isScrubbing || isInternalSwitch) return;
       const idx = getDomActiveIdx();
       if (idx !== settledIdx || !hasInitialGeom) {
         settledIdx = idx;
+        lastSwitchedIdx = idx;
         if (!metrics.length) measureMetrics();
         snapToTab(idx, !hasInitialGeom);
       }
@@ -570,7 +576,7 @@
     if (typeof ResizeObserver === "function") {
       const ro = new ResizeObserver(() => {
         if (!isFloatingDockMode()) {
-          setDimVisible(false);
+          dock.classList.remove("is-scrubbing", "haron-nav-scrubbing");
           hideTooltip();
           return;
         }
@@ -585,7 +591,7 @@
       "resize",
       () => {
         if (!isFloatingDockMode()) {
-          setDimVisible(false);
+          dock.classList.remove("is-scrubbing", "haron-nav-scrubbing");
           hideTooltip();
           return;
         }
