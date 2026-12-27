@@ -608,3 +608,201 @@ html body .bento-hero-card .haron-hero-deposit-btn * {
   color: #F0F9FF !important;
 }
 /* === HARON_HERO_CONTRAST_FIX_END === */
+
+/* === HARON_LIQUID_NAV_START === */
+@media (max-width: 1079px) {
+  /* Hide legacy flat indicator & press halo without touching DOM or JS navigation */
+  html body #haronBottomNav #haronBottomNavPill,
+  html body #haronBottomNav #haronDockPressHalo {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+  }
+
+  html body #haronBottomNav .haron-nav-item,
+  html body #haronBottomNav .haron-nav-item.on {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* Liquid Glass Water Droplet (Single GPU-composited floating layer behind icons) */
+  html body #haronBottomNav > .haron-water-drop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    contain: layout style;
+
+    /* Dark Mode Liquid Glass Droplet with Sky-Blue Balance-Card Refraction (#A9D4F5) */
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(169, 212, 245, 0.14) 54%,
+      rgba(56, 189, 248, 0.26) 100%
+    );
+    backdrop-filter: blur(8px) saturate(165%);
+    -webkit-backdrop-filter: blur(8px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-bottom-color: rgba(169, 212, 245, 0.44);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+      inset 0 5px 10px rgba(255, 255, 255, 0.12),
+      inset 0 -3px 9px rgba(125, 211, 252, 0.38),
+      0 6px 16px rgba(0, 0, 0, 0.36),
+      0 2px 6px rgba(56, 189, 248, 0.16);
+    transition:
+      transform 380ms cubic-bezier(0.34, 1.48, 0.64, 1),
+      opacity 180ms ease;
+  }
+
+  html body #haronBottomNav > .haron-water-drop.is-ready {
+    opacity: 1;
+  }
+  html body #haronBottomNav > .haron-water-drop.is-instant {
+    transition: none !important;
+  }
+  html body #haronBottomNav > .haron-water-drop.is-gliding {
+    transition:
+      transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 140ms ease;
+  }
+  html body #haronBottomNav > .haron-water-drop.is-settling {
+    transition:
+      transform 380ms cubic-bezier(0.34, 1.48, 0.64, 1),
+      opacity 140ms ease;
+  }
+  html body #haronBottomNav > .haron-water-drop.is-pressed {
+    transition: transform 95ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  /* Curved specular top arc highlight */
+  html body #haronBottomNav > .haron-water-drop::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 14%;
+    right: 14%;
+    height: 44%;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 255, 255, 0.14) 65%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    pointer-events: none;
+  }
+
+  /* Single subtle circular water ripple on settle */
+  html body #haronBottomNav > .haron-water-drop::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(169, 212, 245, 0.58);
+    opacity: 0;
+    transform: scale(0.92);
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  html body #haronBottomNav > .haron-water-drop.is-ripple::after {
+    animation: haronWaterDropRipple 430ms cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+  }
+
+  /* Light Mode Liquid Glass Droplet */
+  :root[data-theme="light"] body #haronBottomNav > .haron-water-drop {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(169, 212, 245, 0.42) 56%,
+      rgba(125, 211, 252, 0.52) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-bottom-color: rgba(56, 189, 248, 0.48);
+    box-shadow:
+      inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98),
+      inset 0 4px 8px rgba(255, 255, 255, 0.45),
+      inset 0 -3px 9px rgba(56, 189, 248, 0.34),
+      0 5px 14px rgba(7, 32, 56, 0.13),
+      0 1px 4px rgba(26, 115, 232, 0.14);
+  }
+  :root[data-theme="light"] body #haronBottomNav > .haron-water-drop::before {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.28) 65%,
+      rgba(255, 255, 255, 0) 100%
+    );
+  }
+  :root[data-theme="light"] body #haronBottomNav > .haron-water-drop::after {
+    border-color: rgba(26, 115, 232, 0.42);
+  }
+
+  /* High-Contrast Active Icons in Dark & Light Modes */
+  html:not([data-theme="light"]) body #haronBottomNav .haron-nav-item,
+  html:not([data-theme="light"]) body #haronBottomNav .haron-nav-item[data-tab="3"] {
+    color: rgba(243, 246, 252, 0.56) !important;
+  }
+  html:not([data-theme="light"]) body #haronBottomNav .haron-nav-item.on,
+  html:not([data-theme="light"]) body #haronBottomNav .haron-nav-item[data-tab="3"].on {
+    color: #FFFFFF !important;
+  }
+  html:not([data-theme="light"]) body #haronBottomNav .haron-nav-item.on svg {
+    filter: drop-shadow(0 1px 4px rgba(169, 212, 245, 0.42));
+  }
+
+  :root[data-theme="light"] body #haronBottomNav .haron-nav-item,
+  :root[data-theme="light"] body #haronBottomNav .haron-nav-item[data-tab="3"] {
+    color: rgba(15, 23, 42, 0.52) !important;
+  }
+  :root[data-theme="light"] body #haronBottomNav .haron-nav-item.on,
+  :root[data-theme="light"] body #haronBottomNav .haron-nav-item[data-tab="3"].on {
+    color: #072038 !important;
+  }
+  :root[data-theme="light"] body #haronBottomNav .haron-nav-item.on svg {
+    filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.72));
+  }
+}
+
+@media (min-width: 1080px) {
+  html body #haronBottomNav > .haron-water-drop {
+    display: none !important;
+  }
+}
+
+@keyframes haronWaterDropRipple {
+  0% {
+    opacity: 0.56;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #haronBottomNav > .haron-water-drop,
+  html body #haronBottomNav > .haron-water-drop.is-gliding,
+  html body #haronBottomNav > .haron-water-drop.is-settling,
+  html body #haronBottomNav > .haron-water-drop.is-pressed {
+    transition: none !important;
+  }
+  html body #haronBottomNav > .haron-water-drop::after,
+  html body #haronBottomNav > .haron-water-drop.is-ripple::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+/* === HARON_LIQUID_NAV_END === */
+
