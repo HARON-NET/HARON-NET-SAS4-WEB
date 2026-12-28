@@ -724,6 +724,22 @@ html[data-theme="light"] #haronSplashOverlay{
         <div id="ftthDashChrome" style="display:none;margin-bottom:10px"></div>
         <div id="elDashChrome" style="display:none;margin-bottom:10px"></div>
 
+        <!-- بطاقة ملخص صحة الأبراج وNOC (تظهر فقط عند توفر ملخص مرفوع) -->
+        <div id="bentoNocHomeCard" onclick="if(typeof openWebAiModal==='function')openWebAiModal()" style="display:none;align-items:center;gap:12px;padding:11px 14px;margin-bottom:12px;border-radius:20px;background:var(--m-card,#111827);border:1px solid var(--m-border,rgba(148,163,184,0.22));cursor:pointer;transition:transform .12s ease">
+          <div id="bentoNocBadge" style="min-width:52px;height:44px;padding:0 8px;border-radius:14px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.38);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            <b id="bentoNocScore" dir="ltr" style="font-size:15px;font-weight:900;color:var(--m-green,#22C55E)">—</b>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13.5px;font-weight:800;color:var(--m-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">صحة الأبراج (NOC)</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap">
+              <span id="bentoNocAlerts" style="font-size:11.5px;font-weight:700;color:var(--m-muted)">—</span>
+              <span style="font-size:10px;color:var(--m-muted);opacity:.55">•</span>
+              <span id="bentoNocSyncTime" style="font-size:11px;font-weight:600;color:var(--m-muted)">—</span>
+            </div>
+          </div>
+          <span style="font-size:20px;font-weight:900;color:var(--m-muted);padding:0 2px">‹</span>
+        </div>
+
         <!-- بطاقة تطبيق المشتركين (HARON NET) — مطابقة 100% للرئيسية في التطبيق -->
         <div id="bentoAiHomeCard" class="haron-ai-home-card" onclick="openWebAiModal()">
           <div class="haron-ai-home-top">
@@ -1147,8 +1163,9 @@ function toggleFullScreen() {
   <script src="./web_sas_actions.js?v=20261215p3"></script>
   <script src="./web_atomic_cache.js?v=20261201i"></script>
   <script src="./web_debts_sync.js?v=202612261317"></script>
+  <script src="./web_noc_sync.js?v=20261228noc1"></script>
   <script src="./web_multi_portal.js?v=20261223r1"></script>
-<script src="./web_bento_ui.js?v=20261224d2"></script>
+<script src="./web_bento_ui.js?v=20261228noc1"></script>
   <script src="./web_tools_parity.js?v=20261219sec7"></script>
   <script src="./web_responsive.js?v=20261223r1"></script>
   <script src="./web_applock.js?v=20261211fix7"></script>
@@ -1163,8 +1180,8 @@ function toggleFullScreen() {
   <script src="./web_auto_switches.js?v=20261217fix3"></script>
   <script src="./web_ui_hotfix.js?v=20261217fix3"></script>
   <script src="./web_claude_nav.js?v=20261228c2"></script>
-<script>window.__HARON_WEB_VER="20261227-2246";</script>
-<script src="./web_pwa_updater.js?v=20261227-2246" defer></script>
+<script>window.__HARON_WEB_VER="20261228-0021";</script>
+<script src="./web_pwa_updater.js?v=20261228-0021" defer></script>
 </body>
 </html>
 

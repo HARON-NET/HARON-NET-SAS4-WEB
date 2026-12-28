@@ -1056,11 +1056,15 @@
     const subs = Array.isArray(window.allSubs) ? window.allSubs : [];
     const debtors = subs.filter(x => Number(x.loan || 0) > 0).slice(0, 12).map(x => `${x.fullName || x.username}: ${x.loan} IQD`).join(" | ");
     const expiring = subs.filter(x => x.isActive && x.days >= 0 && x.days <= 5).slice(0, 12).map(x => `${x.fullName || x.username} (${x.days} يوم)`).join(" | ");
+    const nocText = (window.HaronNocSync && typeof window.HaronNocSync.getContextText === "function")
+      ? window.HaronNocSync.getContextText()
+      : "";
     return [
       `أنت المساعد الذكي لمنصة HARON NET لإدارة وكلاء الإنترنت بالعربية باختصار ودقة.`,
       `إحصائيات الشبكة الحالية: الرصيد=${g("mBalance")}، الإجمالي=${g("mTotal")}، المتصلون=${g("mOnline")}، غير متصل=${g("mOffline")}، المنتهي=${g("mExpired")}، قرب الانتهاء=${g("mExpiring")}، عدد المدينين=${g("mDebtCount")}، إجمالي الديون=${g("mDebtTotal")}.`,
       debtors ? `أبرز المدينين: ${debtors}` : "",
-      expiring ? `مشتركون قرب الانتهاء: ${expiring}` : ""
+      expiring ? `مشتركون قرب الانتهاء: ${expiring}` : "",
+      nocText
     ].filter(Boolean).join("\n");
   }
 
