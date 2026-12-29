@@ -663,15 +663,20 @@ function renderList() {
     const waNum = (typeof normalizeWebWaPhone === "function") ? normalizeWebWaPhone(phoneClean) : (phoneDigits.length >= 7 ? phoneDigits : "");
 
     const isSubF = s.sourcePortalType ? (s.sourcePortalType === "ftth") : isF;
-    const compPref = s.sourceCompanyName ? `${s.sourceCompanyName} · ` : "";
-    const sublineText = compPref + (isSubF
+    const sublineText = isSubF
       ? (phoneClean || s.username || "—")
-      : ((s.username || phoneClean || "—") + (s.nas ? ` · ${s.nas}` : "")));
+      : (s.username || phoneClean || "—");
 
-    const midLbl = isF ? "منفذ FAT" : "السرعة الحية";
-    const midValHtml = isF
-      ? `<b class="m3-st-val teal" data-sub-fat="${s.id}" dir="ltr">${s.fat ? esc(s.fat) : "—"}</b>`
-      : `<b class="m3-st-val sky" dir="ltr">↓ ${dn.toFixed(1)} · ↑ ${up.toFixed(1)}</b>`;
+    const rawSig = s.signal ?? s.rxPower ?? s.rx_power ?? s.rssi ?? s.signalDbm;
+    const sigNum = (rawSig !== undefined && rawSig !== null && rawSig !== "" && Number.isFinite(Number(rawSig))) ? Number(rawSig) : null;
+    const sigHtml = sigNum !== null
+      ? `<span class="metric-signal" dir="ltr">${sigNum} dBm</span>`
+      : "";
+
+    const midLbl = isSubF ? "منفذ FAT" : "السرعة الحية";
+    const midValHtml = isSubF
+      ? `<b class="m3-st-val teal metric-ltr" data-sub-fat="${s.id}" dir="ltr">${s.fat ? esc(s.fat) : "—"}</b>${sigHtml}`
+      : `<b class="m3-st-val sky metric-speed" dir="ltr">↓ ${dn.toFixed(1)} · ↑ ${up.toFixed(1)}</b>${sigHtml}`;
 
     let daysText = "", daysTone = "green";
     if (!s.isActive) {
@@ -693,10 +698,7 @@ function renderList() {
     const dynAlertBarHtml = (isDebtorCard || isExpSoonCard)
       ? `<div class="haron-card-alert-bar" onclick="event.stopPropagation()">
           <span class="haron-card-alert-tag ${isDebtorCard ? "amber" : "red"}">${isDebtorCard && isExpSoonCard ? "مديون وقريب الانتهاء" : (isDebtorCard ? "مديون" : "قريب الانتهاء")}</span>
-          <div style="display:flex;gap:5px">
-            <button type="button" class="m3-qact wa" onclick="window.haronSendSingleWaAlert ? window.haronSendSingleWaAlert(${s.id}, '${dynAlertKind}') : openWebWhatsAppMenu(${s.id})">💬 واتساب</button>
-            <button type="button" class="m3-qact app-alert" onclick="window.haronSendSingleAppAlert && window.haronSendSingleAppAlert(${s.id}, '${dynAlertKind}', this)">🔔 تنبيه التطبيق</button>
-          </div>
+          <button type="button" class="m3-qact app-alert" onclick="window.haronSendSingleAppAlert && window.haronSendSingleAppAlert(${s.id}, '${dynAlertKind}', this)">🔔 تنبيه التطبيق</button>
         </div>`
       : "";
     const debtHtml = effDebtVal > 0.5
@@ -704,7 +706,7 @@ function renderList() {
       : "";
 
     const pctBar = s.isActive ? Math.max(6, Math.min(100, Math.round((Number(s.days || 0) / 30) * 100))) : 0;
-    const copyVal = String(isF ? (phoneClean || s.username || "") : (s.username || "")).replace(/'/g, "\\'");
+    const copyVal = String(isSubF ? (phoneClean || s.username || "") : (s.username || "")).replace(/'/g, "\\'");
 
     const srcPidArg = String(s.sourcePageId || "").replace(/'/g, "\\'");
     return `<div class="sub-card m3-sub-card${!s.isActive ? " is-expired" : ""}" onclick="window.__haronOpenSubSmart ? window.__haronOpenSubSmart(${s.id}, '${srcPidArg}') : openDetails(${s.id})">
@@ -714,7 +716,7 @@ function renderList() {
             <div class="mgr-avatar ${tone}">${esc(s.initial || "م")}</div>
             <span class="m3-sub-dot ${tone}"></span>
           </div>
-          <div style="min-width:0">
+          <div class="mgr-sub-txt" style="min-width:0;flex:1">
             <div class="mgr-name">${esc(s.fullName || s.username || "—")}</div>
             <div class="mgr-subline" data-sub-phone="${s.id}" dir="ltr">${esc(sublineText)}</div>
           </div>
@@ -725,20 +727,24 @@ function renderList() {
         </div>
       </div>
 
-      <div class="m3-sub-telemetry">
-        <div class="m3-st-col">
-          <span>المتبقي</span>
-          <b class="m3-st-val ${daysTone}">${daysText}</b>
+      <div class="m3-sub-telemetry subscriber-metrics-grid">
+        <div class="metric-cell">
+          <span class="metric-label">المتبقي</span>
+          <div class="metric-value">
+            <b class="m3-st-val metric-days ${daysTone}">${daysText}</b>
+          </div>
         </div>
-        <div class="m3-st-sep"></div>
-        <div class="m3-st-col">
-          <span>${midLbl}</span>
-          ${midValHtml}
+        <div class="metric-cell">
+          <span class="metric-label">${midLbl}</span>
+          <div class="metric-value">
+            ${midValHtml}
+          </div>
         </div>
-        <div class="m3-st-sep"></div>
-        <div class="m3-st-col">
-          <span>الباقة</span>
-          <b class="m3-st-val">${esc(s.profile || "—")}</b>
+        <div class="metric-cell">
+          <span class="metric-label">الباقة</span>
+          <div class="metric-value">
+            <b class="m3-st-val metric-plan" dir="ltr">${esc(s.profile || "—")}</b>
+          </div>
         </div>
       </div>
 
@@ -749,7 +755,7 @@ function renderList() {
         <div class="m3-sub-qacts" onclick="event.stopPropagation()">
           ${waNum ? `<button type="button" class="m3-qact wa" onclick="openWebWhatsAppMenu(${s.id})">واتساب</button><a class="m3-qact call" href="tel:${esc(phoneClean)}">اتصال</a>` : `<button type="button" class="m3-qact renew" onclick="openWebPhoneModal(${s.id})">+ هاتف</button>`}
           <button type="button" class="m3-qact copy" onclick="copyText('${copyVal}', this)">نسخ</button>
-          ${!isF ? `<button type="button" class="m3-qact renew" onclick="openRenew(${s.id})">تجديد</button>` : ""}
+          ${!isSubF ? `<button type="button" class="m3-qact renew" onclick="openRenew(${s.id})">تجديد</button>` : ""}
         </div>
       </div>
       ${dynAlertBarHtml}

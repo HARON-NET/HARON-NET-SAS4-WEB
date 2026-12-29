@@ -61,22 +61,24 @@
         align-items: center !important;
         justify-content: space-between !important;
         flex-wrap: wrap !important;
-        gap: 6px !important;
+        gap: 8px !important;
         width: 100% !important;
         min-width: 0 !important;
       }
       .h-triage-fixed .m3-subs-sort-sel {
-        flex: 1 1 105px !important;
+        flex: 1 1 115px !important;
         min-width: 0 !important;
-        height: 36px !important;
-        padding: 0 10px !important;
-        font-size: 12px !important;
+        min-height: 40px !important;
+        height: auto !important;
+        padding: 8px 12px !important;
+        font-size: 12.5px !important;
       }
       .h-triage-fixed .m3-subs-add-pill {
         flex: 1 1 auto !important;
-        height: 36px !important;
-        padding: 0 10px !important;
-        font-size: 12px !important;
+        min-height: 40px !important;
+        height: auto !important;
+        padding: 8px 12px !important;
+        font-size: 12.5px !important;
         white-space: nowrap !important;
         display: inline-flex !important;
         align-items: center !important;

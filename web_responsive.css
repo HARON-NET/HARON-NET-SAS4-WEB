@@ -847,10 +847,37 @@
 /* === HARON_ONBOARDING_PARITY_END === */
 
 /* === HARON_WEB_REORG_GRID_FIX_START === */
+/* منع أي عنصر داخل Grid/Flex من توسيع العرض الأفقي للصفحة */
+.bento-home-grid,
+.bento-home-grid > *,
+.bento-stats-3 > *,
+.bento-stats-2 > *,
+#subsList > *,
+.mgr-sub-top > *,
+.mgr-sub-id > *,
+.m3-sub-footer > *,
+.haron-card-alert-bar > *,
+.bento-topbar > *,
+.bento-hero-top > *,
+.bento-hero-foot > *,
+.m3-subs-triage > *,
+.m3-subs-triage-acts > * {
+  min-width: 0;
+}
+
 #bentoAiHomeCard {
   display: flex !important;
   flex-direction: column;
   justify-content: space-between;
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+}
+
+#bentoNocHomeCard {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
 }
 
 /* ضمان تباين نص زر + إيداع مالي ذاتي فوق قاعدة .bento-hero-card * في web_polish.css */
@@ -869,42 +896,62 @@
   color: #0F2942 !important;
 }
 
-@media (min-width: 768px) {
-  /* SAS4 و FTTH: صف علوي متوازن 6 + 4 (بطاقة الرصيد + بطاقة HARON AI) بدون أي فراغ */
-  .bento-home-grid > .bento-hero-card {
-    grid-column: span 6 !important;
+@media (min-width: 769px) {
+  /* SAS4 و FTTH و Ram Radius: تخطيط سطح مكتب متوازن بدون تداخل الرصيد مع بطاقة NOC أو انحصار AI */
+  .bento-home-grid > .bento-hero-card,
+  :root[data-portal="ftth"] .bento-home-grid > .bento-hero-card {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
     order: 1 !important;
   }
-  .bento-home-grid > #bentoAiHomeCard {
-    grid-column: span 4 !important;
+  .bento-home-grid > #bentoNocHomeCard,
+  :root[data-portal="ftth"] .bento-home-grid > #bentoNocHomeCard {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
     order: 2 !important;
     margin: 0 !important;
   }
+  .bento-home-grid > #bentoAiHomeCard,
+  :root[data-portal="ftth"] .bento-home-grid > #bentoAiHomeCard {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    order: 3 !important;
+    margin: 0 !important;
+  }
+  .bento-home-grid > #bentoHomePortalStrip,
+  :root[data-portal="ftth"] .bento-home-grid > #bentoHomePortalStrip {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    order: 4 !important;
+    padding: 0 !important;
+  }
   .bento-home-grid > .bento-stats-3 {
     grid-column: span 6 !important;
-    order: 3 !important;
+    order: 5 !important;
   }
   .bento-home-grid > .bento-stats-2 {
     grid-column: span 4 !important;
-    order: 4 !important;
+    order: 6 !important;
   }
   .bento-home-grid > #ftthDashChrome,
   .bento-home-grid > #elDashChrome,
   .bento-home-grid > #hproRadarAlertSlot,
   .bento-home-grid > #hproHomeHubCard {
-    grid-column: span 10 !important;
-    order: 5 !important;
-  }
-  .bento-home-grid > #bentoWaHomeCard {
-    grid-column: span 5 !important;
-    order: 6 !important;
-  }
-  .bento-home-grid > #debtCard {
-    grid-column: span 5 !important;
+    grid-column: 1 / -1 !important;
     order: 7 !important;
   }
+  .bento-home-grid > #bentoWaHomeCard,
+  :root[data-portal="ftth"] .bento-home-grid > #bentoWaHomeCard {
+    grid-column: span 5 !important;
+    order: 8 !important;
+  }
+  .bento-home-grid > #debtCard,
+  :root[data-portal="ftth"] .bento-home-grid > #debtCard {
+    grid-column: span 5 !important;
+    order: 9 !important;
+  }
 
-  /* بوابة Earthlink: بطاقة الرصيد + أدوات إيرثلنك في الصف الأول */
+  /* بوابة Earthlink: بطاقة الرصيد + أدوات إيرثلنك في الصف الأول، وبطاقتا NOC وAI بعرض كامل */
   :root[data-portal="earthlink"] .bento-home-grid > .bento-hero-card {
     grid-column: span 5 !important;
     order: 1 !important;
@@ -913,17 +960,30 @@
     grid-column: span 5 !important;
     order: 2 !important;
   }
+  :root[data-portal="earthlink"] .bento-home-grid > #bentoNocHomeCard {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    order: 3 !important;
+    margin: 0 !important;
+  }
+  :root[data-portal="earthlink"] .bento-home-grid > #bentoHomePortalStrip {
+    grid-column: 1 / -1 !important;
+    order: 4 !important;
+    padding: 0 !important;
+  }
   :root[data-portal="earthlink"] .bento-home-grid > #bentoWaHomeCard {
     grid-column: span 5 !important;
-    order: 6 !important;
+    order: 8 !important;
   }
   :root[data-portal="earthlink"] .bento-home-grid > #debtCard {
     grid-column: span 5 !important;
-    order: 7 !important;
+    order: 9 !important;
   }
   :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard {
-    grid-column: span 10 !important;
-    order: 8 !important;
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    order: 10 !important;
+    margin: 0 !important;
   }
 }
 
@@ -935,38 +995,263 @@
     grid-column: span 6 !important;
   }
   :root[data-portal="earthlink"] .bento-home-grid > #bentoWaHomeCard {
-    grid-column: span 3 !important;
-    order: 6 !important;
-  }
-  :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard {
-    grid-column: span 4 !important;
-    order: 7 !important;
+    grid-column: span 5 !important;
+    order: 8 !important;
   }
   :root[data-portal="earthlink"] .bento-home-grid > #debtCard {
-    grid-column: span 3 !important;
-    order: 8 !important;
+    grid-column: span 5 !important;
+    order: 9 !important;
+  }
+  :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    order: 10 !important;
   }
 }
 /* === HARON_WEB_REORG_GRID_FIX_END === */
 
-/* === HARON_HOME_PORTAL_RAIL_GRID_START === */
-@media (min-width: 768px) {
-  .bento-home-grid > #bentoHomePortalStrip {
-    grid-column: span 10 !important;
-    order: 3 !important;
-    padding: 0 !important;
+/* === HARON_MOBILE_RESPONSIVE_OVERHAUL_START === */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: clip !important;
+    max-width: 100% !important;
   }
-  .bento-home-grid > .bento-stats-3 { order: 4 !important; }
-  .bento-home-grid > .bento-stats-2 { order: 5 !important; }
-  .bento-home-grid > #ftthDashChrome,
-  .bento-home-grid > #elDashChrome,
-  .bento-home-grid > #hproRadarAlertSlot,
-  .bento-home-grid > #hproHomeHubCard { order: 6 !important; }
-  .bento-home-grid > #bentoWaHomeCard { order: 7 !important; }
-  .bento-home-grid > #debtCard { order: 8 !important; }
-  :root[data-portal="earthlink"] .bento-home-grid > #bentoAiHomeCard { order: 9 !important; }
+
+  .wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 8px 12px 20px !important;
+    overflow-x: clip !important;
+  }
+
+  #appView {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .bento-topbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 8px !important;
+  }
+
+  /* الرئيسية: عمود واحد مرتب عمودياً بمسافات موحّدة 12px بدون أي تداخل */
+  .bento-home-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .bento-home-grid > *,
+  :root[data-portal="ftth"] .bento-home-grid > *,
+  :root[data-portal="earthlink"] .bento-home-grid > * {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    order: initial !important;
+  }
+
+  .bento-hero-card {
+    padding: 15px 15px 13px !important;
+  }
+  .bento-hero-val {
+    font-size: clamp(28px, 8vw, 38px) !important;
+  }
+  .haron-hero-foot-reorg {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .haron-hero-foot-reorg > * {
+    min-width: 0 !important;
+  }
+
+  /* شريط مزوّدي الخدمة: تمرير أفقي سلس بدون التفاف أو قصّ */
+  #bentoHomePortalStrip,
+  .m3-home-portals-rail {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 2px 0 !important;
+  }
+  #bentoHomePortalStrip::-webkit-scrollbar,
+  .m3-home-portals-rail::-webkit-scrollbar {
+    display: none !important;
+  }
+  #bentoHomePortalStrip > .m3-hp-chip,
+  #bentoHomePortalStrip > .m3-hp-add,
+  .m3-home-portals-rail > .m3-hp-chip,
+  .m3-home-portals-rail > .m3-hp-add {
+    flex-shrink: 0 !important;
+  }
+
+  /* شبكة الإحصائيات الخمس: صفان مريحان (3 + 2) بدلاً من حشر 5 بطاقات بصف واحد */
+  .bento-stats-3 {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  .bento-stats-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  .bento-stats-3 > .bento-stat-card,
+  .bento-stats-2 > .bento-stat-card {
+    min-width: 0 !important;
+    min-height: 88px !important;
+    padding: 12px 6px !important;
+  }
+  .bento-stat-card b {
+    font-size: clamp(22px, 6.2vw, 28px) !important;
+  }
+  .bento-stat-card small {
+    font-size: 11.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* بطاقة أدوات Earthlink: حماية من التمدّد الأفقي */
+  #bentoEarthlinkToolsCard button {
+    min-width: 0 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* بطاقتا التنبيهات والديون: عمود واحد بعرض كامل */
+  #bentoWaHomeCard,
+  #debtCard.bento-debt-card {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  #debtCard.bento-debt-card {
+    flex-wrap: wrap !important;
+    row-gap: 10px !important;
+    padding: 14px 15px !important;
+  }
+  #debtCard.bento-debt-card > * {
+    min-width: 0 !important;
+  }
+  .bento-debt-amount {
+    font-size: clamp(20px, 6vw, 26px) !important;
+  }
+
+  /* تبويب المشتركين: الشريط العلوي بصفين متوازنين وأزرار لمس >= 40px */
+  #webSubsTriageBar,
+  .m3-subs-triage {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .m3-subs-triage-meta {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .m3-subs-triage-acts {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .m3-subs-sort-sel,
+  .m3-subs-add-pill {
+    min-height: 40px !important;
+    height: auto !important;
+    padding: 8px 12px !important;
+    font-size: 12.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .m3-subs-sort-sel {
+    flex: 1 1 115px !important;
+  }
+  .m3-subs-add-pill {
+    flex: 1 1 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* شريط الفلاتر: تمرير أفقي سلس */
+  #bentoTabSubs .bento-subs-filter-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    gap: 7px !important;
+    padding: 2px 0 8px !important;
+    max-width: 100% !important;
+  }
+  #bentoTabSubs .bento-subs-filter-row::-webkit-scrollbar {
+    display: none !important;
+  }
+  #bentoTabSubs .bento-subs-filter-row .bento-fchip {
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    min-height: 40px !important;
+    padding: 8px 14px !important;
+  }
+
+  /* شبكة بطاقات المشتركين: عمود واحد بعرض كامل على الهواتف */
+  #subsList {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    width: 100% !important;
+    padding-bottom: 24px !important;
+  }
+  #subsList > * {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* شريط التنقل السفلي العائم: أبعاد لمس مريحة للهاتف */
+  html body #haronBottomNav {
+    width: min(calc(100% - 24px), 440px) !important;
+    height: 60px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html body #haronBottomNav .haron-nav-item {
+    min-height: 44px !important;
+  }
 }
-/* === HARON_HOME_PORTAL_RAIL_GRID_END === */
+
+/* شاشات الهواتف الضيقة جداً (<= 360px): الإجمالي بعرض كامل فوق عمودين */
+@media (max-width: 360px) {
+  .bento-stats-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .bento-stats-3 > #fc-all {
+    grid-column: 1 / -1 !important;
+  }
+}
+/* === HARON_MOBILE_RESPONSIVE_OVERHAUL_END === */
 
 /* === HARON_CARD_ALERTS_CSS === */
 .haron-card-alert-bar {
@@ -978,10 +1263,13 @@
   padding-top: 8px;
   border-top: 1px dashed rgba(148, 163, 184, 0.24);
 }
+:root[data-theme="light"] .haron-card-alert-bar {
+  border-top-color: rgba(15, 23, 42, 0.14);
+}
 .haron-card-alert-tag {
   font-size: 11px;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -989,12 +1277,25 @@
   background: rgba(245, 158, 11, 0.16);
   color: #FBBF24;
 }
+:root[data-theme="light"] .haron-card-alert-tag.amber {
+  background: rgba(217, 119, 6, 0.14);
+  color: #B45309;
+}
 .haron-card-alert-tag.red {
   background: rgba(239, 68, 68, 0.16);
   color: #F87171;
+}
+:root[data-theme="light"] .haron-card-alert-tag.red {
+  background: rgba(220, 38, 38, 0.12);
+  color: #B91C1C;
 }
 .m3-qact.app-alert {
   background: rgba(56, 189, 248, 0.16) !important;
   color: #38BDF8 !important;
   border: 1px solid rgba(56, 189, 248, 0.38) !important;
+}
+:root[data-theme="light"] .m3-qact.app-alert {
+  background: rgba(2, 132, 199, 0.11) !important;
+  color: #0369A1 !important;
+  border: 1px solid rgba(2, 132, 199, 0.3) !important;
 }
