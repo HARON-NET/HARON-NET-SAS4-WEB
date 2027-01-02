@@ -62,6 +62,7 @@
 
   async function subscribeAndRegister(interactive = false) {
     if (_busy) return false;
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return false;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       if (interactive && typeof toast === "function") toast("متصفحك لا يدعم الإشعارات الفورية (على الآيفون: أضف الموقع للشاشة الرئيسية أولاً)");
       return false;

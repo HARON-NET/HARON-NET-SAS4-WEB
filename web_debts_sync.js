@@ -126,6 +126,9 @@
 
   async function syncDebtsWithCloud() {
     if (syncInFlight) return { ok: false, changed: false };
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) {
+      return { ok: false, changed: false };
+    }
     const portalKey = currentPageCacheKey();
     const creds = getCreds();
     if (portalKey.length < 3 || (!creds.token && !creds.phone)) return { ok: false, changed: false };

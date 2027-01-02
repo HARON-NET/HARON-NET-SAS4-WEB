@@ -420,6 +420,9 @@ async function ftthEnsureToken(forceRefresh = false) {
 }
 
 async function ftthApiReq(method, path, bodyObj = null, isFormData = false, retryAuth = true) {
+  if (typeof window.haronAssertLicenseForApi === "function" && !(await window.haronAssertLicenseForApi())) {
+    return { ok: false, status: 403, json: null, text: "انتهى اشتراك التطبيق — جدّد الاشتراك للمتابعة" };
+  }
   const tok = await ftthEnsureToken(false);
   if (!tok) return { ok: false, status: 401, json: null, text: window._ftthLastError || "انتهت جلسة FTTH — أعد تسجيل الدخول" };
   const base = normalizeFtthBase(gs("sas4_login_url", FTTH_ORIGIN));

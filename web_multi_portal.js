@@ -686,10 +686,11 @@
   };
 
   window.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
+    setTimeout(async () => {
       if (typeof window.refreshAll === "function" && !window.refreshAll.__haronMultiWrapped) {
         const origRefresh = window.refreshAll;
-        const wrapped = function () {
+        const wrapped = async function () {
+          if (typeof window.haronAssertLicenseForApi === "function" && !(await window.haronAssertLicenseForApi())) return;
           if (getState().enabled) return refreshMultiPortal();
           return origRefresh.apply(this, arguments);
         };
@@ -697,6 +698,7 @@
         window.refreshAll = wrapped;
       }
       if (getState().enabled) {
+        if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
         refreshMultiPortal();
       } else {
         captureActiveSession();

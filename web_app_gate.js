@@ -157,6 +157,30 @@
         padding-top: 4px;
         cursor: pointer;
       }
+      .hg-exp-card {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(127, 29, 29, 0.28));
+        border: 1px solid rgba(248, 113, 113, 0.5);
+        border-radius: 20px;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+      .hg-exp-title {
+        font-size: 16px;
+        font-weight: 900;
+        color: #FCA5A5;
+        margin: 0 0 6px;
+      }
+      .hg-exp-meta {
+        font-size: 12.5px;
+        color: #F1F5F9;
+        line-height: 1.65;
+        margin: 0 0 11px;
+      }
+      .hg-exp-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -208,11 +232,25 @@
     document.body.classList.remove("haron-gate-pending", "haron-gate-locked");
     const existing = document.getElementById(GATE_ID);
     if (existing) existing.remove();
+    if (typeof window.__haronBootAuthedSession === "function") {
+      try { window.__haronBootAuthedSession(); } catch (_) {}
+    }
+  }
+
+  function escHtml(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   function renderGate(st) {
     _gateActive = true;
-    document.documentElement.classList.remove("haron-auth-ok");
+    if (typeof window.__haronStopLiveLoop === "function") {
+      try { window.__haronStopLiveLoop(); } catch (_) {}
+    }
+    document.documentElement.classList.remove("haron-auth-ok", "haron-has-session");
     markGateReady();
     document.body.classList.remove("haron-gate-pending");
     document.body.classList.add("haron-gate-locked");
@@ -229,16 +267,59 @@
       }
     }
 
-    const savedPh = (st && st.phone && !String(st.phone).includes("@")) ? String(st.phone) : "";
+    const lockedId = (typeof Sas4License !== "undefined" && typeof Sas4License.getLockedIdentity === "function")
+      ? Sas4License.getLockedIdentity()
+      : { locked: false, phone: "", name: "", stateHint: "", expiryHint: "" };
+    const state = String((st && st.state) || "unregistered");
+    const hint = String(lockedId.stateHint || "");
+    const isSuspended = state === "suspended" || hint === "suspended";
+    const isOfflineExp = state === "offline_expired";
+    const isTrialExp = (state === "expired" && Boolean(st && st.isTrial)) || hint === "trial_expired";
+    const isPaidExp = (state === "expired" && !(st && st.isTrial)) || hint === "paid_expired";
+    const isExpiredMode = isSuspended || isOfflineExp || isTrialExp || isPaidExp;
+
+    const rawPh = (st && st.phone && !String(st.phone).includes("@")) ? String(st.phone) : (lockedId.phone || "");
+    const savedPh = rawPh.trim();
+    const savedKey = String((st && st.key) || "").trim();
+    const expDate = String((st && st.expiry) || lockedId.expiryHint || "").trim();
     const devTxt = (st && st.device) ? String(st.device) : "—";
 
-    host.innerHTML = `
-      <div class="hg-shell">
-        <div class="hg-head">
-          <h2 class="hg-title">الدخول إلى تطبيق HARON NET PRO</h2>
-          <p class="hg-sub">فعّل تجربتك المجانية 30 يوماً، أو سجّل الدخول بمفتاح الاشتراك، أو استعد أيامك المتبقية بالكود التجريبي.</p>
-        </div>
+    const expTitle = isSuspended
+      ? "⛔ تم إيقاف الاشتراك مؤقتاً"
+      : isOfflineExp
+        ? "🔒 مطلوب تجديد التحقق عبر الإنترنت"
+        : isTrialExp
+          ? "⏳ انتهت الفترة التجريبية — فعّل اشتراكك للمتابعة"
+          : "⛔ انتهى اشتراكك — جدّد للمتابعة";
 
+    const expDesc = isSuspended
+      ? "تم إيقاف هذا الاشتراك من قِبل الإدارة. تواصل عبر واتساب للاستفسار أو إعادة التفعيل."
+      : isOfflineExp
+        ? "مرّت مدة طويلة دون التحقق من السيرفر. تأكد من الاتصال بالإنترنت واضغط «التحقق من التفعيل الآن»."
+        : `${isTrialExp ? "انتهت تجربتك المجانية" : "انتهت صلاحية اشتراكك"}${expDate ? ` بتاريخ ${expDate}` : ""}. جدّد اشتراكك عبر واتساب أو أدخل مفتاح التجديد لفتح التطبيق فوراً.`;
+
+    const headTitle = isExpiredMode ? "يلزم تجديد اشتراك HARON NET PRO" : "الدخول إلى تطبيق HARON NET PRO";
+    const headSub = isExpiredMode
+      ? "تم إيقاف الوصول مؤقتاً لحين تجديد الاشتراك أو التحقق من التفعيل."
+      : "فعّل تجربتك المجانية 30 يوماً، أو سجّل الدخول بمفتاح الاشتراك، أو استعد أيامك المتبقية بالكود التجريبي.";
+
+    const topCardHtml = isExpiredMode
+      ? `
+        <div class="hg-exp-card">
+          <div class="hg-exp-title">${escHtml(expTitle)}</div>
+          <div class="hg-exp-meta">
+            ${escHtml(expDesc)}
+            ${savedPh ? `<br>رقم الحساب: <b dir="ltr">${escHtml(savedPh)}</b>` : ""}
+            ${expDate ? `<br>تاريخ الانتهاء: <b dir="ltr">${escHtml(expDate)}</b>` : ""}
+          </div>
+          <div class="hg-exp-actions">
+            <button id="hgRenewWaBtn" type="button" class="hg-btn hg-btn-green">💬 تجديد الاشتراك عبر واتساب</button>
+            <button id="hgRecheckBtn" type="button" class="hg-btn hg-btn-amber">🔄 جدّدت اشتراكي — فحص التفعيل الآن</button>
+          </div>
+          <div id="hgExpMsg" class="hg-msg"></div>
+        </div>
+      `
+      : `
         <!-- 1) بطاقة تجربة مجانية 30 يوم -->
         <div class="hg-trial-card">
           <div class="hg-trial-top">
@@ -259,21 +340,32 @@
           </div>
           <div id="hgTrialMsg" class="hg-msg"></div>
         </div>
+      `;
+
+    host.innerHTML = `
+      <div class="hg-shell">
+        <div class="hg-head">
+          <h2 class="hg-title">${escHtml(headTitle)}</h2>
+          <p class="hg-sub">${escHtml(headSub)}</p>
+        </div>
+
+        ${topCardHtml}
 
         <!-- 2) خانة رقم الوكيل + مفتاح الاشتراك + زر تسجيل الدخول -->
         <div class="hg-card">
-          <div class="hg-card-title">🔑 تسجيل الدخول بمفتاح الاشتراك</div>
+          <div class="hg-card-title">🔑 ${isExpiredMode ? "تفعيل مفتاح التجديد / تسجيل الدخول" : "تسجيل الدخول بمفتاح الاشتراك"}</div>
           <label class="hg-lbl" for="hgAgentPhone">رقم الوكيل (رقم الهاتف)</label>
-          <input id="hgAgentPhone" class="hg-inp" type="tel" dir="ltr" placeholder="07701234567" value="${savedPh.replace(/"/g, "&quot;")}">
+          <input id="hgAgentPhone" class="hg-inp" type="tel" dir="ltr" placeholder="07701234567" value="${escHtml(savedPh)}">
           <label class="hg-lbl" for="hgSubKey">مفتاح الاشتراك</label>
-          <input id="hgSubKey" class="hg-inp" type="text" dir="ltr" placeholder="HN-XXXX-XXXX-XXXX">
-          <button id="hgLoginBtn" type="button" class="hg-btn hg-btn-sky">تسجيل الدخول</button>
+          <input id="hgSubKey" class="hg-inp" type="text" dir="ltr" placeholder="HN-XXXX-XXXX-XXXX" value="${escHtml(savedKey)}">
+          <button id="hgLoginBtn" type="button" class="hg-btn hg-btn-sky">${isExpiredMode ? "تفعيل الاشتراك والدخول" : "تسجيل الدخول"}</button>
           <div id="hgTransferWrap" style="display:none;margin-top:8px">
             <button id="hgTransferBtn" type="button" class="hg-btn hg-btn-amber">نقل الاشتراك لهذا الجهاز</button>
           </div>
           <div id="hgLoginMsg" class="hg-msg"></div>
         </div>
 
+        ${isExpiredMode ? "" : `
         <!-- 3) خانة الكود التجريبي لإكمال الأيام المتبقية -->
         <div class="hg-card" style="margin-bottom:10px">
           <div class="hg-card-title">⏳ استعادة الحساب التجريبي (إكمال الأيام المتبقية)</div>
@@ -282,13 +374,14 @@
           <button id="hgTrialResumeBtn" type="button" class="hg-btn hg-btn-amber">تسجيل الدخول وإكمال الأيام المتبقية</button>
           <div id="hgResumeMsg" class="hg-msg"></div>
         </div>
+        `}
 
-        <div id="hgDevCopy" class="hg-dev" title="اضغط لنسخ رمز الجهاز">رمز الجهاز: <b dir="ltr">${devTxt.replace(/</g, "&lt;")}</b></div>
+        <div id="hgDevCopy" class="hg-dev" title="اضغط لنسخ رمز الجهاز">رمز الجهاز: <b dir="ltr">${escHtml(devTxt)}</b></div>
       </div>
     `;
 
-    bindGateEvents(devTxt);
-    checkPendingWaUi();
+    bindGateEvents(devTxt, savedPh, savedKey);
+    if (!isExpiredMode) checkPendingWaUi();
   }
 
   function buildWaUrlFromSession(code, phone, botPhone) {
@@ -311,10 +404,16 @@
   }
 
   async function onAuthSuccess(msgId, successMsg) {
+    const st = await safeStatus();
+    window.currentLicStatus = st;
+    if (!isCloudAllowed(st)) {
+      const errTxt = (st && st.summary) || "انتهت صلاحية هذا الاشتراك — يرجى التجديد للمتابعة";
+      setBoxMsg(msgId, errTxt, "#FCA5A5");
+      setTimeout(() => renderGate(st), 400);
+      return false;
+    }
     setBoxMsg(msgId, successMsg || "✓ تم تسجيل الدخول بنجاح، جاري فتح التطبيق...", "#4ADE80");
     try {
-      const st = await safeStatus();
-      window.currentLicStatus = st;
       const sum = document.getElementById("licSummary");
       if (sum && st.summary) sum.textContent = st.summary;
       const setSum = document.getElementById("setLicSummary");
@@ -323,6 +422,7 @@
     setTimeout(() => {
       unlockGate();
     }, 650);
+    return true;
   }
 
   async function runWaTrialStart() {
@@ -449,12 +549,44 @@
     }
   }
 
-  function bindGateEvents(devTxt) {
+  async function runRenewalRecheck(savedPh, savedKey) {
+    const btn = document.getElementById("hgRecheckBtn");
+    if (btn) btn.disabled = true;
+    setBoxMsg("hgExpMsg", "جارٍ التحقق من حالة اشتراكك على السيرفر...", "#38BDF8");
+    try {
+      let res = null;
+      const ph = String(document.getElementById("hgAgentPhone")?.value || savedPh || "").trim();
+      const ky = String(document.getElementById("hgSubKey")?.value || savedKey || "").trim();
+      if (ph && ky && typeof Sas4License?.activate === "function") {
+        res = await Sas4License.activate(ky, ph, false);
+      } else if (typeof Sas4License?.syncInBackground === "function") {
+        res = await Sas4License.syncInBackground(true);
+      }
+      if (res && res.ok) {
+        await onAuthSuccess("hgExpMsg", res.message || "✓ تم تجديد اشتراكك بنجاح! جارٍ فتح التطبيق...");
+      } else {
+        setBoxMsg("hgExpMsg", (res && res.message) || "الاشتراك ما زال منتهياً على السيرفر — يرجى التجديد أو إدخال مفتاح جديد", "#FCA5A5");
+      }
+    } catch (_) {
+      setBoxMsg("hgExpMsg", "تعذر الاتصال بالسيرفر، تأكد من الإنترنت ثم حاول مجدداً", "#FCA5A5");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function bindGateEvents(devTxt, savedPh = "", savedKey = "") {
     document.getElementById("hgWaTrialBtn")?.addEventListener("click", runWaTrialStart);
     document.getElementById("hgPollBtn")?.addEventListener("click", () => runWaTrialPoll(false));
     document.getElementById("hgReopenWaBtn")?.addEventListener("click", () => {
       if (_waOpenUrl) window.open(_waOpenUrl, "_blank", "noopener");
     });
+    document.getElementById("hgRenewWaBtn")?.addEventListener("click", () => {
+      const target = String((typeof Sas4License !== "undefined" && Sas4License.vendorWhatsApp) || "9647750149398").replace(/\D/g, "");
+      const ph = String(document.getElementById("hgAgentPhone")?.value || savedPh || "غير مدخل").trim();
+      const txt = `أرغب بتجديد الاشتراك السحابي لتطبيق HARON NET PRO.\nرقم موبايلي: ${ph}\nرمز الجهاز: ${devTxt}`;
+      window.open(`https://wa.me/${target}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+    });
+    document.getElementById("hgRecheckBtn")?.addEventListener("click", () => runRenewalRecheck(savedPh, savedKey));
     document.getElementById("hgLoginBtn")?.addEventListener("click", () => runKeyLogin(false));
     document.getElementById("hgTransferBtn")?.addEventListener("click", () => runKeyLogin(true));
     document.getElementById("hgTrialResumeBtn")?.addEventListener("click", runTrialCodeResume);
@@ -462,7 +594,8 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(devTxt).catch(() => {});
       }
-      setBoxMsg("hgResumeMsg", "تم نسخ رمز الجهاز: " + devTxt, "#34D399");
+      const msgTarget = document.getElementById("hgExpMsg") ? "hgExpMsg" : (document.getElementById("hgResumeMsg") ? "hgResumeMsg" : "hgLoginMsg");
+      setBoxMsg(msgTarget, "تم نسخ رمز الجهاز: " + devTxt, "#34D399");
     });
   }
 
@@ -484,14 +617,39 @@
     }
   }
 
+  let _lastResumeCheckTs = 0;
+
+  async function recheckActiveSession(forceServer = false) {
+    if (_gateActive) return;
+    try {
+      const st = await safeStatus();
+      window.currentLicStatus = st;
+      if (!isCloudAllowed(st)) {
+        renderGate(st);
+        return;
+      }
+      if (typeof Sas4License !== "undefined" && typeof Sas4License.syncInBackground === "function") {
+        const res = await Sas4License.syncInBackground(Boolean(forceServer || st.daysLeft <= 1));
+        if (res && !res.ok && !res.skipped) {
+          const stAfter = await safeStatus();
+          window.currentLicStatus = stAfter;
+          if (!isCloudAllowed(stAfter)) renderGate(stAfter);
+        }
+      }
+    } catch (_) {}
+  }
+
   async function bootGate() {
     try {
       injectStyle();
       document.body.classList.add("haron-gate-pending");
       hookOpenLicenseModal();
       const st = await safeStatus();
+      window.currentLicStatus = st;
       if (isCloudAllowed(st)) {
         unlockGate();
+        // تحقق خلفي فوري من السيرفر إن اقترب الانتهاء أو حان موعد المزامنة
+        recheckActiveSession(st.daysLeft <= 1);
       } else {
         renderGate(st);
       }
@@ -504,17 +662,29 @@
     if (ev && ev.persisted) bootGate();
   });
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && _gateActive) runWaTrialPoll(true);
-  });
-  window.addEventListener("focus", () => {
-    if (_gateActive) runWaTrialPoll(true);
-  });
+  function onAppResume(forceServer = false) {
+    if (document.hidden) return;
+    if (_gateActive) {
+      runWaTrialPoll(true);
+      return;
+    }
+    const now = Date.now();
+    if (!forceServer && now - _lastResumeCheckTs < 15000) return;
+    _lastResumeCheckTs = now;
+    recheckActiveSession(forceServer);
+  }
+
+  document.addEventListener("visibilitychange", () => onAppResume(false));
+  window.addEventListener("focus", () => onAppResume(false));
+  window.addEventListener("online", () => onAppResume(true));
+  setInterval(() => {
+    if (!document.hidden && !_gateActive) recheckActiveSession(false);
+  }, 60000);
 
   window.HaronAppGate = {
     refresh: bootGate,
     unlock: unlockGate,
-    show: async () => renderGate(await safeStatus())
+    show: async (stOverride) => renderGate(stOverride || (await safeStatus()))
   };
 
   if (document.body) {

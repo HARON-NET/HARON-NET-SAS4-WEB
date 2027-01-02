@@ -452,6 +452,7 @@
 
   async function syncNow(force = false) {
     if (syncBusy || applyingCloud) return;
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
     const auth = getAuthCreds();
     if (!auth.agentId || (!auth.token && !auth.phone)) return;
 

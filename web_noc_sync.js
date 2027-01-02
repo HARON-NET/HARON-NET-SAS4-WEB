@@ -343,6 +343,9 @@
         if (typeof navigator !== "undefined" && navigator.onLine === false) {
           return cached ? cached.data : null;
         }
+        if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) {
+          return null;
+        }
         const token = await getAgentToken();
         if (!token) return cached ? cached.data : null;
 

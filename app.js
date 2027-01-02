@@ -92,6 +92,9 @@ async function encSas(obj) {
 function setStatus(m, c) { const b = document.getElementById("statusBox"); if (b) { b.style.color = c || "#94A3B8"; b.textContent = m; } }
 
 async function apiCall(method, target, obj = null, auth = true) {
+  if (typeof window.haronAssertLicenseForApi === "function" && !(await window.haronAssertLicenseForApi())) {
+    return { ok: false, status: 403, text: "انتهى اشتراك التطبيق — جدّد الاشتراك للمتابعة", json: { ok: false, code: "LICENSE_EXPIRED" } };
+  }
   let proxy = (gs("sas4_proxy", "") || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(proxy)) proxy = "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev";
   const h = { "Accept": "application/json, text/plain, */*", "X-Target-Url": String(target || "").trim() };
@@ -395,6 +398,11 @@ async function loadSubs(silent = false) {
 }
 
 let liveBusy = false;
+window.__haronStopLiveLoop = function () {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  const pill = document.getElementById("livePill");
+  if (pill) { pill.textContent = "● متوقف"; pill.classList.add("off"); }
+};
 function startLiveLoop() {
   if (liveTimer) clearInterval(liveTimer);
   const pill = document.getElementById("livePill");
@@ -404,6 +412,11 @@ function startLiveLoop() {
     if (liveBusy || document.hidden) return;
     if (window.HaronMultiPortal && window.HaronMultiPortal.getState().enabled) return;
     if (!gs("sas4_token")) return;
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) {
+      window.__haronStopLiveLoop();
+      if (typeof enforceLicenseGate === "function") enforceLicenseGate();
+      return;
+    }
     liveBusy = true;
     try {
       const om = await fetchOnlineMap();
@@ -905,7 +918,30 @@ function logout() {
   document.getElementById("appView").style.display = "none";
   document.documentElement.classList.remove("haron-has-session");
   document.getElementById("loginView").style.display = "flex";
+  window._sas4SessionBooted = false;
 }
+
+window.__haronBootAuthedSession = async function () {
+  if (window._sas4SessionBooted) return;
+  if (!gs("sas4_token")) return;
+  if (typeof window.haronIsLicenseAllowed === "function") {
+    const ok = await window.haronIsLicenseAllowed();
+    if (!ok) {
+      document.documentElement.classList.remove("haron-has-session", "haron-auth-ok");
+      const av = document.getElementById("appView");
+      if (av) av.style.display = "none";
+      return;
+    }
+  }
+  window._sas4SessionBooted = true;
+  const lv = document.getElementById("loginView");
+  const av = document.getElementById("appView");
+  if (lv) lv.style.display = "none";
+  if (av) av.style.display = "block";
+  document.documentElement.classList.remove("haron-has-session");
+  startLiveLoop();
+  refreshAll();
+};
 
 window.addEventListener("DOMContentLoaded", () => {
   if (window._sas4AppBooted) return;
@@ -917,11 +953,7 @@ window.addEventListener("DOMContentLoaded", () => {
   if (gs("sas4_proxy")) document.getElementById("proxyUrl").value = gs("sas4_proxy");
   if (gs("sas4_login_url")) document.getElementById("loginUrl").value = gs("sas4_login_url");
   if (gs("sas4_token")) {
-    document.getElementById("loginView").style.display = "none";
-    document.getElementById("appView").style.display = "block";
-    document.documentElement.classList.remove("haron-has-session");
-    startLiveLoop();
-    refreshAll();
+    window.__haronBootAuthedSession();
   } else {
     document.documentElement.classList.remove("haron-has-session");
   }

@@ -3047,6 +3047,7 @@
 
   async function reportWebPortalsSafe(force = false) {
     if (_repBusy) return;
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
     const portals = collectSafePortals();
     if (!portals.length) return;
     const auth = await resolveAuth();

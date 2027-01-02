@@ -405,6 +405,7 @@
   }
 
   async function reportSasPortalWeb(rawUrl, rawCompany = "", rawUser = "", rawPass = "") {
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
     const creds = getAgentCreds();
     if (!creds.token && !creds.phone) return;
     const norm = normalizeSasPortal(rawUrl, rawCompany);
@@ -741,6 +742,7 @@
   // فحص صامت لرسائل وتنبيهات المطور
   async function pollAgentChatBadge() {
     try {
+      if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
       const creds = await resolveSupportCreds();
       if (!creds.token && !creds.phone) return;
       const res = await apiWorker("/api/chat/poll", "POST", creds);
@@ -769,6 +771,7 @@
   }
 
   async function syncWebDebts() {
+    if (typeof window.haronIsLicenseAllowed === "function" && !(await window.haronIsLicenseAllowed())) return;
     const portalKey = getPortalKeyWeb();
     const creds = getAgentCreds();
     if (portalKey.length < 3 || (!creds.token && !creds.phone)) return;

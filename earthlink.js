@@ -118,6 +118,9 @@ function elParseDurationSec(raw) {
 }
 
 async function elProxyCall(urlOrPath, { method = "GET", formFields = null, jsonBody = null, referer = "", cookiesOverride = null } = {}) {
+  if (typeof window.haronAssertLicenseForApi === "function" && !(await window.haronAssertLicenseForApi())) {
+    throw new Error("انتهى اشتراك التطبيق — جدّد الاشتراك للمتابعة");
+  }
   const res = await fetch(EL_PROXY_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

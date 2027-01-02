@@ -2,7 +2,8 @@ const LIC_PUB_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEj0Zt28sYb358Lynxh7NpQk
 const LIC_VENDOR_WA = "9647750149398";
 const LIC_TRIAL_DAYS = 7;
 const LIC_DAY_MS = 86400000;
-const SYNC_INTERVAL_MS = 4 * 3600000;
+const SYNC_INTERVAL_MS = 30 * 60000;
+const OFFLINE_GRACE_MS = 7 * LIC_DAY_MS;
 const DEFAULT_LIC_WORKER = "https://flat-flower-e68bsas4-proxy.haronmardin.workers.dev";
 const CLOUD_LIC_WORKER = "https://haron-sas4-lic.haronmardin.workers.dev";
 const WAYL_PAY_WORKER = "https://haron-wayl-pay.haronmardin.workers.dev";
@@ -253,7 +254,35 @@ const Sas4License = (() => {
     return code;
   }
 
-  async function monotonicClock(dev) {
+  let _lastAllowedFast = false;
+
+  async function clearCloudTokenEverywhere() {
+    _lastAllowedFast = false;
+    await LicVault.remove(cloudTokKey);
+    try {
+      localStorage.removeItem("lic_cloud_token");
+      localStorage.removeItem("cloud_token");
+      localStorage.removeItem("sas4_cloud_token");
+    } catch (_) {}
+  }
+
+  function lockAppForLicense(reasonMsg = "") {
+    _lastAllowedFast = false;
+    try {
+      if (typeof window !== "undefined") {
+        if (typeof window.__haronStopLiveLoop === "function") window.__haronStopLiveLoop();
+        document.documentElement.classList.remove("haron-auth-ok", "haron-has-session");
+        if (reasonMsg && typeof setLicFeedback === "function") setLicFeedback(reasonMsg, "#FCA5A5");
+        if (window.HaronAppGate && typeof window.HaronAppGate.refresh === "function") {
+          window.HaronAppGate.refresh();
+        } else if (typeof openLicenseModal === "function") {
+          openLicenseModal(false);
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function monotonicClock(dev, minNowMs = 0) {
     const now = Date.now();
     let start = Infinity, last = 0;
     const raw = await LicVault.get(clockKey);
@@ -269,10 +298,48 @@ const Sas4License = (() => {
       }
     }
     if (!Number.isFinite(start)) start = now;
-    const eff = Math.max(now, last);
+    const floorMs = (Number.isFinite(minNowMs) && minNowMs > 1700000000000) ? minNowMs : 0;
+    const eff = Math.max(now, last, floorMs);
     const sig = await hmacHex(dev, `${appTag}|${dev}|${start}|${eff}`);
     await LicVault.set(clockKey, `${start}:${eff}:${sig}`);
     return { start, now: eff };
+  }
+
+  async function syncServerClock(dev, resp, httpRes) {
+    try {
+      let srvMs = Number((resp && (resp.serverNow || resp.serverTime || resp.now)) || 0);
+      if (!srvMs && httpRes && httpRes.headers && typeof httpRes.headers.get === "function") {
+        const hdrDate = httpRes.headers.get("Date");
+        if (hdrDate) {
+          const parsedDate = Date.parse(hdrDate);
+          if (Number.isFinite(parsedDate)) srvMs = parsedDate;
+        }
+      }
+      if (Number.isFinite(srvMs) && srvMs > 1700000000000) {
+        await monotonicClock(dev, srvMs);
+      }
+    } catch (_) {}
+  }
+
+  async function validateTokenNotExpired(parsed, dev, fallbackPhone = "", fallbackName = "") {
+    if (!parsed || !parsed.expiry) {
+      return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من تاريخ انتهاء الاشتراك" };
+    }
+    const { now } = await monotonicClock(dev);
+    const left = daysBetween(now, parsed.expiry);
+    if (left < 0) {
+      await clearCloudTokenEverywhere();
+      const ph = parsed.phone || fallbackPhone || "";
+      const nm = parsed.name || fallbackName || "";
+      const hint = parsed.isTrial ? "trial_expired" : "paid_expired";
+      if (ph) lockDeviceIdentity(ph, nm, hint, parsed.expiry);
+      const msg = parsed.isTrial
+        ? `انتهت الفترة التجريبية بتاريخ ${parsed.expiry} — فعّل اشتراكك للمتابعة`
+        : `انتهى اشتراكك بتاريخ ${parsed.expiry} — جدّد اشتراكك للمتابعة`;
+      lockAppForLicense(msg);
+      return { ok: false, code: parsed.isTrial ? "TRIAL_EXPIRED" : "EXPIRED", message: msg };
+    }
+    return { ok: true, daysLeft: left };
   }
 
   function daysBetween(nowMs, ymd) {
@@ -392,7 +459,7 @@ const Sas4License = (() => {
   }
 
   async function signOutCloud() {
-    await LicVault.remove(cloudTokKey);
+    await clearCloudTokenEverywhere();
     await LicVault.remove(cloudPhoneKey);
     await LicVault.remove(cloudNameKey);
     await LicVault.remove(cloudKeyStore);
@@ -418,15 +485,28 @@ const Sas4License = (() => {
         const left = daysBetween(now, exp);
         const maxDev = Math.max(5, Number(cp.maxDevices || info.meta.maxDevices || 5));
         const actDev = Number(info.meta.activeDevices || 1);
-        const allowed = left >= 0;
-        const state = allowed ? (isTrial ? "trial" : "licensed") : "expired";
-        const summary = allowed
-          ? (isTrial
-              ? `تجربة سحابية باسم ${name} (${phone}) حتى ${exp} • متبقي ${left} يوم`
-              : `اشتراك سحابي مفعّل باسم ${name} (${phone}) حتى ${exp} • متبقي ${left} يوم • الأجهزة ${actDev}/${maxDev}`)
-          : (isTrial
-              ? `انتهت التجربة السحابية (${phone}) بتاريخ ${exp}`
-              : `انتهى الاشتراك السحابي (${phone}) بتاريخ ${exp}`);
+        const lastSyncTs = Number((await LicVault.get(cloudSyncTsKey)) || 0);
+        const offlineExpired = (left >= 0 && lastSyncTs > 0 && (now - lastSyncTs) > OFFLINE_GRACE_MS);
+        const allowed = (left >= 0) && !offlineExpired;
+        const state = offlineExpired ? "offline_expired" : (allowed ? (isTrial ? "trial" : "licensed") : "expired");
+        _lastAllowedFast = allowed;
+        if (!allowed && left < 0) {
+          try {
+            localStorage.removeItem("lic_cloud_token");
+            localStorage.removeItem("cloud_token");
+            localStorage.removeItem("sas4_cloud_token");
+          } catch (_) {}
+        }
+        const dayHint = left === 0 ? "ينتهي اليوم" : `متبقي ${left} يوم`;
+        const summary = offlineExpired
+          ? `مطلوب الاتصال بالإنترنت لتجديد التحقق من الاشتراك (${phone})`
+          : (allowed
+            ? (isTrial
+                ? `تجربة سحابية باسم ${name} (${phone}) حتى ${exp} • ${dayHint}`
+                : `اشتراك سحابي مفعّل باسم ${name} (${phone}) حتى ${exp} • ${dayHint} • الأجهزة ${actDev}/${maxDev}`)
+            : (isTrial
+                ? `انتهت التجربة السحابية (${phone}) بتاريخ ${exp}`
+                : `انتهى الاشتراك السحابي (${phone}) بتاريخ ${exp}`));
         const email = cp.email || (info.meta && info.meta.email) || normalizeEmail(phone) || "";
         const picture = (info.meta && info.meta.picture) || "";
         return {
@@ -447,24 +527,36 @@ const Sas4License = (() => {
         const left = daysBetween(now, exp);
         const name = res.payload.n || "HARON NET SAS4";
         const allowed = left >= 0;
+        _lastAllowedFast = allowed;
         return {
           state: allowed ? "licensed" : "expired",
           allowed, licensed: allowed, cloud: false, isTrial: false,
           phone: info.phone, name, key: "", expiry: exp, daysLeft: Math.max(0, left),
           maxDevices: 1, activeDevices: 1, device: dev,
           summary: allowed
-            ? `مفعّل باسم ${name} حتى ${exp} • متبقي ${left} يوم`
+            ? `مفعّل باسم ${name} حتى ${exp} • ${left === 0 ? "ينتهي اليوم" : `متبقي ${left} يوم`}`
             : `انتهى الاشتراك بتاريخ ${exp}`
         };
       }
     }
 
     // 3) إغلاق التخطّي المحلي: يجب تفعيل تجربة 30 يوم أو تسجيل الدخول بالمفتاح / الكود التجريبي
+    _lastAllowedFast = false;
+    const lockedId = getLockedIdentity();
+    const hintState = lockedId.stateHint || "";
+    const isLockedExpired = lockedId.locked && ["paid_expired", "trial_expired", "suspended"].includes(hintState);
     return {
-      state: "unregistered", allowed: false, licensed: false, cloud: false, isTrial: false,
-      phone: info.phone, name: info.name, key: info.key, expiry: "", daysLeft: 0,
+      state: isLockedExpired ? (hintState === "suspended" ? "suspended" : "expired") : "unregistered",
+      allowed: false, licensed: false, cloud: false, isTrial: hintState === "trial_expired",
+      phone: info.phone || lockedId.phone || "",
+      name: info.name || lockedId.name || "",
+      key: info.key, expiry: lockedId.expiryHint || "", daysLeft: 0,
       maxDevices: 1, activeDevices: 1, device: dev,
-      summary: "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول للتطبيق"
+      summary: isLockedExpired
+        ? (hintState === "suspended"
+            ? "تم إيقاف هذا الاشتراك من قِبل الإدارة — تواصل عبر واتساب للاستفسار"
+            : `انتهى اشتراكك${lockedId.expiryHint ? " بتاريخ " + lockedId.expiryHint : ""} — جدّد للمتابعة`)
+        : "فعّل تجربتك المجانية (30 يوماً) عبر واتساب أو سجّل الدخول للتطبيق"
     };
   }
 
@@ -489,9 +581,12 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       if (resp.ok && (resp.tokenV3 || resp.token)) {
         const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع التوكن السحابي" };
+        const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || phone, resp.name || "");
+        if (!expCheck.ok) return expCheck;
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = parsed.name || (await LicVault.get(cloudNameKey)) || phone;
@@ -499,6 +594,7 @@ const Sas4License = (() => {
           email: resp.email || parsed.email || undefined,
           picture: resp.picture || undefined
         });
+        _lastAllowedFast = true;
         return {
           ok: true,
           code: "OK",
@@ -513,7 +609,12 @@ const Sas4License = (() => {
       }
       const errMsg = resp.error || "تعذر تفعيل الاشتراك السحابي";
       if (["SUSPENDED", "EXPIRED", "TRIAL_EXPIRED", "NOT_FOUND", "WRONG_KEY", "DEVICE_LIMIT"].includes(errCode)) {
-        await LicVault.remove(cloudTokKey);
+        await clearCloudTokenEverywhere();
+        if (phone && ["SUSPENDED", "EXPIRED", "TRIAL_EXPIRED"].includes(errCode)) {
+          const hint = errCode === "SUSPENDED" ? "suspended" : (errCode === "TRIAL_EXPIRED" ? "trial_expired" : "paid_expired");
+          lockDeviceIdentity(phone, (await LicVault.get(cloudNameKey)) || "", hint, resp.expiry || resp.expiresAt || "");
+        }
+        lockAppForLicense(errMsg);
       }
       if (errCode === "DEVICE_LIMIT") {
         const names = Array.isArray(resp.devices) ? resp.devices.map(d => d && d.name).filter(Boolean) : [];
@@ -561,9 +662,12 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       if (resp.ok && (resp.tokenV3 || resp.token)) {
         const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة السحابية" };
+        const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || "", resp.name || "");
+        if (!expCheck.ok) return expCheck;
         if (parsed.isTrial && curTok) {
           const prevParsed = await verifyCloudToken(curTok, dev);
           if (prevParsed && !prevParsed.isTrial && daysBetween(Date.now(), prevParsed.expiry) >= 0) {
@@ -582,6 +686,7 @@ const Sas4License = (() => {
           email: resp.email || parsed.email || "",
           picture: resp.picture || ""
         });
+        _lastAllowedFast = true;
         return {
           ok: true,
           code: resp.code || "OK",
@@ -646,9 +751,12 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       if (resp.ok && (resp.tokenV3 || resp.token)) {
         const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع الجلسة" };
+        const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || phone, resp.name || "");
+        if (!expCheck.ok) return expCheck;
         const actDev = Number(resp.activeDevices || 1);
         const maxDev = Math.max(5, Number(resp.maxDevices || parsed.maxDevices || 5));
         const holderName = resp.name || parsed.name || phone;
@@ -656,6 +764,7 @@ const Sas4License = (() => {
           email: resp.email || parsed.email || "",
           picture: resp.picture || ""
         });
+        _lastAllowedFast = true;
         return {
           ok: true,
           code: "OK",
@@ -729,11 +838,14 @@ const Sas4License = (() => {
         })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       cacheCommsFromResp(resp);
       if (resp.ok) {
         if (resp.restored && (resp.tokenV3 || resp.token)) {
           const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
+          const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || phone, resp.name || name);
+          if (!expCheck.ok) return expCheck;
           await saveCloudState(
             (resp.tokenV3 || resp.token),
             parsed.phone || resp.phone || phone,
@@ -742,6 +854,7 @@ const Sas4License = (() => {
             Number(resp.activeDevices || 1),
             Math.max(5, Number(resp.maxDevices || 5))
           );
+          _lastAllowedFast = true;
           clearPendingTrial();
           return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
         }
@@ -778,9 +891,12 @@ const Sas4License = (() => {
         body: JSON.stringify({ sessionCode, deviceId: dev, hwHash: "" })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       if (resp.ok && (resp.tokenV3 || resp.token)) {
         const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
         if (!parsed) return { ok: false, code: "BAD_TOKEN", message: "تعذر التحقق من توقيع السيرفر" };
+        const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || "", resp.name || "");
+        if (!expCheck.ok) return expCheck;
         await saveCloudState(
           (resp.tokenV3 || resp.token),
           parsed.phone || resp.phone || "",
@@ -789,6 +905,7 @@ const Sas4License = (() => {
           Number(resp.activeDevices || 1),
           Math.max(5, Number(resp.maxDevices || 5))
         );
+        _lastAllowedFast = true;
         clearPendingTrial();
         const label = parsed.isTrial ? `تم تفعيل التجربة المجانية حتى ${parsed.expiry}` : `تم تفعيل الاشتراك بنجاح حتى ${parsed.expiry}`;
         return { ok: true, code: parsed.isTrial ? "TRIAL_ACTIVE" : "ACTIVE", message: label };
@@ -843,17 +960,20 @@ const Sas4License = (() => {
           body: JSON.stringify({ phone, deviceId: dev, hwHash: "", portalHash })
         });
         const resp = await r.json().catch(() => ({}));
+        await syncServerClock(dev, resp, r);
         if (resp.ok) {
           try { localStorage.setItem(boundPortalKey, bindVal); } catch (_) {}
           return { ok: true };
         }
-        if (resp.code === "PORTAL_TRIAL_USED" || resp.code === "SUSPENDED") {
-          await LicVault.remove(cloudTokKey);
+        if (resp.code === "PORTAL_TRIAL_USED" || resp.code === "SUSPENDED" || resp.code === "EXPIRED" || resp.code === "TRIAL_EXPIRED") {
+          await clearCloudTokenEverywhere();
           try { localStorage.removeItem(boundPortalKey); } catch (_) {}
+          const msg = resp.error || "حساب البوابة هذا استهلك التجربة المجانية مسبقاً. يرجى تفعيل اشتراك للمتابعة.";
+          lockAppForLicense(msg);
           return {
             ok: false,
             revoked: true,
-            message: resp.error || "حساب البوابة هذا استهلك التجربة المجانية مسبقاً. يرجى تفعيل اشتراك للمتابعة."
+            message: msg
           };
         }
         return { ok: true };
@@ -1019,20 +1139,36 @@ const Sas4License = (() => {
     return startWhatsappAutoTrial(rawName);
   }
 
+  let _syncBgInFlight = null;
+
   async function syncInBackground(force = false) {
-    try {
-      const rawTok = await LicVault.get(cloudTokKey);
-      if (!rawTok) return;
-      const lastTs = Number((await LicVault.get(cloudSyncTsKey)) || 0);
-      if (!force && Date.now() - lastTs < SYNC_INTERVAL_MS) return;
-      const info = await getSavedCloudInfo();
-      if (!info.phone) return;
-      const dev = await deviceCode();
-      const parsed = await verifyCloudToken(rawTok, dev);
-      const isTrial = !!(parsed && parsed.isTrial);
-      const ep = (isTrial && (!info.key || info.key.length < 6)) ? "/api/verify" : "/api/activate";
-      await executeCloudVerify(ep, info.phone, info.key || "", false);
-    } catch (_) {}
+    if (_syncBgInFlight) return _syncBgInFlight;
+    _syncBgInFlight = (async () => {
+      try {
+        const rawTok = await LicVault.get(cloudTokKey);
+        const info = await getSavedCloudInfo();
+        const phone = info.phone || (getLockedIdentity().phone || "");
+        if (!rawTok && !force) return { ok: false, skipped: true };
+        if (!phone) return { ok: false, skipped: true };
+        const dev = await deviceCode();
+        const parsed = rawTok ? await verifyCloudToken(rawTok, dev) : null;
+        const lastTs = Number((await LicVault.get(cloudSyncTsKey)) || 0);
+        const { now } = await monotonicClock(dev);
+        const nearExpiry = Boolean(parsed && daysBetween(now, parsed.expiry) <= 1);
+        const effectiveInterval = nearExpiry ? 5 * 60000 : SYNC_INTERVAL_MS;
+        if (!force && lastTs > 0 && (Date.now() - lastTs) < effectiveInterval) {
+          return { ok: true, skipped: true };
+        }
+        const isTrial = !!(parsed && parsed.isTrial);
+        const ep = (isTrial && (!info.key || info.key.length < 6)) ? "/api/verify" : "/api/activate";
+        return await executeCloudVerify(ep, phone, info.key || "", false);
+      } catch (_) {
+        return { ok: false, code: "SYNC_ERROR" };
+      } finally {
+        _syncBgInFlight = null;
+      }
+    })();
+    return _syncBgInFlight;
   }
 
   async function activate(rawKey, rawPhone = "", forceReplace = false) {
@@ -1041,7 +1177,12 @@ const Sas4License = (() => {
       const dev = await deviceCode();
       const chk = await verifyLegacyV1(trimmed, dev);
       if (!chk.ok) return { ok: false, message: chk.err };
+      const { now } = await monotonicClock(dev);
+      if (daysBetween(now, chk.payload.e) < 0) {
+        return { ok: false, code: "EXPIRED", message: `انتهى هذا المفتاح بتاريخ ${chk.payload.e}` };
+      }
       await LicVault.set(legacyLicKey, trimmed.replace(/\s+/g, ""));
+      _lastAllowedFast = true;
       return { ok: true, message: `تم التفعيل حتى ${chk.payload.e}` };
     }
     return activateCloud(rawPhone, trimmed, forceReplace);
@@ -1128,12 +1269,16 @@ const Sas4License = (() => {
         body: JSON.stringify({ name, deviceId: dev, hwHash: "", deviceName: getWebDeviceLabel() })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       cacheCommsFromResp(resp);
       if (resp.ok) {
         if (resp.restored && (resp.tokenV3 || resp.token)) {
           const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (!parsed) return { ok: false, message: "توكن التجربة غير صالح" };
+          const expCheck = await validateTokenNotExpired(parsed, dev, resp.phone || "", resp.name || name);
+          if (!expCheck.ok) return expCheck;
           await saveCloudState((resp.tokenV3 || resp.token), parsed.phone || resp.phone || "", parsed.name || resp.name || name, parsed.key || "", Number(resp.activeDevices || 1), Math.max(5, Number(resp.maxDevices || 5)));
+          _lastAllowedFast = true;
           clearPendingTrial();
           return { ok: true, restoredDirect: true, message: `تم استعادة التجربة السحابية حتى ${parsed.expiry}` };
         }
@@ -1223,6 +1368,7 @@ const Sas4License = (() => {
         body: JSON.stringify({ deviceId: dev, hwHash: "" })
       });
       const resp = await r.json().catch(() => ({}));
+      await syncServerClock(dev, resp, r);
       if (resp && resp.ok && resp.found) {
         const action = resp.action || "";
         const ph = resp.phone || "";
@@ -1232,17 +1378,21 @@ const Sas4License = (() => {
         if (action === "restore_active" && (resp.tokenV3 || resp.token)) {
           const parsed = await verifyCloudToken((resp.tokenV3 || resp.token), dev);
           if (parsed) {
-            await saveCloudState(
-              (resp.tokenV3 || resp.token),
-              parsed.phone || ph,
-              parsed.name || nm,
-              parsed.key || resp.key || resp.trialCode || "",
-              Number(resp.activeDevices || 1),
-              Math.max(5, Number(resp.maxDevices || 5))
-            );
-            lockDeviceIdentity(parsed.phone || ph, parsed.name || nm, stHint, parsed.expiry || exp);
-            clearPendingTrial();
-            return { ok: true, found: true, action, restoredDirect: true, phone: parsed.phone || ph, name: parsed.name || nm, expiry: parsed.expiry || exp };
+            const expCheck = await validateTokenNotExpired(parsed, dev, ph, nm);
+            if (expCheck.ok) {
+              await saveCloudState(
+                (resp.tokenV3 || resp.token),
+                parsed.phone || ph,
+                parsed.name || nm,
+                parsed.key || resp.key || resp.trialCode || "",
+                Number(resp.activeDevices || 1),
+                Math.max(5, Number(resp.maxDevices || 5))
+              );
+              _lastAllowedFast = true;
+              lockDeviceIdentity(parsed.phone || ph, parsed.name || nm, stHint, parsed.expiry || exp);
+              clearPendingTrial();
+              return { ok: true, found: true, action, restoredDirect: true, phone: parsed.phone || ph, name: parsed.name || nm, expiry: parsed.expiry || exp };
+            }
           }
         }
         if (ph) lockDeviceIdentity(ph, nm, stHint, exp);
@@ -1324,6 +1474,7 @@ const Sas4License = (() => {
   return {
     exportCloudIdentity,
     getSavedCloudInfo,
+    isAllowedFast: () => _lastAllowedFast,
     status, activate, lockDeviceIdentity, getLockedIdentity, isIdentityLocked, probeDeviceIdentity, startWhatsappAutoTrial, startPhoneReverify, cachedTgProxyUrl, cachedWaBotPhone, activateCloud, loginWithGoogle, linkGoogleAccount, signOutCloud, registerTrial, syncInBackground,
     startVerifiedTrial, pollVerifiedTrial, getPendingTrial, clearPendingTrial, reportPortalLogin, normalizeReferralCode, savePendingReferralCode, getPendingReferralCode, isReferralClaimed, fetchReferralInfo, bindReferralCode, claimReferralIfEligible,
     normalizePhone, normalizeKey, basePriceIqd, calculatePriceIqd,
@@ -1369,10 +1520,10 @@ async function openSettingsModal() {
     const dateM = sum.match(/(\d{4}-\d{2}-\d{2})/);
     const nameM = sum.match(/باسم\s+([^·]+?)(?:\s+حتى|$)/);
     const devM = sum.match(/الأجهزة\s+(\d+\/\d+)/);
-    const isOk = Boolean(st.ok || st.allowed || (daysM && Number(daysM[1]) >= 0));
-    const isTrial = /تجريبي|تجربة/.test(sum);
+    const isOk = Boolean(st && st.allowed);
+    const isTrial = Boolean(st && st.isTrial) || /تجريبي|تجربة/.test(sum);
     if (badgeEl) {
-      badgeEl.textContent = !isOk ? "● غير مفعّل" : (isTrial ? "● تجربة مجانية" : "● اشتراك فعّال");
+      badgeEl.textContent = !isOk ? (st.state === "expired" ? "● اشتراك منتهي" : "● غير مفعّل") : (isTrial ? "● تجربة مجانية" : "● اشتراك فعّال");
       badgeEl.className = "hset-lic-badge " + (!isOk ? "bad" : (isTrial ? "trial" : "ok"));
     }
     if (ownerEl) {
@@ -1380,7 +1531,9 @@ async function openSettingsModal() {
       ownerEl.textContent = devM ? `${own} · ${devM[1]} أجهزة` : own;
     }
     if (daysEl) {
-      daysEl.textContent = daysM ? `${daysM[1]} يوم متبقي` : (isOk ? "فعّال" : "غير مفعّل");
+      daysEl.textContent = !isOk
+        ? (st.state === "expired" ? "منتهي" : "غير مفعّل")
+        : (st.daysLeft === 0 ? "ينتهي اليوم" : (daysM ? `${daysM[1]} يوم متبقي` : `${st.daysLeft || 0} يوم متبقي`));
       daysEl.style.color = isOk ? "var(--m-green)" : "var(--m-red)";
     }
     if (untilEl) {
@@ -1874,12 +2027,38 @@ async function checkWaylPaymentNow() {
 async function enforceLicenseGate() {
   const st = await Sas4License.status();
   currentLicStatus = st;
-  if (!st.allowed) {
-    await openLicenseModal(false);
+  if (!st || !st.allowed) {
+    if (typeof window.__haronStopLiveLoop === "function") window.__haronStopLiveLoop();
+    document.documentElement.classList.remove("haron-auth-ok", "haron-has-session");
+    if (window.HaronAppGate && typeof window.HaronAppGate.show === "function") {
+      await window.HaronAppGate.show(st);
+    } else {
+      await openLicenseModal(false);
+    }
     return false;
   }
   return true;
 }
+
+window.haronIsLicenseAllowed = async function () {
+  try {
+    if (typeof Sas4License === "undefined" || typeof Sas4License.status !== "function") return false;
+    const st = await Sas4License.status();
+    currentLicStatus = st;
+    return Boolean(st && st.allowed);
+  } catch (_) {
+    return false;
+  }
+};
+
+window.haronAssertLicenseForApi = async function () {
+  const ok = await window.haronIsLicenseAllowed();
+  if (!ok) {
+    await enforceLicenseGate();
+    return false;
+  }
+  return true;
+};
 
 let _licGateBound = false;
 function initLicenseGate() {
@@ -1908,21 +2087,24 @@ function initLicenseGate() {
   document.addEventListener("visibilitychange", autoPollOnReturn);
   window.addEventListener("focus", autoPollOnReturn);
 
-  try {
-    const savedPortalUrl = localStorage.getItem("sas4_api_base") || localStorage.getItem("sas4_login_url") || "";
-    const savedPortalUser = localStorage.getItem("sas4_user") || "";
-    if (savedPortalUrl && savedPortalUser) {
-      Sas4License.reportPortalLogin(savedPortalUrl, savedPortalUser).then(r => {
-        if (r && r.revoked) {
-          setLicFeedback(r.message, "#FCA5A5");
-          openLicenseModal(false);
+  (async () => {
+    const ok = await enforceLicenseGate();
+    if (ok) {
+      try {
+        const savedPortalUrl = localStorage.getItem("sas4_api_base") || localStorage.getItem("sas4_login_url") || "";
+        const savedPortalUser = localStorage.getItem("sas4_user") || "";
+        if (savedPortalUrl && savedPortalUser) {
+          Sas4License.reportPortalLogin(savedPortalUrl, savedPortalUser).then(r => {
+            if (r && r.revoked) {
+              setLicFeedback(r.message, "#FCA5A5");
+              enforceLicenseGate();
+            }
+          });
         }
-      });
+      } catch (_) {}
+      Sas4License.syncInBackground(false);
     }
-  } catch (_) {}
-
-  Sas4License.syncInBackground(false);
-  enforceLicenseGate();
+  })();
 }
 
 if (document.readyState === "loading") {

@@ -135,6 +135,9 @@
   }
 
   async function ramReq(method, ep, body = null, allowRetry = true) {
+    if (typeof window.haronAssertLicenseForApi === "function" && !(await window.haronAssertLicenseForApi())) {
+      return { ok: false, status: 403, json: null, text: "", error: "انتهى اشتراك التطبيق — جدّد الاشتراك للمتابعة" };
+    }
     const base = ramApiBase();
     const url = `${base}/${String(ep || "").replace(/^\/+/, "")}`;
     const tok = (localStorage.getItem("sas4_token") || "").trim();
